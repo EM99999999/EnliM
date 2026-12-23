@@ -3,7 +3,7 @@
 (function (root) {
   const node = typeof module !== 'undefined';
   const D = node ? require('./data.js') : root.D, G = node ? require('./grid.js') : root.G;
-  const { ITEMS, SIZES, DRINKS, UPGRADES, ROLES, GENRES, TRACKS, STARS, CITIES, WALLS, FLOORS, SKINS, HAIRS, ACCS, COLORS, DOOR_X } = D;
+  const { ITEMS, SIZES, DRINKS, UPGRADES, ROLES, GENRES, TRACKS, STARS, CITIES, WALLS, FLOORS, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, DOOR_X } = D;
   const { Grid, rot, footprint, anchors } = G;
   const TICK = .5, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const START_ITEMS = [
@@ -14,7 +14,7 @@
   const pick = (v, list, d) => list.includes(v) ? v : d;
   const cleanLook = l => {
     l = l && typeof l === 'object' ? l : {};
-    return { skin: int(l.skin, 0, SKINS.length - 1, 2), hair: pick(l.hair, COLORS, '#1c1420'), hs: pick(l.hs, HAIRS, 'short'), top: pick(l.top, COLORS, '#ff5a5f'), bot: pick(l.bot, COLORS, '#1c1420'), acc: pick(l.acc, ACCS, 'shades') };
+    return { skin: int(l.skin, 0, SKINS.length - 1, 2), hair: pick(l.hair, HAIRC, HAIRC[0]), hs: pick(l.hs, HAIRS, 'quiff'), fit: pick(l.fit, FITS, 'jacket'), top: pick(l.top, COLORS, '#7d1022'), bot: pick(l.bot, COLORS, '#121116'), acc: pick(l.acc, ACCS, '') };
   };
 
   let nonce = 0;
@@ -124,7 +124,7 @@
       this.upg[k]++; this.addXp(15); this.say('upgrade', {}); return true;
     }
     addStaff(role, skill) {
-      const m = this.agent('staff', { skin: Math.floor(this.rng() * 5), hair: COLORS[8], hs: HAIRS[Math.floor(this.rng() * 6)], top: { bartender: '#f7f2ea', bouncer: '#1c1420', cleaner: '#2ec4b6', manager: '#ffd23f' }[role], bot: '#1c1420', acc: role === 'bouncer' ? 'shades' : '' }, DOOR_X + .5, this.grid.size - .5);
+      const m = this.agent('staff', { skin: Math.floor(this.rng() * 5), hair: HAIRC[Math.floor(this.rng() * 3)], hs: role === 'bouncer' ? 'bald' : HAIRS[Math.floor(this.rng() * 5)], fit: role === 'bartender' || role === 'cleaner' ? 'shirt' : 'jacket', big: role === 'bouncer', top: { bartender: '#e9e4da', bouncer: '#0c0b0e', cleaner: '#34343b', manager: '#10233f' }[role], bot: '#0c0b0e', acc: role === 'bouncer' ? 'shades' : '' }, DOOR_X + .5, this.grid.size - .5);
       Object.assign(m, { role, skill, px: 1, ticket: null, t: 0, speed: 1.6 + skill * .2 }); this.staff.push(m); this.assignBars(); return m;
     }
     hire(role) {
@@ -203,8 +203,11 @@
     // ---------- guest state machine ----------
     spawn() {
       const vip = this.has('vip') && this.rng() < .22, r = () => this.rng();
-      const look = { skin: Math.floor(r() * 5), hair: ['#15101a', '#6b3d22', '#f0cf7a', '#c8452e', '#2ec4b6'][Math.floor(r() * 5)], hs: HAIRS[Math.floor(r() * 7)], top: vip ? '#f3c13a' : COLORS[Math.floor(r() * 9)], bot: COLORS[Math.floor(r() * 10)], acc: vip ? 'shades' : r() < .2 ? ACCS[Math.floor(r() * 5)] : '' };
-      if (look.acc === 'crown') look.acc = 'hat';
+      const any = l => l[Math.floor(r() * l.length)], fit = any(['jacket', 'shirt', 'shirt', 'dress', 'dress']), dress = fit === 'dress';
+      const look = {
+        skin: Math.floor(r() * 5), hair: any(HAIRC), hs: any(dress ? ['long', 'long', 'bob', 'bun', 'afro'] : ['short', 'short', 'quiff', 'long', 'bun', 'afro', 'mohawk', 'bald']), fit,
+        top: vip ? any(['#b18a4a', '#e9e4da', '#121116']) : any(COLORS), bot: dress ? '#121116' : any(['#121116', '#121116', '#34343b', '#10233f', '#4a3327']), acc: vip ? any(['shades', 'chain']) : r() < .3 ? any(dress ? ['earrings'] : ['shades', 'hat', 'chain']) : '',
+      };
       const g = this.agent('guest', look, DOOR_X + .5 + 6, this.grid.size + 1.2);
       Object.assign(g, {
         state: 'queue', vip, genre: r() < .7 ? this.crowd : Math.floor(r() * GENRES.length), trouble: !vip && r() < .07,

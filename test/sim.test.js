@@ -36,10 +36,14 @@ test('save round trip, and hostile saves', () => {
   const s = new Sim(); s.cash = 9e4; s.place('table', 4, 7, 0); s.hire('cleaner'); s.expand();
   const j = JSON.parse(JSON.stringify(s)); assert.deepEqual(JSON.parse(JSON.stringify(new Sim(j))).items, j.items);
   const h = new Sim({ items: [{ itemID: '__proto__' }, null, { itemID: 'bar', gridX: 99 }], staff: [{ role: 'constructor' }], avatar: { hair: '<b>' }, cash: 'x' });
-  assert.equal(h.avatar.hair, '#1c1420'); run(h, 5);
+  assert.equal(h.avatar.hair, D.HAIRC[0]); run(h, 5);
 });
 test('moving city restarts but keeps avatar and archive', () => {
   const s = new Sim(); s.viral = true; s.cash = 9e5; s.level = 9; s.nextCity();
   assert.equal(s.city, 1); assert.equal(s.level, 1); assert.equal(s.cash, 500); assert.equal(s.archive.length, 1);
 });
 module.exports = { seeded, run };
+test('saves from the first version still load', () => {
+  const s = new Sim({ v: 1, cash: 900, level: 4, avatar: { skin: 2, hair: '#2ec4b6', hs: 'afro', top: '#ff5a5f', bot: '#1c1420', acc: 'bow' }, wall: 2, floor: 3, items: [{ itemID: 'flamingo', gridX: 4, gridY: 4, rotation: 0 }, { itemID: 'ball', gridX: 5, gridY: 5, rotation: 0 }] });
+  assert.equal(s.items.length, 2); assert.equal(s.avatar.hs, 'afro'); assert.ok(D.HAIRC.includes(s.avatar.hair)); assert.equal(s.avatar.acc, ''); run(s, 5);
+});

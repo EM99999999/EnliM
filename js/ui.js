@@ -1,6 +1,6 @@
 // Input, panels, saving and visiting. Connects Sim, View and Sound.
 {
-  const { ITEMS, SIZES, DRINKS, UPGRADES, ROLES, GENRES, TRACKS, STARS, CITIES, WALLS, FLOORS, SKINS, HAIRS, ACCS, COLORS } = D;
+  const { ITEMS, SIZES, DRINKS, UPGRADES, ROLES, GENRES, TRACKS, STARS, CITIES, WALLS, FLOORS, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS } = D;
   const $ = id => document.getElementById(id), KEY = 'velvet-rope.save.v1', VISITS = 'velvet-rope.visits.v1';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const money = n => '$' + Math.floor(n).toLocaleString('en-US');
@@ -8,7 +8,7 @@
   // Two sample clubs so there is somewhere to visit before a friend sends a code.
   const row = (itemID, gridX, gridY, rotation = 0) => ({ itemID, gridX, gridY, rotation });
   const SAMPLES = [
-    { name: 'Flamingo Lounge', city: 2, room: 1, wall: 0, floor: 3, fame: 400, track: 3, upgrades: { bar: 3, sound: 3, dance: 4 }, avatar: {}, staff: [{ role: 'bartender', skillLevel: 4 }, { role: 'bartender', skillLevel: 3 }], items: [row('bar', 0, 0), row('dj', 6, 0), row('dance', 5, 3), row('dance', 8, 3), row('ball', 8, 4), row('flamingo', 10, 0), row('flamingo', 4, 0), row('aquarium', 0, 8, 0), row('sofa', 11, 8, 1), row('sofa', 11, 10, 1), row('table', 9, 9), row('plant', 12, 0), row('plant', 12, 12), row('lamp', 0, 5), row('neon', 6, 9)] },
+    { name: 'Rosso', city: 2, room: 1, wall: 0, floor: 3, fame: 400, track: 3, upgrades: { bar: 3, sound: 3, dance: 4 }, avatar: {}, staff: [{ role: 'bartender', skillLevel: 4 }, { role: 'bartender', skillLevel: 3 }], items: [row('bar', 0, 0), row('dj', 6, 0), row('dance', 5, 3), row('dance', 8, 3), row('ball', 8, 4), row('flamingo', 10, 0), row('flamingo', 4, 0), row('aquarium', 0, 8, 0), row('sofa', 11, 8, 1), row('sofa', 11, 10, 1), row('table', 9, 9), row('plant', 12, 0), row('plant', 12, 12), row('lamp', 0, 5), row('neon', 6, 9)] },
     { name: 'Bunker 88', city: 1, room: 1, wall: 1, floor: 1, fame: 300, track: 0, upgrades: { bar: 2, sound: 5, dance: 3 }, avatar: {}, staff: [{ role: 'bartender', skillLevel: 3 }, { role: 'bouncer', skillLevel: 2 }], items: [row('bar', 0, 4, 3), row('dj', 5, 0), row('speaker', 4, 0), row('speaker', 8, 0), row('dance', 5, 3), row('dance', 5, 6), row('speaker', 10, 3), row('speaker', 10, 7), row('ball', 6, 5), row('wc', 11, 0), row('lamp', 0, 0), row('lamp', 12, 12), row('table', 9, 10), row('table', 11, 9), row('sofa', 6, 11, 2)] },
   ];
 
@@ -31,7 +31,7 @@
       else if (e.type === 'toast') toast(e.text);
       else if (e.type === 'level') { Sound.fx('win'); const un = Object.values(ITEMS).filter(i => i.lvl === e.level).map(i => i.name).concat(STARS.filter(s => s.lvl === e.level).map(s => s.name)); toast(`Level ${e.level}! ${un.length ? 'Unlocked: ' + un.join(', ') : 'Keep it going'}`); }
       else if (e.type === 'expand') { Sound.fx('win'); toast(`You now run a ${e.name.toLowerCase()}`); }
-      else if (e.type === 'star') { Sound.fx('win'); toast(`${e.name} is walking in. Everybody look!`); }
+      else if (e.type === 'star') { Sound.fx('win'); toast(`${e.name} is walking in`); }
       else if (e.type === 'fever') { Sound.fx('win'); toast('Party fever! Tips are doubled for 20 seconds'); }
       else if (e.type === 'kick') toast('Out you go');
       else if (e.type === 'viral') { Sound.fx('win'); const nx = CITIES[(home.city + 1) % CITIES.length].name; dialog(`<h2>${esc(home.name)} went viral</h2><p>All of ${home.cityInfo.name} is talking about your club. ${nx} wants you next.</p><ul><li>You start again with an empty room and $500</li><li>You keep your avatar and earn 10% more on every sale, for good</li><li>This club is saved, so you can visit it</li></ul><div class="btns"><button data-act="nextcity">Move to ${nx}</button><button class="alt" data-act="close">Stay for now</button></div>`); }
@@ -68,11 +68,11 @@
       const s = home, a = s.avatar, sw = (k, list, f) => `<div class="sw">${list.map((v, i) => f(v, i)).join('')}</div>`, dot = (k, v, c, n) => `<button class="c ${a[k] === v ? 'on' : ''}" style="background:${c}" data-act="look" data-k="${k}" data-v="${v}" aria-label="${n}"></button>`, word = (k, v) => `<button class="${a[k] === v ? 'on' : ''}" data-act="look" data-k="${k}" data-v="${v}">${v || 'none'}</button>`;
       const hype = store.get(VISITS) || {};
       return `<div class="me"><img src="${thumbs.me}" alt="Your avatar"><div><label for="cname">Club name</label><input id="cname" maxlength="24" value="${esc(s.name)}" autocomplete="off"></div></div>
-      <label>Skin</label>${sw('skin', SKINS, (c, i) => dot('skin', i, c, 'Skin ' + (i + 1)))}<label>Hair</label>${sw('hs', HAIRS, v => word('hs', v))}${sw('hair', COLORS, (c, i) => dot('hair', c, c, 'Hair colour ' + (i + 1)))}<label>Top</label>${sw('top', COLORS, (c, i) => dot('top', c, c, 'Top colour ' + (i + 1)))}<label>Trousers</label>${sw('bot', COLORS, (c, i) => dot('bot', c, c, 'Trouser colour ' + (i + 1)))}<label>Accessory</label>${sw('acc', ACCS, v => word('acc', v))}
+      <label>Skin</label>${sw('skin', SKINS, (c, i) => dot('skin', i, c, 'Skin ' + (i + 1)))}<label>Hair</label>${sw('hs', HAIRS, v => word('hs', v))}${sw('hair', HAIRC, (c, i) => dot('hair', c, c, 'Hair colour ' + (i + 1)))}<label>Outfit</label>${sw('fit', FITS, v => word('fit', v))}<label>Outfit colour</label>${sw('top', COLORS, (c, i) => dot('top', c, c, 'Outfit colour ' + (i + 1)))}<label>Trousers</label>${sw('bot', COLORS, (c, i) => dot('bot', c, c, 'Trouser colour ' + (i + 1)))}<label>Accessory</label>${sw('acc', ACCS, v => word('acc', v))}
       <h2>Visit a friend</h2><p class="dim">Paste a club code from a friend. Cheering for a club once a day earns you $100.</p><label for="code">Friend's club code</label><textarea id="code" rows="2" autocomplete="off"></textarea><div class="btns"><button data-act="visitcode">Visit</button><button class="alt" data-act="mycode">Copy my club code</button></div>${codeShown ? `<label for="mine">Your club code</label><textarea id="mine" rows="3" readonly>${codeShown}</textarea>` : ''}
       <h2>Sample clubs</h2>${SAMPLES.map((c, i) => `<div class="row"><div><h3>${c.name}</h3><small>${CITIES[c.city].name}${hype[c.name] === today() ? '. Cheered today' : ''}</small></div><button data-act="sample" data-v="${i}">Visit</button></div>`).join('')}
       <h2>Tour</h2><div class="row"><div><h3>${s.cityInfo.name}</h3><small>${s.viral ? 'You went viral here' : `To go viral: reach mega club size and ${s.cityInfo.goal.toLocaleString('en-US')} fame`}. City bonus: +${s.city * 10}% on sales</small></div>${s.viral ? `<button data-act="nextcity">Go to ${CITIES[(s.city + 1) % CITIES.length].name}</button>` : ''}</div>${s.archive.map((c, i) => `<div class="row"><div><h3>${esc(c.name)}</h3><small>Went viral in ${CITIES[(c.city | 0) % CITIES.length].name}</small></div><button data-act="old" data-v="${i}">Revisit</button></div>`).join('')}
-      <div class="btns"><button class="alt" data-act="askreset">Start over</button></div>`;
+      <h2>Graphics</h2><div class="sw">${['Low', 'Medium', 'High'].map((n, i) => `<button data-act="gfx" data-v="${i}" class="${view.q === i ? 'on' : ''}">${n}</button>`).join('')}</div><div class="btns"><button class="alt" data-act="askreset">Start over</button></div>`;
     },
   };
   function hint() {
@@ -133,6 +133,7 @@
   // ---------- saving ----------
   function save() { const ok = store.set(KEY, home); if (!ok && saveOk) toast('This browser is not saving. Copy your club code to keep your layout.'); saveOk = ok; }
   function go(data, key) { cancel(); const sim = new Sim(data, { visiting: true }); sim.player.look = home.avatar; for (let i = 0; i < 900; i++) { sim.stock = sim.maxStock; sim.step(.05); } sim.events = []; visit = { sim, key }; view.zoom = 1; view.pan = [0, 0]; render(true); }
+  const QUAL = 'velvet-rope.graphics';
   function look() { thumbs.me = view.personThumb(home.avatar); }
 
   const acts = {
@@ -150,6 +151,7 @@
     nextcity() { $('dlg').close(); if (home.nextCity()) { cancel(); view.zoom = 1; tab = 'build'; toast(`Welcome to ${home.cityInfo.name}. Build it up again!`); save(); } }, close() { $('dlg').close(); },
     askreset() { dialog(`<h2>Start over?</h2><p>This erases ${esc(home.name)}, your cash, your trophies and your old clubs. It cannot be undone.</p><div class="btns"><button data-act="reset">Erase and start over</button><button class="alt" data-act="close">Keep my club</button></div>`); },
     reset() { $('dlg').close(); home.load({}); cancel(); look(); codeShown = ''; tab = 'build'; save(); },
+    gfx(v) { view.auto = false; view.setQuality(+v); store.set(QUAL, +v); },
     sound() { const on = Sound.toggle(); set('snd', on ? 'Music on' : 'Music off'); $('snd').setAttribute('aria-pressed', on); }, zoom(v) { view.zoomBy(+v); },
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; acts[b.dataset.act](b.dataset.v, b.dataset.k); drain(home); if (!/zoom|sound/.test(b.dataset.act)) render(true); });
@@ -196,11 +198,12 @@
     if (started++) return;
     const saved = store.get(KEY); home = new Sim((d && d.home) || saved || {});
     try { view = new View($('view')); } catch (e) { $('stage').innerHTML = '<p style="padding:24px">This game needs 3D graphics (WebGL), which this browser has turned off.</p>'; return; }
+    const gq = store.get(QUAL); if (gq !== null) { view.auto = false; view.setQuality(gq); }
     for (const id in ITEMS) thumbs[id] = view.itemThumb(id); for (const s of STARS) thumbs[s.id] = view.personThumb(s.look); look();
     home.step(.001); pointers(); render(true); card(); requestAnimationFrame(loop);
-    document.fonts && document.fonts.load('40px "Lilita One"').then(() => { view.key = ''; }, () => {});
+    document.fonts && document.fonts.load('40px "Tilt Neon"').then(() => { view.key = ''; }, () => {});
     window.game = { get sim() { return home; }, view };
-    if (!saved && !(d && d.home)) dialog(`<h2>Your club is open</h2><p>A small room in Lisbon, one bartender and $500. Make it the club everyone talks about.</p><ul><li>Drinks sell themselves. Keep the bar stocked</li><li>Tap gold coins for tips, tap litter to clean</li><li>Build, upgrade and expand to fit more guests</li><li>Book a look-alike when you want fame fast</li></ul><button data-act="close">Open the doors</button>`);
+    if (!saved && !(d && d.home)) dialog(`<h2>Your club is open</h2><p>A small room in Lisbon, one bartender and $500. Make it the club everyone talks about.</p><ul><li>Drinks sell themselves. Keep the bar stocked</li><li>Tap cash on the floor to collect tips, tap litter to clean</li><li>Build, upgrade and expand to fit more guests</li><li>Book a look-alike when you want fame fast</li></ul><button data-act="close">Open the doors</button>`);
   }
   addEventListener('pagehide', () => home && save()); document.addEventListener('visibilitychange', () => document.hidden && home && save());
   const hot = window.claude && window.claude.hot;

@@ -8,6 +8,7 @@ A 3D nightclub management game for the browser. Open `index.html` to play; there
 | `js/grid.js` | Tile grid, multi-tile placement, anchor points, A* pathfinding |
 | `js/sim.js` | Guest and staff state machines, ticket queue, half-second economy tick, save and load |
 | `js/models.js`, `js/view.js` | 3D models, camera, picking (three.js r128 in `vendor/`) |
+| `js/post.js` | Glow, tone curve and vignette; graphics quality steps down by itself on slow devices |
 | `js/audio.js` | Generated music loops, one per genre |
 | `js/ui.js` | Panels, input, saving, club codes and visits |
 
