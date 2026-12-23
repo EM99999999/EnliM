@@ -1,5 +1,6 @@
 // Menus, saved progress, input and the in-battle display.
 import { Game } from './game.js';
+import { loadModels, loadPaint } from './actors.js';
 import { sfx, wake, sleep, setSound } from './audio.js';
 import * as D from './data.js';
 const $ = id => document.getElementById(id), { icon, SWORDS, STAGES, DIFFS, CHARMS, TOOLS, POWERS, TINT } = D;
@@ -61,6 +62,8 @@ const ui = {
     if (first && g.di === 0) tale([st.after, ...(g.si === 3 ? ['Then you hear knocking from the other side.'] : [])], show); else show();
   },
 };
+const CAST = 'samurai ronin ninja yurei oni wolf lantern bones demon spider geisha bamboo pine dead torii lamp grave rock cliff lavarock firepit fence temple castle chest'.split(' '); let got = 0;
+await Promise.all([loadPaint(['floor', 'slab', 'tuft', 'spray', 'shrub', 'bloom', 'cloud']), loadModels(CAST, () => { $('loadt').textContent = `Sharpening the blade, ${Math.round(++got / CAST.length * 100)}%`; })]);
 const G = new Game($('gl'), $('ov'), ui);
 function open(html) { modal = true; $('modal').hidden = false; $('modal').innerHTML = html; $('modal').scrollTop = 0; endStick(); }
 function shut() { modal = false; $('modal').classList.remove('ink'); $('modal').hidden = true; $('modal').onclick = null; $('modal').innerHTML = ''; }

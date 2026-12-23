@@ -9,6 +9,9 @@ Play locally: `npm start`, then open http://localhost:8080. There is no build st
 | `www/js/data.js` | All content and balance: stages, difficulties, swords, items, powers, bosses. Start here to tune the game |
 | `www/js/game.js` | Combat rules, waves, boss behaviour, drawing |
 | `www/js/actors.js` | Samurai, soldiers and demons: sculpting, skeleton, animation, materials |
+| `www/models/` | Textured characters and scenery, made by the two tools below |
+| `tools/rig.mjs` | Fits still models to the game's skeleton and shrinks them |
+| `tools/paint.py` | Paints the ground, grass and leaf textures |
 | `www/js/motion.js` | Animation data for the skeleton |
 | `www/js/creatures.js` | Beasts, bosses, scenery and pickups |
 | `www/js/post.js` | Glow, colour grade and the drained world of a perfect slash |
@@ -20,4 +23,6 @@ Controls: drag or WASD to move, hold the red button or Space to slash, Shift for
 
 Not built yet: online co-op (hunts use computer allies), profiles, ads, shop and boxes, Android and iOS packages.
 
-three.js is included under its MIT licence (`www/lib/LICENSE`). Fonts are Shippori Mincho and Zen Kaku Gothic New, both under the SIL Open Font License. Character motion is baked from the KayKit Adventurers pack by Kay Lousberg (CC0).
+three.js is included under its MIT licence (`www/lib/LICENSE`). Fonts are Shippori Mincho and Zen Kaku Gothic New, both under the SIL Open Font License. Characters, bosses, trees and buildings start from Mint's free 3D model library (mint.gg, CC0, made with Mint's AI modeller) and are cleaned, posed and rigged by `tools/rig.mjs`. Character motion is baked from the KayKit Adventurers pack by Kay Lousberg (CC0).
+
+To rebuild the models, download the GLB files named in `tools/rig.mjs` from mint.gg, install `meshoptimizer` and `sharp`, then run `MODS=<folder with node_modules>/package.json node tools/rig.mjs <glb folder>`.
