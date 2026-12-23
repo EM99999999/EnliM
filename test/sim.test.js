@@ -48,7 +48,7 @@ test('saves from the first version still load', () => {
   assert.equal(s.items.length, 2); assert.equal(s.avatar.hs, 'afro'); assert.ok(D.HAIRC.includes(s.avatar.hair)); assert.equal(s.avatar.acc, ''); run(s, 5);
 });
 test('tips: one tap collects floor and jar, old tips go to the jar', () => {
-  const s = new Sim(null, { rng: seeded(2) }); s.coins.push({ id: 1, x: 5, y: 5, v: 7, t: 24.9 }, { id: 2, x: 5, y: 5, v: 5, t: 0 }); s.tick();
+  const s = new Sim(null, { rng: seeded(2) }); s.tips = 0; s.coins.push({ id: 1, x: 5, y: 5, v: 7, t: 24.9 }, { id: 2, x: 5, y: 5, v: 5, t: 0 }); s.tick();
   assert.equal(s.tips, 7); const c = s.cash; assert.equal(s.collectAll(), s.cash - c); assert.ok(s.cash - c >= 12); assert.equal(s.tipTotal, 0); assert.equal(s.collectAll(), 0);
 });
 test('owner can serve a waiting guest once, and the bartender moves on', () => {
@@ -58,4 +58,17 @@ test('owner can serve a waiting guest once, and the bartender moves on', () => {
 test('goals latch, pay once and continue; promo has a cooldown', () => {
   const s = new Sim(null, { rng: seeded(4) }); assert.equal(s.claimGoal(), 0); s.stats.tips = 50; s.checkGoal(); const c = s.cash; assert.ok(s.claimGoal() > 0); assert.ok(s.cash > c); assert.equal(s.goal, 1); assert.equal(s.claimGoal(), 0);
   assert.ok(s.promote()); assert.ok(!s.promote()); assert.equal(new Sim(JSON.parse(JSON.stringify(s))).goal, 1);
+});
+test('old upgrade levels become furniture models', () => {
+  const s = new Sim({ v: 1, cash: 100, upgrades: { bar: 3, sound: 2, dance: 5 }, items: [{ itemID: 'bar', gridX: 0, gridY: 0, rotation: 0 }, { itemID: 'dj', gridX: 5, gridY: 0, rotation: 0 }, { itemID: 'dance', gridX: 5, gridY: 3, rotation: 0 }] });
+  assert.deepEqual(s.items.map(o => o.id), ['bar_copper', 'dj_vinyl', 'dance_mirror']); assert.equal(s.cash, 5100); assert.deepEqual(new Sim(JSON.parse(JSON.stringify(s))).items.map(o => o.id), s.items.map(o => o.id)); run(s, 20);
+});
+test('swap trades in the old piece, keeps its colour, one DJ booth only', () => {
+  const s = new Sim(null, { rng: seeded(6) }); s.level = 9; s.cash = 5e4; run(s, 40); const dj = s.kind('dj')[0]; s.tint(dj.uid, 5);
+  assert.match(s.whyNot('dj_club', 0, 5, 0), /Only 1/); const c = s.cash, v = s.sellValue(dj); assert.ok(s.swap(dj.uid, 'dj_club', dj.x, dj.y, dj.r)); assert.equal(s.cash, c - 2400 + v); assert.equal(s.kind('dj').length, 1); assert.equal(s.kind('dj')[0].c, 5);
+  const bar = s.kind('bar')[0]; assert.ok(s.swap(bar.uid, 'bar_champagne', 0, 0, 0)); assert.equal(s.maxStock, 90); run(s, 60); s.level = 1; assert.ok(!s.swap(bar.uid, 'bar_ice', 0, 0, 0));
+});
+test('better floors and bars earn more', () => {
+  const income = ids => { let sum = 0; for (const seed of [3, 11, 29, 47]) { const s = new Sim(null, { rng: seeded(seed) }); s.level = 9; for (const id in ids) { const o = s.kind(id)[0]; s.cash = 1e5; assert.ok(s.swap(o.uid, ids[id], o.x, o.y, o.r)); } s.stock = 1e6; s.cash = 0; run(s, 240); sum += s.cash + s.tipTotal; } return sum; };
+  const base = income({}); assert.ok(income({ dance: 'dance_mirror' }) > base * 1.25); assert.ok(income({ bar: 'bar_copper' }) > base * 1.15);
 });

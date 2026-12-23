@@ -1,0 +1,56 @@
+// Animated surfaces: the lit dance floors and the LED walls behind DJs. Each is one quad with its own shader.
+(function (root) {
+  const T = THREE, lin = c => new T.Color(c).convertSRGBToLinear();
+  const HEAD = 'uniform float t, on, S, uRef; uniform vec3 A, B; uniform sampler2D tRef; varying vec2 p; varying vec4 vRef; varying vec3 vV;\n' +
+    'float hash(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+    'float noise(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }\n';
+  // Each body sets c (light given off) and k (how mirror-like it is). t counts beats.
+  const FLOOR = {
+    // Big frosted tiles that switch colour on the beat
+    dance_disco: `vec2 g = p / S * 5., i = floor(g), f = abs(fract(g) - .5); float b = floor(t), h = hash(i + b * 7.3), h0 = hash(i + (b - 1.) * 7.3), m = smoothstep(0., .25, fract(t)); h = mix(h0, h, m);
+      vec3 hue = h < .4 ? A : h < .75 ? B : mix(A, vec3(1., .62, .2), .75); float lit = .16 + .84 * step(.32, hash(i * 1.7 + b)); lit = mix(.45, lit, on > .5 ? 1. : 0.);
+      float e = max(f.x, f.y); c = hue * lit * (.34 + .5 * smoothstep(.5, 0., length(f))) * smoothstep(.48, .44, e); k = .12;`,
+    // Fine pixels running light patterns that change every eight beats
+    dance_led: `vec2 g = p / S * 15., i = floor(g) + .5, f = fract(g) - .5, q = i / 15. - .5; float m = mod(floor(t / 8.), 4.), w, r = length(q);
+      if (m < 1.) w = sin(r * 26. - t * 3.1416); else if (m < 2.) w = sin((q.x + q.y) * 16. - t * 3.1416); else if (m < 3.) w = sin(atan(q.y, q.x) * 3. + r * 12. - t * 1.57); else w = sin(max(abs(q.x), abs(q.y)) * 30. - t * 3.1416);
+      w = .5 + .5 * w; float v = .5 + .5 * sin(q.x * 4. + q.y * 3. + t * .35); c = mix(A, B, v) * (.05 + pow(w, 2.5) * 1.05) * smoothstep(.5, .3, max(abs(f.x), abs(f.y))); k = .14;`,
+    // Black glass over a light well that seems to go down forever
+    dance_mirror: `vec2 d = -vV.xz / max(vV.y, .2) * .26; float H = S * .5 - .06; vec3 a = vec3(0.); vec2 q0 = p - S * .5;
+      for (int n = 0; n < 13; n++) { float z = float(n); vec2 q = q0 + d * z; float e = max(abs(q.x), abs(q.y)); if (e > H + .02) break; float fall = pow(.8, z), beat = .55 + .45 * cos(z * .8 - t * 3.1416);
+        vec3 h = mix(A, B, .5 + .5 * sin(z * .55 + t * .4)); a += h * fall * beat * (1.5 * exp(-abs(e - H) * 34.) + .25 * exp(-abs(e - H) * 7.));
+        float s = z * .16 + t * .05; vec2 w = mat2(cos(s), -sin(s), sin(s), cos(s)) * q; float o = abs(max(abs(w.x), abs(w.y)) - H * .5); a += mix(h, B, .5) * fall * beat * .8 * exp(-o * 46.); }
+      c = a; k = .5;`,
+    // Slow molten metal
+    dance_gold: `vec2 q = p * .85; float s = t * .11; vec2 w = vec2(noise(q + s), noise(q + 5.2 - s * .8)); vec2 e = vec2(.03, 0.); 
+      #define HT(x) (noise((x) * 1.3 + w * 2.6 + s * .5) + .45 * noise((x) * 2.9 - w * 1.7 - s * .7) + .05 * sin(length((x) - S * .425) * 9. - t * 3.1416))
+      float h = HT(q); vec3 n = normalize(vec3(h - HT(q + e), .055, h - HT(q + e.yx))); vec3 V = normalize(vV), R = reflect(-V, n);
+      float s1 = pow(max(dot(R, normalize(vec3(-.5, .75, .35))), 0.), 14.), s2 = pow(max(dot(R, normalize(vec3(.75, .5, -.45))), 0.), 9.), fr = pow(1. - max(dot(n, V), 0.), 3.);
+      c = A * (.05 + .16 * h * h) + mix(A, vec3(1.), .35) * s1 * 1.5 + B * s2 * .55 + A * fr * .5; k = .42;`,
+  };
+  const VS = 'uniform mat4 uTex; uniform float S; varying vec2 p; varying vec4 vRef; varying vec3 vV; void main(){ p = uv * S; vec4 w = modelMatrix * vec4(position, 1.); vRef = uTex * w; vec3 v = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); vV = v * mat3(modelMatrix); gl_Position = projectionMatrix * viewMatrix * w; }';
+  const own = m => { m.userData.own = true; return m; };
+  function floor(id, size, A, B, ref) {
+    const S = size - .12, un = { t: { value: 3.2 }, on: { value: ref ? 1 : 1.7 }, S: { value: S }, A: { value: lin(A) }, B: { value: lin(B) }, ...(ref || { tRef: { value: null }, uTex: { value: new T.Matrix4() }, uRef: { value: 0 } }) };
+    const m = new T.ShaderMaterial({ toneMapped: false, uniforms: un, vertexShader: VS, fragmentShader: HEAD + `void main(){ vec3 c = vec3(0.); float k = 0.; ${FLOOR[id]}\n c *= .35 + .65 * on; if (uRef > .5) c += min(texture2D(tRef, vRef.xy / vRef.w).rgb, vec3(1.6)) * k; gl_FragColor = vec4(c, 1.);\n#include <encodings_fragment>\n}` });
+    // uv runs with local x and z, so patterns and view direction share one set of axes
+    const g = new T.PlaneGeometry(S, S).rotateX(-Math.PI / 2), uv = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < 4; i++) uv.setXY(i, P.getX(i) / S + .5, P.getZ(i) / S + .5);
+    const q = own(new T.Mesh(g, m)); q.position.y = .068; return q;
+  }
+  function screen(w, h, A, B, style) {
+    const art = style ? `vec2 c0 = (q - .5) * vec2(W / H, 1.); float r = length(c0), a = atan(c0.y, c0.x); float bars = step(abs(q.y - .5) * 2., .15 + .8 * abs(sin(floor(q.x * 24.) * 1.7 + t * .9)) * (.55 + .45 * cos(t * 3.1416))); float rays = pow(.5 + .5 * cos(a * 10. + t * .6), 6.) * smoothstep(.12, .3, r); float m = step(.5, fract(t / 16.)); float v = .5 + .5 * sin(q.x * 6. + t * .5);
+        vec3 c = mix(A, B, v) * mix(bars * .85, rays * 1.1 + pow(.5 + .5 * sin(r * 30. - t * 3.1416), 8.) * .7, m) + mix(B, A, v) * .05;`
+      : `vec2 c0 = (q - .5) * vec2(W / H, 1.); float r = length(c0), a = atan(c0.y, c0.x), w = .5 + .5 * sin(r * 26. - t * 3.1416 + sin(a * 3. + t * .4) * 1.6), v = .5 + .5 * sin(q.x * 9. + sin(q.y * 7. + t * .7) * 2. - t * .8); vec3 c = mix(A, B, v) * pow(w, 3.) * 1.5 + mix(B, A, v) * .06;`;
+    const m = new T.ShaderMaterial({ toneMapped: false, uniforms: { t: { value: 2.3 }, on: { value: .9 }, W: { value: w }, H: { value: h }, A: { value: lin(A) }, B: { value: lin(B) } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform float t, on, W, H; uniform vec3 A, B; varying vec2 u; void main(){ vec2 n = floor(vec2(W, H) * 21.), g = u * n, q = (floor(g) + .5) / n, f = fract(g) - .5; ${art} gl_FragColor = vec4(c * smoothstep(.5, .28, length(f)) * on, 1.);\n#include <encodings_fragment>\n}` });
+    return own(new T.Mesh(new T.PlaneGeometry(w, h), m));
+  }
+  // Adds the animated parts of an item to its group and returns them.
+  function dress(g, id, u, ref) {
+    const it = D.ITEMS[id], out = {};
+    if (FLOOR[id]) g.add(out.floor = floor(id, it.w, u.A, u.B, ref));
+    if (id === 'dj_club') { g.add(out.screen = screen(2.86, 1.9, u.A, u.B)); out.screen.position.set(0, 1.2, -.89); }
+    if (id === 'dj_halo') { g.add(out.screen = screen(3.5, 1.9, u.A, u.B, 1)); out.screen.position.set(0, 1.35, -.86); }
+    return out;
+  }
+  root.Surfaces = { dress };
+})(this);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Velvet Rope</title>
-<meta name="claude:search" content="A 3D nightclub management game. The player builds and decorates a club, sells drinks, collects tips, hires staff, expands the room, books celebrity look-alikes and moves on to a new city. Full-screen dark, neon-lit isometric club on a city street, with one-tap buttons and a bottom dock, in the spirit of classic social tycoon and club builder games.">
+<meta name="claude:search" content="A 3D nightclub management game. The player builds and decorates a club, sells drinks, collects tips, hires staff, expands the room, picks from different bars, DJ booths and dance floors, recolours them, books celebrity look-alikes and moves on to a new city. Full-screen dark, neon-lit isometric club on a city street, with one-tap buttons and a bottom dock, in the spirit of classic social tycoon and club builder games.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira:wght@400;500;600&family=Tilt+Neon&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -18,8 +18,8 @@
       <div id="cash" aria-label="Cash"><img alt=""><span id="cashn"></span></div>
       <div id="chips">
         <button class="chip" data-act="open" data-v="stars"><img data-i="flame" alt=""><span>Popularity</span><strong id="pop"></strong></button>
-        <button class="chip" data-act="open" data-v="build"><img data-i="gem" alt=""><span>Luxury</span><strong id="lux"></strong></button>
-        <button class="chip" data-act="open" data-v="up"><span>Rating</span><span class="stars" id="rate"><u></u></span></button>
+        <button class="chip" data-act="shop" data-v="Decor"><img data-i="gem" alt=""><span>Luxury</span><strong id="lux"></strong></button>
+        <button class="chip" data-act="open" data-v="rating"><span>Rating</span><span class="stars" id="rate"><u></u></span></button>
       </div>
     </header>
     <div id="cards">
@@ -45,6 +45,7 @@
 <script src="js/grid.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/models.js"></script>
+<script src="js/surfaces.js"></script>
 <script src="js/post.js"></script>
 <script src="js/view.js"></script>
 <script src="js/audio.js"></script>

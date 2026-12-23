@@ -3,18 +3,34 @@
   // w,d = footprint in tiles. guest = anchor tiles (local coords, front is +y).
   // layer: obj blocks walking, floor and ceil do not.
   const ITEMS = {
-    bar:      { name: 'Bar counter', cat: 'Rooms', w: 3, d: 2, cost: 450, lvl: 1, decor: 1, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2]] },
-    dance:    { name: 'Dance floor', cat: 'Rooms', w: 3, d: 3, cost: 350, lvl: 1, decor: 2, layer: 'floor', zone: 'Dance floor' },
-    dj:       { name: 'DJ booth', cat: 'Rooms', w: 3, d: 2, cost: 600, lvl: 1, decor: 3, layer: 'obj', zone: 'DJ', max: 1 },
+    // Bars. menu = best drink sold, speed = mixing bonus, store = bottles it holds, tip = tips per drink
+    bar:           { name: 'Pub counter', kind: 'bar', tier: 1, cat: 'Bars', w: 3, d: 2, cost: 450, lvl: 1, decor: 1, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2]], menu: 0, speed: 0, store: 40, tip: 1, tint: 1 },
+    bar_cocktail:  { name: 'Cocktail bar', kind: 'bar', tier: 2, cat: 'Bars', w: 3, d: 2, cost: 900, lvl: 2, decor: 4, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2]], menu: 1, speed: .15, store: 55, tip: 1.3, tint: 1 },
+    bar_copper:    { name: 'Copper speakeasy', kind: 'bar', tier: 3, cat: 'Bars', w: 3, d: 2, cost: 2200, lvl: 4, decor: 9, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2]], menu: 2, speed: .3, store: 70, tip: 1.6, tint: 1 },
+    bar_champagne: { name: 'Champagne bar', kind: 'bar', tier: 4, cat: 'Bars', w: 4, d: 2, cost: 5200, lvl: 6, decor: 16, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2], [3, 2]], menu: 3, speed: .45, store: 90, tip: 2, tint: 1 },
+    bar_ice:       { name: 'Ice bar', kind: 'bar', tier: 5, cat: 'Bars', w: 4, d: 2, cost: 11000, lvl: 8, decor: 26, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2], [3, 2]], menu: 4, speed: .6, store: 120, tip: 2.5, tint: 1 },
+    // Dance floors. tip = how much dancers leave
+    dance:         { name: 'Checker vinyl', kind: 'dance', tier: 1, cat: 'Dance floors', w: 3, d: 3, cost: 350, lvl: 1, decor: 1, layer: 'floor', zone: 'Dance floor', tip: 1, tint: 1 },
+    dance_disco:   { name: 'Disco tiles', kind: 'dance', tier: 2, cat: 'Dance floors', w: 3, d: 3, cost: 850, lvl: 2, decor: 4, layer: 'floor', zone: 'Dance floor', tip: 1.5, tint: 1 },
+    dance_led:     { name: 'LED wave floor', kind: 'dance', tier: 3, cat: 'Dance floors', w: 3, d: 3, cost: 2000, lvl: 4, decor: 9, layer: 'floor', zone: 'Dance floor', tip: 2.2, tint: 1 },
+    dance_mirror:  { name: 'Infinity mirror', kind: 'dance', tier: 4, cat: 'Dance floors', w: 3, d: 3, cost: 4600, lvl: 6, decor: 16, layer: 'floor', zone: 'Dance floor', tip: 3.2, tint: 1 },
+    dance_gold:    { name: 'Liquid gold', kind: 'dance', tier: 5, cat: 'Dance floors', w: 4, d: 4, cost: 10000, lvl: 8, decor: 28, layer: 'floor', zone: 'Dance floor', tip: 4.5, tint: 1 },
+    // DJ booths. tip = bonus on every dance floor tip, tier also drives hype
+    dj:            { name: 'Laptop set', kind: 'dj', tier: 1, cat: 'DJ booths', w: 3, d: 2, cost: 400, lvl: 1, decor: 1, layer: 'obj', zone: 'DJ', max: 1, tip: 1, tint: 1 },
+    dj_vinyl:      { name: 'Vinyl booth', kind: 'dj', tier: 2, cat: 'DJ booths', w: 3, d: 2, cost: 1000, lvl: 3, decor: 5, layer: 'obj', zone: 'DJ', max: 1, tip: 1.15, tint: 1 },
+    dj_club:       { name: 'LED wall booth', kind: 'dj', tier: 3, cat: 'DJ booths', w: 3, d: 2, cost: 2400, lvl: 5, decor: 11, layer: 'obj', zone: 'DJ', max: 1, tip: 1.3, tint: 1 },
+    dj_arch:       { name: 'Neon arch stage', kind: 'dj', tier: 4, cat: 'DJ booths', w: 3, d: 2, cost: 5500, lvl: 7, decor: 19, layer: 'obj', zone: 'DJ', max: 1, tip: 1.5, tint: 1 },
+    dj_halo:       { name: 'Halo main stage', kind: 'dj', tier: 5, cat: 'DJ booths', w: 4, d: 2, cost: 12000, lvl: 9, decor: 30, layer: 'obj', zone: 'DJ', max: 1, tip: 1.8, tint: 1 },
     wc:       { name: 'Restroom', cat: 'Rooms', w: 2, d: 2, cost: 300, lvl: 1, decor: 0, layer: 'obj', zone: 'Restroom', guest: [[0, 2], [1, 2]] },
-    vip:      { name: 'VIP lounge', cat: 'Rooms', w: 4, d: 4, cost: 3500, lvl: 7, decor: 14, layer: 'floor', zone: 'VIP' },
-    sofa:     { name: 'Chesterfield sofa', cat: 'Decor', w: 2, d: 1, cost: 160, lvl: 1, decor: 3, layer: 'obj', seat: true, guest: [[0, 1], [1, 1]] },
+    vip:      { name: 'VIP lounge', cat: 'Rooms', w: 4, d: 4, cost: 3500, lvl: 7, decor: 14, layer: 'floor', zone: 'VIP', tint: 1 },
+    sofa:     { name: 'Chesterfield sofa', cat: 'Decor', w: 2, d: 1, cost: 160, lvl: 1, decor: 3, layer: 'obj', seat: true, tint: 1, guest: [[0, 1], [1, 1]] },
     table:    { name: 'Cocktail table', cat: 'Decor', w: 1, d: 1, cost: 60, lvl: 1, decor: 1, layer: 'obj' },
-    plant:    { name: 'Uplit palm', cat: 'Decor', w: 1, d: 1, cost: 80, lvl: 1, decor: 2, layer: 'obj' },
-    speaker:  { name: 'Speaker stack', cat: 'Decor', w: 1, d: 1, cost: 180, lvl: 2, decor: 3, layer: 'obj' },
-    lamp:     { name: 'LED tubes', cat: 'Decor', w: 1, d: 1, cost: 140, lvl: 2, decor: 3, layer: 'obj' },
+    plant:    { name: 'Uplit palm', cat: 'Decor', w: 1, d: 1, cost: 80, lvl: 1, decor: 2, layer: 'obj', tint: 1 },
+    speaker:  { name: 'Speaker stack', kind: 'speaker', cat: 'Decor', w: 1, d: 1, cost: 180, lvl: 2, decor: 3, layer: 'obj', hype: 2, tint: 1 },
+    speaker_line: { name: 'Line array', kind: 'speaker', cat: 'Decor', w: 1, d: 1, cost: 1300, lvl: 5, decor: 10, layer: 'obj', hype: 5, tint: 1 },
+    lamp:     { name: 'LED tubes', cat: 'Decor', w: 1, d: 1, cost: 140, lvl: 2, decor: 3, layer: 'obj', tint: 1 },
     ball:     { name: 'Mirror ball', cat: 'Decor', w: 1, d: 1, cost: 400, lvl: 3, decor: 6, layer: 'ceil' },
-    neon:     { name: 'Neon halo', cat: 'Decor', w: 2, d: 1, cost: 520, lvl: 4, decor: 8, layer: 'obj' },
+    neon:     { name: 'Neon halo', cat: 'Decor', w: 2, d: 1, cost: 520, lvl: 4, decor: 8, layer: 'obj', tint: 1 },
     flamingo: { name: 'Flame column', cat: 'Decor', w: 1, d: 1, cost: 650, lvl: 5, decor: 9, layer: 'obj' },
     aquarium: { name: 'Jellyfish tank', cat: 'Decor', w: 3, d: 1, cost: 1100, lvl: 6, decor: 14, layer: 'obj' },
     tower:    { name: 'Champagne tower', cat: 'Decor', w: 1, d: 1, cost: 1500, lvl: 8, decor: 17, layer: 'obj' },
@@ -30,11 +46,10 @@
     { name: 'Beer', price: 9 }, { name: 'Cocktail', price: 14 }, { name: 'Old Fashioned', price: 20 },
     { name: 'Champagne', price: 29 }, { name: 'Bottle service', price: 44 },
   ];
-  const UPGRADES = {
-    bar:   { name: 'Bar menu', costs: [300, 900, 2400, 6000], text: l => l < 5 ? `Next: ${DRINKS[l].name} at $${DRINKS[l].price}, faster mixing, more storage` : 'Full menu unlocked' },
-    sound: { name: 'Sound system', costs: [250, 800, 2200, 5500], text: l => l < 5 ? 'Guests get hyped faster and stay longer' : 'Loudest in town' },
-    dance: { name: 'Dance floor lights', costs: [350, 1000, 2600, 6500], text: l => l < 5 ? 'Brighter tiles, more and bigger tips' : 'Fully lit' },
-  };
+  // Colours for a single piece. The first keeps the design's own colours.
+  const TINTS = [['Original', ''], ['Red', '#ff1f3d'], ['Orange', '#ff7a1a'], ['Gold', '#ffc02e'], ['Green', '#1fe07a'], ['Cyan', '#16d6ee'], ['Blue', '#2f6bff'], ['Violet', '#9a4dff'], ['Pink', '#ff3fa0'], ['White', '#e8eeff']];
+  // Light schemes for the whole club
+  const LIGHTS = [['City lights', null, 0], ['Red and blue', ['#ff1f3d', '#2f6bff'], 250], ['Pink and cyan', ['#ff2a86', '#16c7e8'], 250], ['Violet and gold', ['#9a4dff', '#ffb52e'], 400], ['Green and white', ['#1fe07a', '#dfe9ff'], 400], ['Orange and teal', ['#ff7a1a', '#12c9b0'], 400], ['All red', ['#ff1428', '#ff4a2a'], 600], ['Ice white', ['#e4eeff', '#8fc4ff'], 600], ['Ultraviolet', ['#7a2dff', '#e83fff'], 600]];
   const ROLES = {
     bartender: { name: 'Bartender', cost: 250, max: 6, text: 'Takes orders from the ticket queue' },
     bouncer:   { name: 'Bouncer', cost: 350, max: 2, text: 'Checks the door faster and removes troublemakers' },
@@ -78,18 +93,18 @@
     { t: 'Build a restroom', s: 'Guests stay longer when they can go', r: 200, p: s => +s.has('wc'), go: ['pick', 'wc'] },
     { t: 'Refill the bar', s: 'Tap the drink tank any time', r: 50, p: s => s.stats.refills, go: ['restock'] },
     { t: 'Get the crowd hot', s: 'Play the music most guests want', r: 100, p: s => s.hype / 50, go: ['open', 'music'] },
-    { t: 'Add cocktails to the menu', s: 'Better drinks sell for more', r: 120, p: s => s.upg.bar - 1, go: ['open', 'up'] },
+    { t: 'Buy a cocktail bar', s: 'Better bars sell better drinks', r: 250, p: s => (s.best('bar') - 1), go: ['shop', 'Bars'] },
     { t: 'Promote your club', s: 'Fill the room for a minute', r: 100, p: s => s.stats.promos, go: ['promo'] },
     { t: 'Hire a second bartender', s: 'Nobody likes waiting for a drink', r: 200, p: s => s.count('bartender') / 2, go: ['open', 'staff'] },
     { t: 'Expand to a bigger room', s: 'More space, more guests, more sales', r: 300, p: s => s.room, go: ['open', 'expand'] },
-    { t: 'Reach 250 luxury', s: 'Decor brings bigger spenders', r: 250, p: s => s.luxury / 250, go: ['open', 'build'] },
+    { t: 'Reach 250 luxury', s: 'Decor brings bigger spenders', r: 250, p: s => s.luxury / 250, go: ['shop', 'Decor'] },
     { t: 'Book a look-alike', s: 'Your popularity climbs while they are in', r: 300, p: s => s.stats.stars, go: ['open', 'stars'] },
     { t: 'Hire a bouncer', s: 'No more troublemakers', r: 300, p: s => s.count('bouncer'), go: ['open', 'staff'] },
-    { t: 'Upgrade the dance floor to level 3', s: 'More and bigger tips', r: 400, p: s => (s.upg.dance - 1) / 2, go: ['open', 'up'] },
+    { t: 'Lay an LED wave floor', s: 'Premium floors earn bigger tips', r: 600, p: s => (s.best('dance') - 1) / 2, go: ['shop', 'Dance floors'] },
     { t: 'Become a big club', s: 'Room for 38 guests', r: 800, p: s => s.room / 2, go: ['open', 'expand'] },
     { t: 'Open a VIP lounge', s: 'VIPs only buy the best drinks', r: 1200, p: s => +s.has('vip'), go: ['pick', 'vip'] },
     { t: 'Become a mega club', s: 'The biggest room there is', r: 2500, p: s => s.room / 3, go: ['open', 'expand'] },
   ];
-  const D = { HYPE, GOALS, ITEMS, SIZES, DRINKS, UPGRADES, ROLES, GENRES, TRACKS, STARS, CITIES, WALLS, FLOORS, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, MAX: 20, DOOR_X: 1 };
+  const D = { HYPE, GOALS, ITEMS, SIZES, DRINKS, TINTS, LIGHTS, ROLES, GENRES, TRACKS, STARS, CITIES, WALLS, FLOORS, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, MAX: 20, DOOR_X: 1 };
   if (typeof module !== 'undefined') module.exports = D; else root.D = D;
 })(this);

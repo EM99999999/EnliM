@@ -3,7 +3,7 @@
 (function (root) {
   const node = typeof module !== 'undefined';
   const D = node ? require('./data.js') : root.D, G = node ? require('./grid.js') : root.G;
-  const { ITEMS, SIZES, DRINKS, UPGRADES, ROLES, GENRES, TRACKS, STARS, CITIES, WALLS, FLOORS, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, DOOR_X, HYPE, GOALS } = D;
+  const { ITEMS, SIZES, DRINKS, TINTS, LIGHTS, ROLES, GENRES, TRACKS, STARS, CITIES, WALLS, FLOORS, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, DOOR_X, HYPE, GOALS } = D;
   const { Grid, rot, footprint, anchors } = G;
   const TICK = .5, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const START_ITEMS = [
@@ -17,6 +17,13 @@
     return { skin: int(l.skin, 0, SKINS.length - 1, 2), hair: pick(l.hair, HAIRC, HAIRC[0]), hs: pick(l.hs, HAIRS, 'quiff'), fit: pick(l.fit, FITS, 'jacket'), top: pick(l.top, COLORS, '#7d1022'), bot: pick(l.bot, COLORS, '#121116'), acc: pick(l.acc, ACCS, '') };
   };
 
+  // Saves from before furniture models existed had upgrade levels. Turn those into the matching models.
+  const OLD = { bar: ['bar', 'bar_cocktail', 'bar_copper', 'bar_copper', 'bar_copper'], dance: ['dance', 'dance_disco', 'dance_led', 'dance_mirror', 'dance_mirror'], dj: ['dj', 'dj_vinyl', 'dj_club', 'dj_arch', 'dj_arch'] };
+  function modernise(s) {
+    if (!s.upgrades || typeof s.upgrades !== 'object' || +s.v >= 2) return s;
+    const u = s.upgrades, lv = { bar: int(u.bar, 1, 5, 1), dance: int(u.dance, 1, 5, 1), dj: int(u.sound, 1, 5, 1) }, back = [0, 0, 0, 0, 3000, 8000][lv.bar] + (lv.dance > 4 ? 5000 : 0) + (lv.dj > 4 ? 5000 : 0);
+    return { ...s, v: 2, cash: int(s.cash, 0, 1e9, 500) + back, items: Array.isArray(s.items) ? s.items.map(o => { const id = o && (o.itemID || o.id); return Object.prototype.hasOwnProperty.call(OLD, id) ? { ...o, itemID: OLD[id][lv[id] - 1] } : o; }) : s.items };
+  }
   let nonce = 0;
   class Sim {
     constructor(save, opts = {}) {
@@ -27,20 +34,18 @@
 
     // ---------- save and load ----------
     load(s) {
-      s = s && typeof s === 'object' ? s : {};
+      s = modernise(s && typeof s === 'object' ? s : {});
       this.nonce = ++nonce;
       this.name = String(s.name || 'Club Nova').slice(0, 24);
       this.city = int(s.city, 0, 999, 0);
       this.cash = Math.max(0, int(s.cash, 0, 1e9, 500)); this.level = int(s.level, 1, 99, 1); this.xp = int(s.xp, 0, 1e7, 0);
       this.fame = Math.max(0, +s.fame || 0); this.room = int(s.room, 0, 3, 0);
       this.viral = !!s.viral;
-      const u = s.upgrades || {}; this.upg = { bar: int(u.bar, 1, 5, 1), sound: int(u.sound, 1, 5, 1), dance: int(u.dance, 1, 5, 1) };
-      this.stock = int(s.stock, 0, this.maxStock, 40);
       this.track = int(s.track, 0, TRACKS.length - 1, 0);
-      this.wall = int(s.wall, 0, WALLS.length - 1, 0); this.floor = int(s.floor, 0, FLOORS.length - 1, 0);
+      this.wall = int(s.wall, 0, WALLS.length - 1, 0); this.floor = int(s.floor, 0, FLOORS.length - 1, 0); this.light = int(s.light, 0, LIGHTS.length - 1, 0);
       this.owned = Array.isArray(s.owned) ? s.owned.map(String).slice(0, 20) : ['w0', 'f0'];
       this.avatar = cleanLook(s.avatar);
-      this.tips = int(s.tips, 0, 1e7, 0); this.goal = int(s.goal, 0, GOALS.length, 0); this.goalDone = false;
+      this.tips = int(s.tips, 0, 1e7, Array.isArray(s.items) ? 0 : 25); this.goal = int(s.goal, 0, GOALS.length, 0); this.goalDone = false;
       const st = s.stats || {}; this.stats = {}; for (const k of ['tips', 'refills', 'promos', 'stars']) this.stats[k] = int(st[k], 0, 1e9, 0);
       this.archive = Array.isArray(s.archive) ? s.archive.slice(-12) : [];
       this.items = []; this.grid.rebuild([], SIZES[this.room].n);
@@ -48,8 +53,9 @@
         const id = o && (o.itemID || o.id); if (!Object.prototype.hasOwnProperty.call(ITEMS, id)) continue;
         const x = int(o.gridX ?? o.x, 0, 19, 0), y = int(o.gridY ?? o.y, 0, 19, 0), r = int(o.rotation ?? o.r, 0, 3, 0);
         if (this.grid.whyNot(this.items, id, x, y, r)) continue;
-        this.items.push({ uid: this.nextId++, id, x, y, r }); this.grid.rebuild(this.items, SIZES[this.room].n);
+        this.items.push({ uid: this.nextId++, id, x, y, r, c: ITEMS[id].tint ? int(o.color, 0, TINTS.length - 1, 0) : 0 }); this.grid.rebuild(this.items, SIZES[this.room].n);
       }
+      this.stock = int(s.stock, 0, this.maxStock, 40);
       this.staff = [];
       for (const m of (Array.isArray(s.staff) ? s.staff : [{ role: 'bartender', skillLevel: 1 }]).slice(0, 12))
         if (m && Object.prototype.hasOwnProperty.call(ROLES, m.role)) this.addStaff(m.role, int(m.skillLevel, 1, 5, 1));
@@ -61,15 +67,19 @@
     }
     toJSON() {
       return {
-        v: 1, name: this.name, city: this.city, cash: Math.round(this.cash), level: this.level, xp: Math.round(this.xp), fame: Math.round(this.fame), viral: this.viral, room: this.room, tips: Math.round(this.tips), goal: this.goal, stats: this.stats,
-        upgrades: this.upg, stock: this.stock, track: this.track, wall: this.wall, floor: this.floor, owned: this.owned, avatar: this.avatar, archive: this.archive,
-        items: this.items.map(o => ({ itemID: o.id, gridX: o.x, gridY: o.y, rotation: o.r })),
+        v: 2, name: this.name, city: this.city, cash: Math.round(this.cash), level: this.level, xp: Math.round(this.xp), fame: Math.round(this.fame), viral: this.viral, room: this.room, tips: Math.round(this.tips), goal: this.goal, stats: this.stats,
+        stock: this.stock, track: this.track, wall: this.wall, floor: this.floor, light: this.light, owned: this.owned, avatar: this.avatar, archive: this.archive,
+        items: this.items.map(o => ({ itemID: o.id, gridX: o.x, gridY: o.y, rotation: o.r, color: o.c })),
         staff: this.staff.map(m => ({ staffID: m.id, role: m.role, skillLevel: m.skill })),
       };
     }
 
     // ---------- derived values ----------
-    get maxStock() { return 40 + (this.upg.bar - 1) * 30; }
+    get maxStock() { return Math.max(40, this.kind('bar').reduce((s, o) => s + ITEMS[o.id].store, 0)); }
+    kind(k) { return this.items.filter(o => ITEMS[o.id].kind === k); }
+    best(k) { return this.kind(k).reduce((m, o) => Math.max(m, ITEMS[o.id].tier), 0); }
+    get dj() { const o = this.kind('dj')[0]; return o ? ITEMS[o.id] : null; }
+    get lightColors() { return LIGHTS[this.light][1] || this.cityInfo.light; }
     get cityInfo() { const c = CITIES[this.city % CITIES.length], tour = Math.floor(this.city / CITIES.length); return { ...c, goal: Math.round(c.goal * (1 + tour)), price: c.price * (1 + tour * .5) }; }
     get bonus() { return 1 + this.city * .1; }
     get cap() { return SIZES[this.room].cap; }
@@ -82,7 +92,7 @@
     get hot() { return this.tier === HYPE.length - 1; }
     get jarMax() { return 100 + this.level * 100; }
     get tipTotal() { return this.tips + this.coins.reduce((s, c) => s + c.v, 0); }
-    has(id) { return this.items.some(o => o.id === id); }
+    has(id) { return this.items.some(o => o.id === id || ITEMS[o.id].kind === id); }
     byUid(uid) { return this.items.find(o => o.uid === uid); }
     say(type, data) { if (this.events.length < 200) this.events.push({ type, ...data }); }
     earn(n, x, y) { n = Math.round(n * this.bonus); this.cash += n; this.say('cash', { n, x, y }); }
@@ -95,22 +105,31 @@
     // ---------- player actions ----------
     whyNot(id, x, y, r, ignore) {
       const it = ITEMS[id];
-      if (!ignore && it.max && this.items.filter(o => o.id === id).length >= it.max) return `Only ${it.max} per club`;
+      if (!ignore && it.max && this.kind(it.kind).length >= it.max) return `Only ${it.max} per club`;
       return this.grid.whyNot(this.items, id, x, y, r, ignore);
     }
     place(id, x, y, r) {
       if (this.level < ITEMS[id].lvl) return false;
       const why = this.whyNot(id, x, y, r); if (why) { this.say('toast', { text: why }); return false; }
       if (!this.pay(this.price(ITEMS[id].cost))) return false;
-      this.items.push({ uid: this.nextId++, id, x, y, r }); this.addXp(4); this.relayout(); return true;
+      this.items.push({ uid: this.nextId++, id, x, y, r, c: 0 }); this.addXp(4 + (ITEMS[id].tier || 1) * 2); this.relayout(); return true;
     }
     move(uid, x, y, r) {
       const o = this.byUid(uid); if (!o) return false;
       const why = this.whyNot(o.id, x, y, r, uid); if (why) { this.say('toast', { text: why }); return false; }
       Object.assign(o, { x, y, r }); this.relayout(uid); return true;
     }
+    // Replace a piece with another model. The old one is traded in.
+    swapCost(uid, id) { const o = this.byUid(uid); return this.price(ITEMS[id].cost) - (o ? this.sellValue(o) : 0); }
+    swap(uid, id, x, y, r) {
+      const o = this.byUid(uid); if (!o || this.level < ITEMS[id].lvl) return false;
+      const why = this.whyNot(id, x, y, r, uid); if (why) { this.say('toast', { text: why }); return false; }
+      const cost = this.swapCost(uid, id); if (cost > 0) { if (!this.pay(cost)) return false; } else this.cash -= cost;
+      if (!ITEMS[id].tint) o.c = 0; Object.assign(o, { id, x, y, r }); this.addXp(4 + (ITEMS[id].tier || 1) * 2); this.relayout(uid); this.stock = Math.min(this.stock, this.maxStock); return true;
+    }
+    tint(uid, c) { const o = this.byUid(uid); if (o && ITEMS[o.id].tint && TINTS[c]) { o.c = c; this.look = (this.look || 0) + 1; } }
     sellValue(o) { return Math.round(this.price(ITEMS[o.id].cost) * .6); }
-    sell(uid) { const o = this.byUid(uid); if (!o) return; this.cash += this.sellValue(o); this.items = this.items.filter(i => i !== o); this.relayout(uid); }
+    sell(uid) { const o = this.byUid(uid); if (!o) return; this.cash += this.sellValue(o); this.items = this.items.filter(i => i !== o); this.relayout(uid); this.stock = Math.min(this.stock, this.maxStock); }
     // Furniture changed: refresh the walk map and re-plan everyone affected.
     relayout(changed) {
       this.grid.rebuild(this.items, SIZES[this.room].n);
@@ -128,10 +147,6 @@
       const nx = SIZES[this.room + 1]; if (!nx || !this.pay(this.price(nx.cost))) return false;
       this.room++; this.addXp(40); this.relayout(); this.say('expand', { name: nx.name }); return true;
     }
-    upgrade(k) {
-      const l = this.upg[k], c = UPGRADES[k].costs[l - 1]; if (!c || !this.pay(this.price(c))) return false;
-      this.upg[k]++; this.addXp(15); this.say('upgrade', {}); return true;
-    }
     addStaff(role, skill) {
       const m = this.agent('staff', { skin: Math.floor(this.rng() * 5), hair: HAIRC[Math.floor(this.rng() * 3)], hs: role === 'bouncer' ? 'bald' : HAIRS[Math.floor(this.rng() * 5)], fit: role === 'bartender' || role === 'cleaner' ? 'shirt' : 'jacket', big: role === 'bouncer', top: { bartender: '#e9e4da', bouncer: '#0c0b0e', cleaner: '#34343b', manager: '#10233f' }[role], bot: '#0c0b0e', acc: role === 'bouncer' ? 'shades' : '' }, DOOR_X + .5, this.grid.size - .5);
       Object.assign(m, { role, skill, px: 1, ticket: null, t: 0, speed: 1.6 + skill * .2 }); this.staff.push(m); this.assignBars(); return m;
@@ -148,7 +163,7 @@
       if (n <= 0) return false; this.cash -= Math.ceil(n * unit); this.stock += n; this.stats.refills++; this.say('restock', {}); return true;
     }
     paint(kind, i) {
-      const key = (kind === 'wall' ? 'w' : 'f') + i, cost = (kind === 'wall' ? WALLS : FLOORS)[i][2];
+      const key = kind[0] + i, cost = { wall: WALLS, floor: FLOORS, light: LIGHTS }[kind][i][2];
       if (!this.owned.includes(key)) { if (!this.pay(this.price(cost))) return false; this.owned.push(key); }
       this[kind] = i; this.rate(); return true;
     }
@@ -201,7 +216,7 @@
     }
     freeAnchors(id) {
       const out = [];
-      for (const o of this.items) if (o.id === id) anchors(o).forEach(([x, y], i) => { if (!this.claims.has(o.uid + ':' + i) && this.grid.walk(x, y)) out.push({ o, i, x, y }); });
+      for (const o of this.items) if (o.id === id || ITEMS[o.id].kind === id) anchors(o).forEach(([x, y], i) => { if (!this.claims.has(o.uid + ':' + i) && this.grid.walk(x, y)) out.push({ o, i, x, y }); });
       return out;
     }
     nearest(a, list) { return list.sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0]; }
@@ -238,7 +253,7 @@
       const g = this.agent('guest', look, DOOR_X + .5 + 6, this.grid.size + 1.2);
       Object.assign(g, {
         state: 'queue', vip, genre: r() < (this.promoT > 0 ? .85 : .7) ? (this.promoT > 0 ? GENRES.indexOf(TRACKS[this.track].genre) : this.crowd) : Math.floor(r() * GENRES.length), trouble: !vip && r() < .07,
-        thirst: 40 + r() * 50, hype: 20 + r() * 40, bladder: r() * 30, patience: 100, life: 55 + r() * 40 + this.upg.sound * 5, t: 0, wait: 0, spent: 0,
+        thirst: 40 + r() * 50, hype: 20 + r() * 40, bladder: r() * 30, patience: 100, life: 55 + r() * 40 + (this.dj ? this.dj.tier * 5 : 0), t: 0, wait: 0, spent: 0,
       });
       this.guests.push(g);
     }
@@ -253,7 +268,7 @@
       if (g.life <= 0) return this.leave(g, 'happy');
       if (g.patience <= 0) return this.leave(g, 'angry');
       const tryAnchor = (id, state) => {
-        const spot = this.nearest(g, this.freeAnchors(id)); if (!spot || !this.goTo(g, spot.x, spot.y)) return false;
+        const free = this.freeAnchors(id), best = g.vip && id === 'bar' ? Math.max(...free.map(f => ITEMS[f.o.id].tier)) : 0, spot = this.nearest(g, best > 0 ? free.filter(f => ITEMS[f.o.id].tier === best) : free); if (!spot || !this.goTo(g, spot.x, spot.y)) return false;
         this.claim(g, spot.o, spot.i); g.state = state; return true;
       };
       if (g.bladder > 75) { if (tryAnchor('wc', 'toWc')) return; if (!this.has('wc')) { g.patience -= 4; g.bladder = 55; g.want = 'wc'; } }
@@ -262,7 +277,8 @@
         const free = [];
         for (const o of this.items) if (ITEMS[o.id].zone === (g.vip && !g.star && this.rng() < .4 ? 'VIP' : 'Dance floor'))
           for (const [x, y] of footprint(o.id, o.x, o.y, o.r)) if (this.grid.walk(x, y) && !this.claims.has('d' + x + ',' + y)) free.push([x, y]);
-        const c = free[Math.floor(this.rng() * free.length)];
+        const any = () => free[Math.floor(this.rng() * free.length)], tipAt = q => ITEMS[(this.byUid(this.grid.at(q[0], q[1]).floor) || {}).id]?.tip || 0;
+        let c = any(); if (c) { const e = any(); if (tipAt(e) > tipAt(c)) c = e; }
         if (c && this.goTo(g, c[0], c[1])) { g.claim = 'd' + c[0] + ',' + c[1]; this.claims.set(g.claim, g.id); g.claimUid = this.grid.at(c[0], c[1]).floor; g.state = 'toDance'; return; }
       }
       if (this.rng() < .5 && tryAnchor('sofa', 'toSeat')) return;
@@ -285,7 +301,7 @@
       const match = this.has('dj') && TRACKS[this.track].genre === GENRES[g.genre]; g.match = match;
       g.life -= TICK; g.t += TICK;
       g.thirst = Math.min(100, g.thirst + (g.state === 'dance' ? 1.7 : .7)); g.bladder = Math.min(100, g.bladder + .25);
-      if (this.has('dj')) g.hype = Math.min(100, g.hype + (match ? 1.6 : .5) + this.upg.sound * .25);
+      if (this.has('dj')) g.hype = Math.min(100, g.hype + (match ? 1.6 : .5) + (this.dj.tier) * .25);
       if (!match && !g.star) g.patience -= .35;
       if (g.star) this.starTick(g, match);
       if (g.trouble && this.rng() < .03) this.dropTrash(g);
@@ -298,7 +314,7 @@
         case 'dance':
           if (!g.star) g.hype -= 3.2;
           if (match) g.patience = Math.min(100, g.patience + .5);
-          if (!g.star && this.rng() < .014 + this.upg.dance * .006) this.dropCoin(g);
+          if (!g.star && this.rng() < .022) this.dropCoin(g);
           if (g.life <= 0 || !g.star && (g.hype < 10 || g.thirst > 85 || g.bladder > 85) || g.star && g.t > 14) { this.release(g); g.state = 'idle'; }
       }
     }
@@ -309,15 +325,15 @@
     }
     dropCoin(g) {
       if (this.coins.length > 40) return;
-      const v = Math.ceil((3 + this.upg.dance * 1.5 + this.rating / 20) * (g.vip ? 2.5 : 1) * this.mult);
+      const v = Math.ceil((3 + this.rating / 20) * (ITEMS[(this.byUid(g.claimUid) || {}).id]?.tip || 1) * (this.dj ? this.dj.tip : 1) * (g.vip ? 2.5 : 1) * this.mult);
       this.coins.push({ id: this.nextId++, x: g.x + (this.rng() - .5) * .5, y: g.y + (this.rng() - .5) * .5, v, t: 0 });
     }
     dropTrash(g) { if (this.trash.length < 25 && this.grid.walk(Math.floor(g.x), Math.floor(g.y))) this.trash.push({ id: this.nextId++, x: g.x, y: g.y }); }
 
     // ---------- staff ----------
     assignBars() {
-      const bars = this.items.filter(o => o.id === 'bar'); let i = 0;
-      for (const m of this.staff) if (m.role === 'bartender') { const b = bars.length ? bars[i++ % bars.length].uid : 0; if (m.bar !== b) { m.bar = b; if (m.ticket) m.ticket.taken = false; m.ticket = null; } }
+      const bars = this.kind('bar').sort((a, b) => ITEMS[b.id].tier - ITEMS[a.id].tier); let i = 0;
+      for (const m of this.staff) if (m.role === 'bartender') { const b = bars.length ? bars[i++ % bars.length].uid : 0; if (m.bar !== b) { m.bar = b; m.px = 1; if (m.ticket) m.ticket.taken = false; m.ticket = null; } }
     }
     bartend(m, dt) {
       const o = this.byUid(m.bar); m.busy = false; if (!o) return;
@@ -327,9 +343,9 @@
       if (m.ticket) {
         const d = m.ticket.idx - m.px;
         if (Math.abs(d) > .05) { m.px += Math.sign(d) * Math.min(Math.abs(d), dt * m.speed); m.moving = true; }
-        else { m.busy = true; m.t += dt * (1 + (m.skill - 1) * .3 + (this.upg.bar - 1) * .1); if (m.t >= 2) this.serve(m); }
+        else { m.busy = true; m.t += dt * (1 + (m.skill - 1) * .3 + ITEMS[o.id].speed); if (m.t >= 2) this.serve(m); }
       }
-      const [a, b] = rot(m.px, 0, 3, 2, o.r); m.x = o.x + a + .5; m.y = o.y + b + .5; m.face = -o.r * Math.PI / 2;
+      const [a, b] = rot(m.px, 0, ITEMS[o.id].w, 2, o.r); m.x = o.x + a + .5; m.y = o.y + b + .5; m.face = -o.r * Math.PI / 2;
     }
     serve(m) {
       const g = m.ticket.guest; if (this.stock <= 0) { m.ticket.taken = false; m.ticket = null; return; }
@@ -337,8 +353,8 @@
     }
     sale(g) {
       this.stock--; if (this.stock === 0) this.say('toast', { text: 'The bar is out of stock. Restock now!' });
-      const top = this.upg.bar - 1, dr = DRINKS[g.vip ? top : clamp(Math.floor(this.rng() * (top + 1) + this.style * .6), 0, top)];
-      const tip = g.wait < 7 ? dr.price * (.1 + this.rating / 500) * this.mult : 0;
+      const bar = ITEMS[(this.byUid(g.claimUid) || {}).id] || ITEMS.bar, top = bar.menu, dr = DRINKS[g.vip ? top : clamp(Math.floor(this.rng() * (top + 1) + this.style * .6), 0, top)];
+      const tip = g.wait < 7 ? dr.price * (.1 + this.rating / 500) * this.mult * bar.tip : 0;
       this.earn(dr.price + tip, g.x, g.y); this.addXp(2);
       this.tickets = this.tickets.filter(t => t !== g.ticket); g.ticket = null;
       g.thirst = 0; g.hype = Math.min(100, g.hype + 35); g.bladder += 32; g.patience = Math.min(100, g.patience + 30); g.drink = 12;
@@ -397,7 +413,7 @@
       if (mgr && this.tips) this.collectAll();
       this.promoT = Math.max(0, this.promoT - TICK); this.rate();
       // Hype follows how many guests like the music, plus sound upgrades and a star in the room.
-      const was = this.tier, aim = this.has('dj') && inside > 1 ? Math.min(100, this.parts.music / 30 * 78 + this.upg.sound * 4 + (star ? 25 : 0)) : 0;
+      const was = this.tier, aim = this.has('dj') && inside > 1 ? Math.min(100, this.parts.music / 30 * 74 + this.dj.tier * 4 + Math.min(12, this.kind('speaker').reduce((s, o) => s + ITEMS[o.id].hype, 0)) + (star ? 25 : 0)) : 0;
       this.hype += (aim - this.hype) * .025; if (this.tier > was && this.tier > 1) this.say('hype', { tier: this.tier });
       this.checkGoal();
       if (!this.viral && this.room === SIZES.length - 1 && this.fame >= this.cityInfo.goal) { this.viral = true; this.say('viral', {}); }
