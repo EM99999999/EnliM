@@ -44,12 +44,19 @@
     const g = new T.PlaneGeometry(S, S).rotateX(-Math.PI / 2), uv = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < 4; i++) uv.setXY(i, P.getX(i) / S + .5, P.getZ(i) / S + .5);
     const q = own(new T.Mesh(g, m)); q.position.y = .068; return q;
   }
-  function screen(w, h, A, B, style) {
-    const art = style ? `vec2 c0 = (q - .5) * vec2(W / H, 1.); float r = length(c0), a = atan(c0.y, c0.x); float bars = step(abs(q.y - .5) * 2., .15 + .8 * abs(sin(floor(q.x * 24.) * 1.7 + t * .9)) * (.55 + .45 * cos(t * 3.1416))); float rays = pow(.5 + .5 * cos(a * 10. + t * .6), 6.) * smoothstep(.12, .3, r); float m = step(.5, fract(t / 16.)); float v = .5 + .5 * sin(q.x * 6. + t * .5);
-        vec3 c = mix(A, B, v) * mix(bars * .85, rays * 1.1 + pow(.5 + .5 * sin(r * 30. - t * 3.1416), 8.) * .7, m) + mix(B, A, v) * .05;`
-      : `vec2 c0 = (q - .5) * vec2(W / H, 1.); float r = length(c0), a = atan(c0.y, c0.x), w = .5 + .5 * sin(r * 26. - t * 3.1416 + sin(a * 3. + t * .4) * 1.6), v = .5 + .5 * sin(q.x * 9. + sin(q.y * 7. + t * .7) * 2. - t * .8); vec3 c = mix(A, B, v) * pow(w, 3.) * 1.5 + mix(B, A, v) * .06;`;
+  // What LED walls show. q = position 0..1, c0 = position from the middle, r and a = distance and angle, v = a slow blend of the two colours
+  const SHOWS = [
+    'float w = .5 + .5 * sin(r * 26. - t * 3.1416 + sin(a * 3. + t * .4) * 1.6), v = .5 + .5 * sin(q.x * 9. + sin(q.y * 7. + t * .7) * 2. - t * .8); vec3 c = mix(A, B, v) * pow(w, 3.) * 1.5 + mix(B, A, v) * .06;',
+    'float bars = step(abs(q.y - .5) * 2., .15 + .8 * abs(sin(floor(q.x * 24.) * 1.7 + t * .9)) * (.55 + .45 * cos(t * 3.1416))); float rays = pow(.5 + .5 * cos(a * 10. + t * .6), 6.) * smoothstep(.12, .3, r); float m = step(.5, fract(t / 16.)); float v = .5 + .5 * sin(q.x * 6. + t * .5); vec3 c = mix(A, B, v) * mix(bars * .85, rays * 1.1 + pow(.5 + .5 * sin(r * 30. - t * 3.1416), 8.) * .7, m) + mix(B, A, v) * .05;',
+    'float v = sin(c0.x * 5. + t * .6) + sin(c0.y * 7. - t * .5) + sin((c0.x + c0.y) * 6. + t * .4) + sin(r * 9. - t * .9); float k = .5 + .5 * sin(v * 1.7); vec3 c = mix(A, B, k) * (.18 + .95 * pow(.5 + .5 * cos(v * 3.1), 2.));',
+    'float z = .3 / max(r, .05) + t * .5, k = step(.5, fract(z * 1.5)) * step(.5, fract(a * 1.2732 + z * .25)) + (1. - step(.5, fract(z * 1.5))) * (1. - step(.5, fract(a * 1.2732 + z * .25))); float v = .5 + .5 * sin(z * 1.2); vec3 c = mix(A, B, v) * k * smoothstep(.02, .5, r) * 1.15;',
+    'float i = floor(q.x * W * 5.), e = abs(sin(i * 1.93 + t * 1.3)) * .55 + abs(sin(i * .71 - t * .8)) * .4, o = .72 + .28 * cos(t * 6.2832 + i * .2), on1 = step(q.y, e * o) * step(.16, fract(q.x * W * 5.)) * step(.22, fract(q.y * H * 7.)); vec3 c = mix(A, B, clamp(q.y * 1.3, 0., 1.)) * (on1 * 1.15 + .04);',
+    'vec2 g2 = q * vec2(14., 12.), i = floor(g2), f2 = fract(g2) - .5; float s = floor(t * 1.) * .5, row = step(6., i.y) * step(i.y, 10.) * step(1., mod(i.x + s, 14.)) * step(mod(i.x + s, 14.), 10.) * step(.5, fract(i.x * .5 + .25)); float bug = row * step(abs(f2.x) + abs(f2.y) * .7, .42) * (1. - step(abs(abs(f2.x) - .16) + abs(f2.y - .08), .09)); float px = 7. + 4. * sin(t * .5), ship = step(i.y, 1.) * step(abs(g2.x - px), .9 - .45 * i.y), shot = step(abs(g2.x - px), .14) * step(abs(g2.y - 2. - fract(t * .7) * 9.), .5); vec3 c = mix(A, B, step(8., i.y)) * bug * 1.3 + vec3(.8, 1., .9) * (ship + shot) + B * .05;',
+  ];
+  function screen(w, h, A, B, style = 0) {
+    const art = 'vec2 c0 = (q - .5) * vec2(W / H, 1.); float r = length(c0), a = atan(c0.y, c0.x); ' + SHOWS[style];
     const m = new T.ShaderMaterial({ toneMapped: false, uniforms: { t: { value: 2.3 }, on: { value: .9 }, W: { value: w }, H: { value: h }, A: { value: lin(A) }, B: { value: lin(B) } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform float t, on, W, H; uniform vec3 A, B; varying vec2 u; void main(){ vec2 n = floor(vec2(W, H) * 21.), g = u * n, q = (floor(g) + .5) / n, f = fract(g) - .5; ${art} gl_FragColor = vec4(c * smoothstep(.5, .28, length(f)) * on, 1.);\n#include <encodings_fragment>\n}` });
+      fragmentShader: `uniform float t, on, W, H; uniform vec3 A, B; varying vec2 u; void main(){ vec2 n = floor(vec2(W, H) * ${(21 * Math.max(1, .9 / h)).toFixed(1)}), g = u * n, q = (floor(g) + .5) / n, f = fract(g) - .5; ${art} gl_FragColor = vec4(c * smoothstep(.5, .28, length(f)) * on, 1.);\n#include <encodings_fragment>\n}` });
     return own(new T.Mesh(new T.PlaneGeometry(w, h), m));
   }
   // Adds the animated parts of an item to its group and returns them.
@@ -62,7 +69,8 @@
       const b = new Models.Builder(); b.loft([[0, .1, .1], [.07, .13, .13], [.2, .085, .085, .015], [.34, .035, .035, -.015], [.44, .005, .005, .01]], u.A, 'glow', { seg: 14 }).loft([[.01, .06, .06, 0, .05], [.09, .075, .075, 0, .06], [.19, .035, .035, -.01, .06], [.27, .004, .004, 0, .05]], u.B, 'hot', { seg: 12 });
       g.add(out.flame = b.build()); out.flame.castShadow = false; out.flame.position.y = .9;
     }
+    out.move = []; if (root.Decor && Decor.LIVE[id]) Decor.LIVE[id](g, u, out, ref);
     return out;
   }
-  root.Surfaces = { dress, lin, canvas, radial, mirror, NOISE };
+  root.Surfaces = { dress, lin, canvas, radial, mirror, floor, screen, own, NOISE };
 })(this);

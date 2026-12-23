@@ -27,12 +27,12 @@
     rebuild(items, size) {
       this.size = size; this.version++;
       this.tiles = Array.from({ length: MAX }, (_, y) => Array.from({ length: MAX }, (_, x) => ({
-        isWalkable: x < size && y < size, hasWall: x === 0 || y === 0, roomZone: '', obj: 0, floor: 0, ceil: 0,
+        isWalkable: x < size && y < size, hasWall: x === 0 || y === 0, roomZone: '', obj: 0, floor: 0, ceil: 0, wall0: 0, wall3: 0,
       })));
       for (const o of items) {
         const it = ITEMS[o.id];
         for (const [x, y] of footprint(o.id, o.x, o.y, o.r)) {
-          const t = this.tiles[y][x]; t[it.layer] = o.uid;
+          const t = this.tiles[y][x]; t[it.layer === 'wall' ? 'wall' + o.r : it.layer] = o.uid;
           if (it.layer === 'obj') t.isWalkable = false;
           if (it.zone && it.layer !== 'ceil') t.roomZone = it.zone;
         }
@@ -46,6 +46,9 @@
     // Returns '' when the item fits, otherwise the reason it does not.
     whyNot(items, id, gx, gy, r, ignore) {
       const it = ITEMS[id], cells = footprint(id, gx, gy, r), [dx, dy] = this.door;
+      if (it.layer === 'wall') { // r 0 = the back wall along x, r 3 = the left wall along y
+        if (r !== 0 && r !== 3) return 'This hangs on a wall'; for (const [x, y] of cells) { const t = this.at(x, y); if (!t || (r ? x : y)) return 'This hangs on a wall'; const k = t['wall' + r]; if (k && k !== ignore) return 'Something is already there'; } return '';
+      }
       for (const [x, y] of cells) {
         const t = this.at(x, y);
         if (!t) return 'Outside the room';

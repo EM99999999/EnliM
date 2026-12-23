@@ -3,7 +3,7 @@
   const T = THREE, { ITEMS, SIZES, WALLS, FLOORS, DOOR_X } = D, { Builder, person, pose, furniture, accent, material, environment, car, iconModel, RIM, GLASS, HAMMER, FR } = Models;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const { lin, canvas, radial, mirror } = Surfaces, mixc = (a, b, t) => '#' + new T.Color(a).lerp(new T.Color(b), t).getHexString();
-  const free = o => { o.parent && o.parent.remove(o); o.traverse(m => { if (m.geometry && !m.userData.shared) m.geometry.dispose(); if (m.skeleton) m.skeleton.dispose(); if (m.userData.own) { for (const k of ['map', 'bumpMap']) m.material[k] && m.material[k].dispose(); m.material.dispose(); } }); };
+  const free = o => { o.parent && o.parent.remove(o); o.traverse(m => { if (m.geometry && !m.userData.shared) m.geometry.dispose(); if (m.skeleton) m.skeleton.dispose(); if (m.userData.own) { if (!m.userData.keep) for (const k of ['map', 'bumpMap']) m.material[k] && m.material[k].dispose(); m.material.dispose(); } }); };
   const dots = canvas(512, 512, x => { x.fillStyle = '#000'; x.fillRect(0, 0, 512, 512); for (let r = 1; r < 9; r++) for (let i = 0; i < r * 8; i++) { const a = i / (r * 8) * 6.283 + r * .2; x.fillStyle = `rgba(255,255,255,${1 - r / 9.5})`; x.beginPath(); x.ellipse(256 + Math.cos(a) * r * 28, 256 + Math.sin(a) * r * 28, 4 + r * .5, 3, a, 0, 7); x.fill(); } });
   const blob = canvas(64, 64, x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(.45, 'rgba(0,0,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
 

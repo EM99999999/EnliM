@@ -460,7 +460,9 @@
       });
       this.guests.push(g);
     }
-    enter(g) { g.state = 'idle'; g.x = DOOR_X + .5; g.y = this.grid.size - .4; if (!g.star) { this.earn(2 + Math.min(8, this.fame / 150) + (g.vip ? 10 : 0), g.x, g.y); this.addXp(1); } }
+    // What one guest pays at the door. A better known and a better looking club can ask for more.
+    get entry() { return Math.round(2 + Math.min(8, this.fame / 150) + Math.min(30, this.luxury / 100)); }
+    enter(g) { g.state = 'idle'; g.x = DOOR_X + .5; g.y = this.grid.size - .4; if (!g.star) { this.earn(this.entry + (g.vip ? 10 : 0), g.x, g.y); this.addXp(1); } }
     leave(g, why) {
       this.release(g); g.state = 'leave'; g.why = why; g.path = null;
       if (why === 'angry') { this.sour = Math.min(25, this.sour + 2.5); this.fame = Math.max(0, this.fame - 1); }
@@ -478,6 +480,7 @@
       if (g.thirst > 70) { if (tryAnchor('bar', 'toBar')) return; g.patience -= 3; g.want = 'drink'; }
       if (g.vip && !g.star && this.rng() < .85 && tryAnchor('vip', 'toSeat')) return;
       if (g.drink > 2 && !g.star && this.rng() < .5 && tryAnchor('table', 'toTable')) return;
+      if (!g.star && this.has('game') && this.rng() < .2 && tryAnchor('game', 'toGame')) return;
       if (!g.star && this.rng() < .18 && tryAnchor('sofa', 'toSeat')) return;
       if (g.hype > 50 || g.star) {
         const free = [];
@@ -496,6 +499,7 @@
       g.t = 0;
       if (g.state === 'toBar' && o) { g.state = 'waitDrink'; g.wait = 0; lookAtItem(); g.ticket = { guest: g, bar: o.uid, idx: g.claimIdx, taken: false }; this.tickets.push(g.ticket); }
       else if (g.state === 'toWc') { g.state = 'wc'; lookAtItem(); }
+      else if (g.state === 'toGame' && o) { const [w, d] = o.r % 2 ? [ITEMS[o.id].d, ITEMS[o.id].w] : [ITEMS[o.id].w, ITEMS[o.id].d]; g.state = 'game'; g.moves = ITEMS[o.id].moves; if (ITEMS[o.id].open) g.face = Math.atan2(o.x + w / 2 - g.x, o.y + d / 2 - g.y); else lookAtItem(); }
       else if (g.state === 'toDance') g.state = 'dance';
       else if (g.state === 'toSeat' && o) { const it = ITEMS[o.id], [x, y, q = 0] = it.seats[g.claimIdx], [a, b] = rot(x, y, it.w, it.d, o.r); g.state = 'sit'; g.face = -(o.r + q) * Math.PI / 2; g.sit = [o.x + a + .5 + Math.sin(g.face) * .22, o.y + b + .5 + Math.cos(g.face) * .22]; } // near the front edge, so the legs hang free
       else if (g.state === 'toTable' && o) { g.state = 'table'; g.face = Math.atan2(o.x + .5 - g.x, o.y + .5 - g.y); }
@@ -517,6 +521,9 @@
         case 'pause': if (g.t > 1.5) g.state = 'idle'; break;
         case 'waitDrink': g.wait += TICK; g.patience -= this.stock ? 1.8 : 3; if (g.patience <= 0) this.leave(g, 'angry'); break;
         case 'wc': if (g.t > this.stat('wc').visit) { this.fillJar(this.stat('wc').fee); g.bladder = 0; g.patience = Math.min(100, g.patience + 10); this.release(g); g.state = 'idle'; } break;
+        case 'game': { // one turn, then they pay
+          const o = this.byUid(g.claimUid), st = o && this.stat(o.id); g.patience = Math.min(100, g.patience + .6); if (!st || g.t > st.visit) { if (st) { this.earn(st.fee * (g.vip ? 1.5 : 1), g.x, g.y); g.hype = Math.min(100, g.hype + 15); } this.release(g); g.state = 'idle'; } break;
+        }
         case 'sit': case 'table': { // getting up is when they tip, except in a lounge, where VIPs tip as they go
           const it = ITEMS[(this.byUid(g.claimUid) || {}).id] || {}, lounge = it.kind === 'vip'; g.patience = Math.min(100, g.patience + 1 + (it.tier || 1) * .3);
           if (lounge && this.rng() < .032) this.dropCoin(g);
@@ -628,7 +635,7 @@
       if (!this.mute) { const n = this.log.in - this.log.drinkCost; this.flow += ((n - (this.lastIn ?? n)) / TICK * 60 - this.flow) * .0035; this.lastIn = n; }
       this.promoT = Math.max(0, this.promoT - TICK); this.rate();
       // Hype follows how many guests like the music, plus sound upgrades and a star in the room.
-      const was = this.tier, aim = this.has('dj') && inside > 1 ? Math.min(100, this.parts.music / 30 * 74 + Math.min(30, this.dj.hype) + Math.min(18, this.kind('speaker').reduce((s, o) => s + this.stat(o.id).hype, 0)) + (this.gain('music') || { hype: 0 }).hype + (star ? 25 : 0)) : 0;
+      const was = this.tier, aim = this.has('dj') && inside > 1 ? Math.min(100, this.parts.music / 30 * 74 + Math.min(30, this.dj.hype) + Math.min(18, this.kind('speaker').reduce((s, o) => s + this.stat(o.id).hype, 0)) + Math.min(10, this.kind('act').reduce((s, o) => s + this.stat(o.id).hype, 0)) + (this.gain('music') || { hype: 0 }).hype + (star ? 25 : 0)) : 0;
       this.hype += (aim - this.hype) * .025; if (this.tier > was && this.tier > 1) this.say('hype', { tier: this.tier });
       if (this.ups.length && !this.visiting) this.checkUps(); this.checkGoal();
       if (!this.viral && this.room === SIZES.length - 1 && this.fame >= this.cityInfo.goal) { this.viral = true; this.say('viral', {}); }

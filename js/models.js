@@ -42,9 +42,14 @@
 
   // Finishes: metalness, roughness, glow, pattern (1 hair, 2 sequins, 3 wood, 4 cloth, 5 velvet, 6 brushed metal, 7 marble, 8 skin, 9 leather)
   const F = { matte: [0, .85, 0, 0], cloth: [0, .8, 0, 4], wool: [0, .72, 0, 4], silk: [.15, .4, 0, 4], satin: [.1, .45, 0, 0], gloss: [.3, .12, 0, 0], brass: [1, .26, 0, 6], steel: [1, .35, 0, 6], velvet: [0, .95, 0, 5], skin: [0, .52, 0, 8], hair: [0, .45, 0, 1], sequin: [.85, .22, 0, 2], wood: [.05, .42, 0, 3], plank: [0, .75, 0, 3], marble: [.12, .13, 0, 7], leather: [.1, .38, 0, 9], glow: [0, 1, 1.6, 0], soft: [0, 1, .55, 0], hot: [0, 1, 3, 0] };
+  // Parts that count as upholstery or as gold-coloured metal. The player can choose another fabric or metal for them.
+  const FABRIC = new Set(['velvet', 'leather', 'silk', 'wool', 'cloth', 'sequin']), golden = (c, f) => typeof c === 'string' && (f === 'brass' || Array.isArray(f) && f[0] === 1 && (col.set(c), col.r > .5 && col.r > col.g * 1.1 && col.g > col.b * 1.25));
   class Builder {
     constructor() { this.p = []; }
-    add(geo, c, f = 'matte', bone) { this.p.push([geo.index ? geo.toNonIndexed() : geo, c, F[f] || [f[0], f[1], f[2], f[3] || 0], bone]); return this; }
+    add(geo, c, f = 'matte', bone) {
+      if (this.seen) { if (FABRIC.has(f)) this.seen.cloth = true; if (golden(c, f)) this.seen.metal = true; } if (this.cloth && FABRIC.has(f)) f = this.cloth; if (this.metal && golden(c, f)) [, c, f] = this.metal;
+      this.p.push([geo.index ? geo.toNonIndexed() : geo, c, F[f] || [f[0], f[1], f[2], f[3] || 0], bone]); return this;
+    }
     turn(g, x, y, z, o = {}) { if (o.rx) g.rotateX(o.rx); if (o.rz) g.rotateZ(o.rz); if (o.ry) g.rotateY(o.ry); return g.translate(x, y, z); }
     box(w, h, d, x, y, z, c, f, o) { return this.add(this.turn(new T.BoxGeometry(w, h, d), x, y + h / 2, z, o), c, f, o && o.bone); }
     cyl(a, b, h, x, y, z, c, f, o = {}) { return this.add(this.turn(new T.CylinderGeometry(a, b, h, o.seg || 16), x, y + h / 2, z, o), c, f, o.bone); }
@@ -300,7 +305,7 @@
       for (let i = 0; i < 8; i++) { const a = (i - 6) * .075, z = .5 - Math.pow((7 - i) / 7, 2) * .12; b.box(.82, .185, .36, .5, .68 + i * .197, z, '#121117', 'satin', { rx: -a }).box(.76, .014, .012, .5, .765 + i * .197, z + .184, i % 2 ? u.A : u.B, 'glow', { rx: -a }); for (const s of [-.24, .24]) b.cyl(.062, .062, .012, .5 + s, .77 + i * .197, z + .183, '#2a2930', 'gloss', { rx: Math.PI / 2 - a, seg: 14 }); }
     },
     lamp(b, u) { b.cyl(.26, .28, .04, .5, 0, .5, BLK, 'gloss', { seg: 24 }); [[.4, 1.9, .45, u.A], [.6, 1.5, .42, u.B], [.52, 1.15, .64, u.A]].forEach(([x, h, z, c]) => b.cyl(.022, .022, h, x, .04, z, c, 'hot', { seg: 8 }).cyl(.03, .03, .05, x, .03, z, BR, 'brass', { seg: 8 })); },
-    ball(b) { b.cyl(.008, .008, 1.2, .5, 2.62, .5, '#55545c', 'steel', { seg: 5 }); const g = new T.SphereGeometry(.42, 26, 18).toNonIndexed(); g.computeVertexNormals(); b.add(g.translate(.5, 2.3, .5), '#8b91a0', [1, .1, .02]); },
+    ball(b, u) { b.cyl(.008, .008, 1.2, .5, 2.62, .5, '#55545c', 'steel', { seg: 5 }); const g = new T.SphereGeometry(.42, 26, 18).toNonIndexed(); g.computeVertexNormals(); b.add(g.translate(.5, 2.3, .5), u.t || '#8b91a0', [1, .1, .02]); },
     neon(b, u) { b.box(1.2, .1, .4, 1, 0, .5, BLK, 'gloss'); b.ring(.78, .03, 1, .92, .5, u.A, 'hot', { seg: 56 }).ring(.6, .018, 1, .92, .5, u.B, 'glow', { seg: 48 }).ring(.84, .03, 1, .92, .47, BLK, 'gloss', { seg: 56 }); },
     flamingo(b) { b.cyl(.3, .32, .4, .5, 0, .5, BLK, 'gloss', { seg: 24 }).ring(.3, .014, .5, .4, .5, BR, 'brass', { rx: Math.PI / 2 }).cyl(.3, .3, .05, .5, 1.75, .5, BLK, 'gloss', { seg: 24 }); for (let i = 0; i < 4; i++) { const a = i * 1.571 + .78; b.cyl(.012, .012, 1.35, .5 + Math.sin(a) * .27, .4, .5 + Math.cos(a) * .27, BR, 'brass', { seg: 6 }); } b.loft([[.42, .13, .13], [.6, .16, .16], [.85, .1, .1, .03], [1.1, .05, .05, -.02], [1.32, .008, .008, .02]], '#ff4a0a', 'glow', { x: .5, z: .5 }).loft([[.43, .09, .09], [.6, .1, .1], [.8, .05, .05, -.02], [.98, .006, .006]], '#ffc04a', 'hot', { x: .5, z: .58 }); },
     aquarium(b, u) {
@@ -317,10 +322,23 @@
   };
   // The two glow colours of a piece: its own tint, the design's colours, or the club's lights.
   const OWN = { bar: ['#ffb066', '#ff8a2e'], bar_copper: ['#ffa552', '#ff7a1a'], bar_champagne: ['#ffd58a', '#fff0d0'], bar_ice: ['#6fdcff', '#3f8fff'], dj_vinyl: ['#ff9a4a', '#ffd08a'], dance_gold: ['#ffab2e', '#ff5a1a'], vip_royal: ['#ffd58a', '#ffb052'], sofa_pallet: ['#a8522a', '#5b6068'], sofa_corner: ['#ffc46a', '#1f8a60'], sofa_shell: ['#ffb08a', '#e0ac48'], table_fire: ['#ff5a14', '#ffc04a'], table_crystal: ['#9fd8ff', '#ffd58a'], plant_fern: ['#8a4a2c', '#357a3a'], plant_monstera: ['#d6d0c4', '#2a7040'], plant_cactus: ['#1fe08a', '#ff3fa0'], plant_blossom: ['#ff5fa8', '#ffc0da'] };
-  function accent(id, c, light) { const t = c ? D.TINTS[c][1] : ''; if (t) return { A: t, B: '#' + new T.Color(t).offsetHSL(.09, 0, .06).getHexString(), t }; const o = OWN[id] || light; return { A: o[0], B: o[1], t: '' }; }
+  const shift = c => '#' + new T.Color(c).offsetHSL(.09, 0, .06).getHexString();
+  // Everything that decides how a piece looks. o = { id, c, g, f, m, v, t } as the sim keeps it. A and B are its two lights,
+  // t the colour of its body ('' = the design's own), v the design and w the words on it.
+  function dressed(o, light) {
+    const t = D.hexOf(o.c || 0), g = D.hexOf(o.g || 0), [A, B] = g ? [g, shift(g)] : t ? [t, shift(t)] : OWN[o.id] || light;
+    return { A, B, t, v: o.v || 0, w: o.t || '', cloth: D.CLOTHS[o.f || 0][1] || '', metal: o.m ? D.METALS[o.m] : null };
+  }
+  const accent = (id, c, light) => dressed({ id, c }, light);
   function furniture(id, u, mat) {
-    const it = ITEMS[id], b = new Builder(); M[id](b, u || accent(id, 0, ['#ff1f3d', '#2f6bff'])); const m = b.build(mat); m.geometry.translate(-it.w / 2, 0, -it.d / 2);
+    const it = ITEMS[id], b = new Builder(); u = u || accent(id, 0, ['#ff1f3d', '#2f6bff']); b.cloth = u.cloth; b.metal = u.metal; M[id](b, u); const m = b.build(mat); m.geometry.translate(-it.w / 2, 0, -it.d / 2);
     const g = new T.Group(); g.add(m); return g;
+  }
+  // Which of the choices make a difference on a piece: found by building it once and watching what it uses
+  const OPT = {};
+  function options(id) {
+    if (OPT[id]) return OPT[id]; const used = new Set(), b = new Builder(); b.seen = {}; M[id](b, new Proxy(accent(id, 0, ['#ff1f3d', '#2f6bff']), { get(o, k) { used.add(k); return o[k]; } })); b.p.forEach(([g]) => g.dispose());
+    return OPT[id] = { cloth: !!b.seen.cloth, metal: !!b.seen.metal, glow: used.has('t') && (used.has('A') || used.has('B')) };
   }
   // Edge round an upgraded piece: bronze, silver, gold, diamond
   const TRIM = {}, METAL = [0, ['#b8733a', [1, .34, .02]], ['#dfe4ec', [1, .26, .03]], ['#f2b63c', [1, .22, .1]], ['#c8f0ff', [.6, .1, .5]]];
@@ -360,5 +378,5 @@
     s.background = new T.Color('#050508'); put('#ffffff', 5, 3, 1, 2, 8, 3); put(A, 9, 1.2, 9, 8, 2, -3); put(B, 9, 1.2, 9, -3, 2, 8); put('#ffb066', 5, 4, 1, -8, 2, -2); put('#ffffff', 2.5, 1, 4, 6, 3, 6);
     const p = new T.PMREMGenerator(renderer), t = p.fromScene(s, .02).texture; p.dispose(); s.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); return t;
   }
-  root.Models = { Builder, furniture, trim, accent, material, environment, car, iconModel, ICONS: Object.keys(ICONS), RIM, SOLID };
+  root.Models = { Builder, furniture, trim, accent, dressed, options, kit: { M, OWN, loft, dye, bottles, glass, bucket, BLK, BR, MAR, WOOD, SOLID }, material, environment, car, iconModel, ICONS: Object.keys(ICONS), RIM, SOLID };
 })(this);
