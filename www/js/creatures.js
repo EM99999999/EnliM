@@ -22,15 +22,27 @@ export const BEAST = {
 
 /* ---------- bosses ---------- */
 const CLIP = { charge: 'stab', slam: 'chop', sweep: 'cut2', cross: 'chop', fan: 'cut1', ring: 'cast', rain: 'cast', summon: 'cast' };
-const TEXTURED = { bones: { name: 'bones', scale: 2.75, tone: [0, 1.05, 1.1, 1], glow: [0, 0, 0, 9] }, shogun: { name: 'demon', scale: 2.05, tone: [0, 1.3, 4.2, 1], glow: [9, 1.8, .25, .2] } };
+const TEXTURED = { bones: { name: 'bones', scale: 2.75, tone: [0, 1.05, 1.1, 1], glow: [0, 0, 0, 9] }, shogun: { name: 'demon', scale: 2.05, tone: [0, 1.3, 4.2, 1], glow: [9, 1.8, .25, .2] }, enma: { name: 'shuten', hold: 'oni', scale: 2.6, tone: [.06, 1.2, 4.6, 1], glow: [5, .9, .2, .4] } };
 function human(kind, size) {
-  const root = new T.Group(), o = TEXTURED[kind], cast = new Cast(root, held(kind), 1, { ...o, hi: true }), skin = cast.mesh.material.userData; root.scale.setScalar(o.scale); let run = 0, ph = 0, up = 0, clip = 'cast';
+  const root = new T.Group(), o = TEXTURED[kind], cast = new Cast(root, held(o.hold || kind), 1, { ...o, hi: true }), skin = cast.mesh.material.userData; root.scale.setScalar(o.scale); let run = 0, ph = 0, up = 0, clip = 'cast';
   return { root, fx: new T.Vector4(0, 0, 0, 0), rig: {}, dispose: () => cast.dispose(), breakable: [0, 1, 2].map(() => ({ set visible(v) { skin.tone.value.z *= .84; } })), pose(t, s, k, dt, sp) {
     const fx = this.fx; run += ((sp || 0) - run) * Math.min(1, dt * 8); ph += dt * size; const on = s === 'tell' || s === 'act'; if (on) clip = CLIP[this.last] || 'cast'; up += ((s === 'walk' ? 0 : 1) - up) * Math.min(1, dt * 16); const a = run > .5 ? at('walk', ph) : at('idle', t / 2), b = s === 'stun' ? at('hit', .35 + Math.sin(t * 5) * .06) : at(clip, s === 'act' ? .4 + k * .5 : (1 - (1 - k) ** 2) * .38);
     cast.begin(); cast.add(0, 0, 0, 0, 1, a, b, on || s === 'stun' ? up : up * .99, s === 'stun' ? up : up * (1 - run), fx.y, fx.z, fx.w); cast.end(); } };
 }
+// bosses that move as one piece: they hover, sway, rear up and lunge. gait makes wings beat or a long neck sway
+const STATUES = {
+  tengu: { name: 'tengu', scale: 2.15, hover: .42, tone: [0, 1.25, 1.9, 1], glow: [.012, .004, .02, -1], gait: [.2, .7, .55, 3], beat: 3.4, lean: .16 },
+  serpent: { name: 'serpent', scale: 2.7, hover: 0, tone: [0, 1.15, 1.25, 1], gait: [.16, 1.5, 0, 4], beat: 2, lean: .05, reach: .55 },
+  dragon: { name: 'dragon', scale: 2.75, hover: .12, tone: [0, 1.35, 1.35, 1], glow: [.004, .002, .02, -1], gait: [.34, .55, .6, 3], beat: 3, lean: .2, reach: .2 },
+};
+function statue(o) {
+  const root = new T.Group(), C = new Crowd(root, null, 1, { body: { ...o, hi: true } }), skin = C.mesh.material.userData; root.scale.setScalar(o.scale); let ph = 0, w = 0, st = 0;
+  return { root, rig: {}, fx: new T.Vector4(0, 0, 0, 0), dispose: () => C.dispose(), breakable: [0, 1, 2].map(() => ({ set visible(v) { skin.tone.value.z *= .84; skin.glow.value.multiplyScalar(1.3); } })), pose(t, s, k, dt, sp) {
+    const F = this.fx, up = s === 'tell' ? 1 - (1 - k) ** 2 : 0, hit = s === 'act' ? Math.sin(Math.min(1, k * 1.6) * Math.PI) : 0; w += ((sp || 0) - w) * Math.min(1, dt * 7); st += ((s === 'stun' ? 1 : 0) - st) * Math.min(1, dt * 9); ph += dt * o.beat * (1 + up * 1.4 + w * .5) * (1 - st * .8);
+    C.begin(); C.add(0, (o.hover * (1 + Math.sin(t * 1.7) * .22) + up * .1) * (1 - st * .8), -up * .16 + hit * (.25 + (o.reach || 0)), Math.sin(t * .9) * .05 * (1 - st), 1, ph, F.y, F.z, F.w, w * o.lean - up * .3 + hit * .36 + st * .3, Math.sin(t * 1.3) * .025 + st * .12, 1 + up * .08 - hit * .06); C.end(); } };
+}
 export function makeBoss(id) {
-  if (id === 'shogun') return human('shogun', .8); if (id === 'skeleton') return human('bones', .5);
+  if (id === 'shogun') return human('shogun', .8); if (id === 'skeleton') return human('bones', .5); if (id === 'enma') return human('enma', .6); if (STATUES[id]) return statue(STATUES[id]);
   const r = new Rig(1), fox = id === 'fox', body = new T.Group(), list = []; r.root.add(body); let ph = 0, w = 0, gone = 0; r.j.body = body;
   const beast = new Crowd(body, null, 1, { body: { name: fox ? 'wolf' : 'spider', hi: true, ...(fox ? { tone: [0, .1, 11, 1], gait: [.5, .52, 0, 1], rough: .8 } : { tone: [0, 1.25, 1.7, 1], glow: [5, .5, .9, .16], gait: [.42, 0, 5, 2] }) } }); list.push(beast);
   if (fox) { r.root.scale.setScalar(2.9); for (let i = 0; i < 9; i++) { const a = (i - 4) / 4, L = 1.35 - Math.abs(a) * .2; r.part('tail' + i, 'body', [a * .07, .76, -.42], [[G.plume(L, .15, .75, 12), '#efe9e2', FUR], [G.horn(.46, .13, .25, 10), '#59b8ff', [.6, 0, 1.5], null, [0, Math.sin(.6) / .75 * L, (1 - Math.cos(.6)) / .75 * L], [.6, 0, 0]]]).userData.a = a; } r.part('eyes', 'body', [0, 0, 0], mir(s => [[G.ball(.016), '#59d0ff', [.5, 0, 9], null, [.075 * s, .835, .665], , [1.5, .8, .8]]])); }
@@ -75,6 +87,8 @@ export const PROPS = {
 export const STAND = {
   bamboo: ['bamboo', { limb: .012, tone: [0, .78, .62, 1], size: 1.15 }, 'bambooleaf', { limb: .012, tone: [0, 1, 1.05, 1], size: 1.15 }], maple: ['dead', { tone: [0, .8, .3, 1] }, 'mapleleaf', { limb: .007, tint: '#e0301a', tone: [0, 1.1, .85, 1] }], sakura: ['dead', { tone: [0, .8, .26, 1] }, 'blossom', { limb: .007, tint: '#ff9fbe', tone: [0, 1, .95, 1] }], pine: ['pine', { limb: .004 }], dead: ['dead', { tone: [0, .7, .32, 1] }], torii: ['torii', { tone: [0, 1, 1, 1] }], lamp: ['lamp', { tone: [0, .9, .62, 1] }], grave: ['grave', { tone: [0, .9, .55, 1] }],
   bush: ['shrubs', { limb: .05, tone: [0, 1, 1, 1] }], rock: ['rock', { tone: [0, .85, .5, 1] }], crag: ['cliff', { tone: [0, .8, .6, 1], size: .62 }], lava: ['lavarock', { tone: [0, .7, .5, 1] }], brazier: ['firepit', { tone: [0, .9, .5, 1], size: .72 }], fence: ['fence', { tone: [0, .9, .8, 1] }], temple: ['temple', { tone: [0, 1, .85, 1] }], castle: ['castle', { tone: [0, .9, .55, 1] }],
+  pagoda: ['pagoda', { tone: [0, 1, .8, 1] }], shrine: ['shrine', { tone: [0, .75, .42, 1] }], skull: ['skull', { tone: [0, .8, .62, 1] }], shroom: ['shroom', { tone: [0, 1.25, .6, 1], glow: [0, .035, .045, -1] }], reeds: ['reeds', { limb: .05, tone: [0, .95, .5, 1] }],
+  crystal: ['crystal', { size: .66, tone: [0, 1.35, .85, 1], glow: [.03, .01, .1, -1] }], shard: ['crystal', { size: .66, tone: [1.35, 1.35, .9, 1], glow: [.1, 0, .012, -1] }],
 };
 export function plant() { const crown = [[0, 5.2, 0, 1.5, .7], [1.7, 4.7, .5, 1.3, .7], [-1.7, 4.9, -.3, 1.35, .7], [.3, 4.6, 1.5, 1.2, .7], [-.2, 4.7, -1.5, 1.2, .7], [1.2, 5.6, -.9, 1, .7], [-1.1, 5.7, .9, 1, .7]]; foliage('mapleleaf', 'bloom', 96, crown, .72, .15); foliage('blossom', 'bloom', 110, crown, .72, .15); foliage('bambooleaf', 'spray', 74, [[0, 7.2, 0, 1.7, 1], [1.1, 5.8, .5, 1.4, .9], [-1.1, 6.4, -.4, 1.5, 1], [.2, 4.6, -1, 1.2, .8], [.3, 8.3, .2, 1.2, .7]], .85, .35); foliage('shrubs', 'shrub', 26, [[0, .32, 0, .55, .7], [.5, .24, .25, .38, .7], [-.42, .22, -.2, .36, .7]], .42); }
 const flame = (n, y, r) => [...Array(n)].map((_, i) => [G.plume(rr(.7, 1.25), .15, .3, 6), i % 2 ? '#ffb040' : '#ff6a1a', [1, 0, 3], null, [Math.sin(i * 1.3) * r, y, Math.cos(i * 1.3) * r], [rr(-.15, .15), i, rr(-.15, .15)], , .14, y]);
@@ -86,9 +100,13 @@ export const DRESS = {
   bamboo: { far: ['temple', 0, -41, 1.5], rim: ['bamboo', 'bamboo', 'maple', 'sakura', 'bamboo'], low: ['rock', 'bush', 'path', 'fence'], mid: ['bush', 'path', 'rock', 'path'], mark: 'torii', c: { rock: '#6f7566', cap: '#4f6a30', bush: '#3f6a34', bloom: '#e8d9c8' } },
   temple: { far: ['temple', 0, -27, 1.5], rim: ['dead', 'lamp', 'dead', 'sakura'], low: ['grave', 'lamp', 'path'], mid: ['grave', 'rock', 'path', 'lamp'], mark: 'torii', c: { rock: '#5d6876', cap: '#4b6a58', bush: '#2f4a48', bloom: '#a9b8ff' } },
   snow: { far: ['castle', 14, -74, 1], rim: ['pine', 'pine', 'pine', 'dead', 'crag'], low: ['rock', 'lamp', 'rock'], mid: ['rock', 'rock', 'lamp'], mark: 'torii', c: { rock: '#66727f', cap: '#eef4fb', bush: '#5a6a5a', bloom: '#eef4fb' } },
-  castle: { far: ['castle', 0, -86, 1.9], rim: ['crag', 'flag', 'crag', 'dead'], low: ['brazier', 'lava', 'path'], mid: ['lava', 'brazier', 'flag', 'path'], mark: 'torii', c: { rock: '#4a3a38', cap: '#2a1f1e', bush: '#3a1f1a', bloom: '#ff6a1a' } },
+  castle: { far: ['castle', 0, -86, 1.9], rim: ['crag', 'flag', 'crag', 'dead'], low: ['brazier', 'lava', 'path'], mid: ['lava', 'brazier', 'flag', 'path'], mark: 'torii', near: 'brazier', c: { rock: '#4a3a38', cap: '#2a1f1e', bush: '#3a1f1a', bloom: '#ff6a1a' } },
+  sakura: { far: ['pagoda', -9, -52, 1.25], rim: ['sakura', 'sakura', 'sakura', 'lamp', 'sakura'], low: ['bush', 'lamp', 'path', 'fence'], mid: ['bush', 'path', 'rock', 'path', 'lamp'], mark: 'torii', c: { rock: '#6f6a70', cap: '#6a5a4a', bush: '#4a6a3a', bloom: '#ffb0cc' } },
+  marsh: { far: ['shrine', 0, -30, 1.7], rim: ['dead', 'shroom', 'dead', 'reeds', 'shroom'], low: ['reeds', 'grave', 'path'], mid: ['grave', 'reeds', 'path', 'reeds', 'rock'], mark: 'torii', c: { rock: '#4d5a4e', cap: '#3f6a3a', bush: '#2f4a34', bloom: '#8dff6a' } },
+  peak: { far: ['pagoda', 13, -62, 1.3], rim: ['crag', 'crystal', 'crag', 'dead', 'crag'], low: ['rock', 'crystal', 'path'], mid: ['rock', 'crystal', 'path', 'rock', 'lamp'], mark: 'torii', c: { rock: '#4c4a62', cap: '#3a3850', bush: '#2f3050', bloom: '#a07cff' } },
+  other: { far: ['skull', 0, -44, 1.7], rim: ['crag', 'shard', 'dead', 'crag', 'shard'], low: ['lava', 'brazier', 'path'], mid: ['lava', 'grave', 'shard', 'brazier', 'path'], mark: 'torii', c: { rock: '#3e2c38', cap: '#2a1620', bush: '#3a1024', bloom: '#ff3a5e' } },
 };
-export const GLOWS = { lamp: ['#ff9a3c', 1.35, 5], brazier: ['#ff5a14', .7, 7], pillar: ['#ff4a10', 4.4, 5] };
+export const GLOWS = { lamp: ['#ff9a3c', 1.35, 5], brazier: ['#ff5a14', .7, 7], pillar: ['#ff4a10', 4.4, 5], shroom: ['#2fd0c8', 1.5, 4.2], crystal: ['#7a4cff', .8, 3], shard: ['#ff2a50', .8, 3] };
 
 /* ---------- pickups, shots and powers ---------- */
 const oct = (r, c) => [[new T.OctahedronGeometry(r), c, [.15, .2, 1.1], null, [0, .42, 0], , [.72, 1.4, .72]], [new T.OctahedronGeometry(r * .55), '#ffffff', [.2, 0, 1.2], null, [0, .42, 0], , [.72, 1.4, .72]]];
@@ -102,6 +120,7 @@ export const KIT = {
   star: () => [...[0, 1, 2, 3].map(i => [G.horn(.42, .1, .5, 4), '#dfe8f2', STEEL, null, [Math.sin(i * 1.571) * .05, 0, Math.cos(i * 1.571) * .05], [1.571, i * 1.571, 0], [1, .4, 1]]), [G.ring(.07, .03, 6.28, 10), '#9fd8ff', [.3, .3, 1.5], null, , [1.571, 0, 0]]],
   fire: () => [[G.ball(.22, 10, 8), '#3fa8ff', [.5, 0, 2.8]], ...[0, 1, 2, 3].map(i => [G.plume(.75 + i % 2 * .25, .13, .5, 6), '#3f8cff', [.5, 0, 2.2], null, [Math.sin(i * 1.57) * .07, .05, Math.cos(i * 1.57) * .07 - .05], [-.7, i * .4, (i - 1.5) * .25]]), [G.ball(.12, 8, 6), '#eaf6ff', [.5, 0, 5], null, [0, 0, .12]]],
   orb: () => [[G.ball(.3, 18, 14), '#4f9dff', [.4, 0, 2.2]], [G.ball(.17, 10, 8), '#ffffff', [.4, 0, 3], null, [0, .2, .12]], ...[0, 1, 2].map(i => [G.ring(.52, .03, 4.4, 28), i ? '#5aa8ff' : '#ff8fc8', [.5, 0, 1.8], null, , [i * 1.05 + .4, i * 2.1, i]])],
+  meteor: () => [[lump(.42, 1, .3), '#ff7a2a', [.7, 0, 2.6]], [G.ball(.24, 10, 8), '#fff0c0', [.5, 0, 5], null, [0, -.12, .1]], ...[0, 1, 2, 3, 4].map(i => [G.plume(2 + i % 2 * .7, .24, .2, 6), i % 2 ? '#ffb040' : '#ff5a1f', [.6, 0, 2.6], null, [Math.sin(i * 1.26) * .16, .1, Math.cos(i * 1.26) * .16], [-.35, i * .4, .12 * (i - 2)]])],
   gale: () => KIT.twist('#8fe4ff', '#2f9fe8'),
   twist: (c1 = '#ffb02e', c2 = '#ff5a1f') => [...Array(9)].flatMap((_, i) => [0, 1].map(k => [G.ring(.35 + i * .2, .05 + i * .012, 2.4, 16), k ? c1 : c2, [.6, 0, c1 === '#ffb02e' ? 1.6 : .9], null, [Math.sin(i) * .1, .2 + i * .42, Math.cos(i) * .1], [1.571, 0, i * 1.1 + k * 3.14]])),
   dragon: () => [[loft([[[0, 0, -1.1], .72, .72], [[0, .04, -.35], .95, .9], [[0, 0, .5], .86, .82], [[0, 0, 1.0], .6, .6]], { axis: 'z', seg: 12 }), '#0f3f3c', [.28, .5, .12]], [G.horn(1.7, .34, .8, 5), '#7fffe0', [.4, 0, 1.7], null, [0, .72, .3], [-.75, 0, 0], [.4, 1, 1]], ...mir(s => [[G.horn(1.1, .26, .7, 5), '#2fd8b4', [.4, 0, .9], null, [.66 * s, .4, .2], [-1.2, 0, -.7 * s], [.5, 1, 1]], [G.ring(.88, .05, 1.1, 6), '#ffd76a', [.3, .8, .5], null, [0, 0, -.1], [0, 0, s > 0 ? -.2 : 2.25]]]), [G.ball(.62, 8, 6), '#c8fff0', [.4, 0, .4], null, [0, -.42, 0], , [1, 1, 1.4]]],

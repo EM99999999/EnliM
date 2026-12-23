@@ -81,7 +81,9 @@ P = (bm*vec4(position,1.)).xyz;
 {
 #ifdef TEX
 float up1 = max(0., position.y); P.x += sin(vFx.x+position.z*.7)*up1*up1*uLimb; P.z += cos(vFx.x*.8+position.x*.9)*up1*up1*uLimb*.7; float limb = 0., pivot = uGait.y;
-if (uGait.w > 1.5) { float ox = max(0., abs(position.x)-uGait.x), ph = vFx.x + position.z*uGait.z + (position.x > 0. ? 3.14 : 0.); P.z += sin(ph)*ox*.42; P.y += max(0., cos(ph))*ox*.4; }
+if (uGait.w > 3.5) { float sy = position.y*uGait.y; P.x += sin(vFx.x+sy)*uGait.x*min(1., position.y); P.z += cos(vFx.x*.7+sy)*uGait.x*.6*min(1., position.y); } // a snake sways
+else if (uGait.w > 2.5) { float ox = max(0., abs(position.x)-uGait.x)*smoothstep(uGait.y, uGait.y+.25, position.y), fl = sin(vFx.x)*uGait.z; P.y += ox*fl; P.x -= sign(position.x)*ox*abs(fl)*.3; P.z -= cos(vFx.x)*ox*uGait.z*.35; } // wings beat
+else if (uGait.w > 1.5) { float ox = max(0., abs(position.x)-uGait.x), ph = vFx.x + position.z*uGait.z + (position.x > 0. ? 3.14 : 0.); P.z += sin(ph)*ox*.42; P.y += max(0., cos(ph))*ox*.4; }
 else if (uGait.w > .5) { limb = uGait.x*(position.x > 0. ? 1. : -1.)*smoothstep(.02, .12, abs(position.z-uGait.z))*(position.z > uGait.z ? 1. : -1.); if (position.y > pivot || position.z < -.62) limb = 0.; if (position.z < -.5) P.x += sin(vFx.x*.5)*(-.5-position.z)*.35; }
 #endif
 float sw = sin(vFx.x)*limb, hh = pivot-position.y; P.z += sw*hh; P.y += abs(sw)*abs(hh)*.25; }
@@ -143,13 +145,14 @@ export function foliage(name, paint, n, blobs, size, droop = 0) {
   const ix = new T.BufferAttribute(new Uint16Array(I), 1); MODELS[name] = { at: { position: new T.Float32BufferAttribute(P, 3), normal: new T.Float32BufferAttribute(N, 3), uv: new T.Float32BufferAttribute(U, 2) }, hi: ix, lo: ix, c: PAINT[paint], leafy: true };
 }
 export async function loadModels(names, step = () => {}) {
-  await Promise.all(names.filter(n => !MODELS[n]).map(async n => {
+  await Promise.all(names.filter(n => !MODELS[n]).map(n => coming[n] ||= fetchModel(n, step).catch(e => { delete coming[n]; throw e; })));
+}
+const coming = {}, fetchModel = async (n, step) => {
     const [{ default: d }, c, nr, m] = await Promise.all([import(`../models/${n}.js`), picture(n + '-c', true, 4), picture(n + '-n', false, 2), picture(n + '-m', false, 1)]), raw = atob(d.data), u = new Uint8Array(raw.length); for (let i = 0; i < u.length; i++) u[i] = raw.charCodeAt(i);
     let o = 0; const cut = (K, k) => { const a = new K(u.buffer.slice(o, o += k * K.BYTES_PER_ELEMENT)); return a; }, N = d.n, q = cut(Uint16Array, N * 4), nn = cut(Int8Array, N * 4), uv = cut(Uint16Array, N * 2), p = new Float32Array(N * 3); for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = d.min[k] + q[i * 4 + k] / 65535 * (d.max[k] - d.min[k]);
     const at = { position: new T.BufferAttribute(p, 3), normal: new T.BufferAttribute(nn, 4, true), uv: new T.BufferAttribute(uv, 2, true) }; if (d.skin) { at.bj = new T.BufferAttribute(cut(Uint8Array, N * 4), 4); at.bk = new T.BufferAttribute(cut(Uint8Array, N * 4), 4, true); }
     MODELS[n] = { at, hi: new T.BufferAttribute(cut(Uint16Array, d.hi), 1), lo: new T.BufferAttribute(cut(Uint16Array, d.lo), 1), c, n: nr, m, skin: !!d.skin, min: d.min, max: d.max }; step(n);
-  }));
-}
+};
 // tone: [turn hue, colour, brightness, ignore]. glow: [r, g, b, from how red]
 export function skinOf(name, { fx, tone, glow, gait, limb = 0, rough = 1, metal = 1, bump = 1, tint = '#fff' } = {}) {
   const M = MODELS[name], m = new T.MeshStandardMaterial({ map: M.c, normalMap: M.n || null, roughnessMap: M.m || null, metalnessMap: M.m || null, roughness: rough, metalness: metal, color: tint, normalScale: new T.Vector2(bump, bump), side: T.DoubleSide, shadowSide: T.DoubleSide });
@@ -230,7 +233,17 @@ const W = {
   sheath: (c, trim) => [[G.blade(.78, .05, .022, .1), c, LACQ, 'hips', [.19, 1.03, .1], [-2.05, .1, 0]], [G.tube(.028, .028, .03, 10), trim, GOLDM, 'hips', [.19, 1.02, .09], [-2.05, 0, 0]], [G.blade(.45, .042, .018, .08), c, LACQ, 'hips', [.165, 1.0, .13], [-1.9, .25, 0]], [G.tube(.017, .017, .16, 8), '#e9dfc8', CLOTH, 'hips', [.15, 1.06, .2], [1.2, .2, 0]]],
 };
 // weapons sit in the T pose hand, pointing forwards (+z)
-export function weapon(style, col, { k = 'R', hilt = '#1c1a22', trim = '#d8a441', glow = 0 } = {}) {
+// rank 1 adds a tassel, 2 a horned guard, 3 a burning core, 4 a crown of spikes and a stone
+export function weapon(style, col, { rank = 0, ...o } = {}) {
+  const parts = forged(style, col, o); if (!rank) return parts; const { k = 'R', trim = '#d8a441' } = o, s = k === 'L' ? 1 : -1, b = 'grip' + k, p = (z, y = 0) => [.83 * s, 1.47 + y, .02 + z], F = [1.571, 0, 0], HOT = [.3, 0, 2.6];
+  const L = { twin: [.66, .055, .1, .13], nodachi: [1.45, .085, .09, .13], spear: [.55, .09, .12, 1.05], katana: [1.02, .062, .09, .13] }[style], back = q => L[2] * L[0] * q * q + L[1] * .4;
+  parts.push([G.horn(.3, .02, .6, 6), col, CLOTH, b, p(style === 'spear' ? -.84 : style === 'chain' ? -.2 : -.17), [2.7, 0, 0]]);
+  if (rank > 1) parts.push(...(style === 'chain' ? [[G.horn(.2, .024, .8), trim, GOLDM, b, p(.24, .03), [.5, 0, 0]], [G.horn(.2, .024, .8), trim, GOLDM, b, p(.24, -.03), [2.6, 0, 0]]] : [1, -1].flatMap(q => [[G.horn(style === 'nodachi' ? .24 : .17, .022, .9), trim, GOLDM, b, p(L[3] - .015, .045 * q), q > 0 ? [.45, 0, 0] : [.45, 0, 3.1416]]])));
+  if (rank > 2) parts.push(style === 'chain' ? [G.horn(.5, .02, 2), col, HOT, b, p(.27, .012), [0, 0, 0], [.9, 1, 1]] : [G.blade(L[0] * .86, L[1] * .24, L[1] * .24, L[2]), col, HOT, b, p(L[3] + .04), F]);
+  if (rank > 3) parts.push([G.ball(.034, 10, 8), col, [.3, 0, 4], b, p(style === 'chain' ? .24 : L[3] - .02), , [1.25, 1, 1]], ...(style === 'chain' ? [0, 1, 2].map(i => [G.horn(.15, .02, .5), col, HOT, b, p(.26 - i * .09, .02), [-.3 - i * .2, 0, 0]]) : [.14, .3, .46, .62, .78].map((q, i) => [G.horn((.13 - i * .014) * (style === 'nodachi' ? 1.5 : 1), .016, .5), i % 2 ? trim : col, i % 2 ? GOLDM : HOT, b, p(L[3] + L[0] * q, back(q)), [-.55, 0, 0]])));
+  return parts;
+}
+function forged(style, col, { k = 'R', hilt = '#1c1a22', trim = '#d8a441', glow = 0 } = {}) {
   const s = k === 'L' ? 1 : -1, b = 'grip' + k, p = (z, y = 0) => [.83 * s, 1.47 + y, .02 + z], F = [1.571, 0, 0], S = glow ? [.25, .7, glow] : STEEL;
   const sword = (len, w, c = .09) => [[G.blade(len, w, w * .16, c), col, S, b, p(.13), F], [G.blade(len * .97, w * .34, w * .2, c), '#59606c', IRON, b, p(.13, .014), F], [G.tube(.017, .019, .27, 8), hilt, CLOTH, b, p(-.03), F], ...[0, 1, 2, 3].map(i => [G.ring(.019, .005, 6.2832, 8), trim, CLOTH, b, p(-.12 + i * .055), [.4, 0, 0]]), [G.tube(.052, .052, .012, 16), trim, GOLDM, b, p(.115), F], [G.tube(.021, .021, .02, 8), trim, GOLDM, b, p(-.17), F]];
   if (style === 'twin') return sword(.66, .055, .1);
@@ -324,8 +337,8 @@ export class Hero {
   // who: one of HEROES
   setBody(h) { if (h !== this.o.who) { this.o.who = h; this.dirty = 1; this.scarf.material.color.set(h.cloth); this.scarf.material.emissive.set(h.cloth); } }
   setTier(n) { if (n !== this.tier) { this.tier = n; this.dirty = 1; } }
-  setSword(style, col, lv = 1) { const k = style + col + (lv >= 10); if (k === this.key) return; this.key = k; this.style = style; this.col = col; this.glow = lv >= 10 ? .9 : 0; this.dirty = 1; }
-  build() { this.dirty = 0; const h = this.o.who || {}, body = MODELS[h.body] ? h.body : 'samurai', lit = body === h.body ? h.bright || 1 : 1; this.cast?.dispose(); const t = this.tier; this.cast = new Cast(this.root, [...weapon(this.style, this.col, { glow: this.glow }), ...(this.style === 'twin' ? weapon(this.style, this.col, { k: 'L', glow: this.glow }) : []), ...(h.bits && body === h.body ? BITS[h.bits]() : [])], 1, { name: body, hi: this.o.hi ?? true, tint: this.o.ink ? '#4a3a78' : '#fff', tone: [0, this.o.ink ? .1 : [.8, .9, .96, 1][t], [.95, 1.03, 1.12, 1.22][t] * lit, 1], glow: this.o.ink ? [.22, .1, .5, -2] : undefined, rough: [1, .9, .8, .7][t] }); }
+  setSword(style, col, lv = 1, rank = 0) { const k = style + col + (lv >= 10) + rank; if (k === this.key) return; this.key = k; this.style = style; this.col = col; this.rank = rank; this.glow = lv >= 10 ? .9 : [0, 0, 0, .3, .6][rank]; this.dirty = 1; }
+  build() { this.dirty = 0; const h = this.o.who || {}, body = MODELS[h.body] ? h.body : 'samurai', lit = body === h.body ? h.bright || 1 : 1; this.cast?.dispose(); const t = this.tier; this.cast = new Cast(this.root, [...weapon(this.style, this.col, { glow: this.glow, rank: this.rank }), ...(this.style === 'twin' ? weapon(this.style, this.col, { k: 'L', glow: this.glow, rank: this.rank }) : []), ...(h.bits && body === h.body ? BITS[h.bits]() : [])], 1, { name: body, hi: this.o.hi ?? true, tint: this.o.ink ? '#4a3a78' : '#fff', tone: [0, this.o.ink ? .1 : [.8, .9, .96, 1][t], [.95, 1.03, 1.12, 1.22][t] * lit, 1], glow: this.o.ink ? [.22, .1, .5, -2] : undefined, rough: [1, .9, .8, .7][t] }); }
   attack(side) { this.sw = 0; this.mv = MOVES[this.style][side > 0 ? 0 : 1]; }
   // speed: 0 to 1. pose: '', 'aim', 'home', 'pray', 'dash' or 'dead'; k is how far through it
   animate(dt, speed, pose = '', k = 0) {

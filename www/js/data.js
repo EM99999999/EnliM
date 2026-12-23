@@ -11,29 +11,51 @@ export const DIFFS = [
   { id: 'shogun', name: 'Shogun', hp: 5.6, dmg: 2.8, spd: 1.18, count: 1.45, coins: 6, note: 'The boss gains a third phase' },
 ];
 
-// w: enemy weights, from: seconds before that enemy starts to appear
+// foes: [weight, seconds before that enemy starts to appear]. mult: enemy health. hit: how hard they strike (worked out from mult when left out). models: what this map needs on top of the basics, loaded when you go there
 export const STAGES = [
-  { id: 'bamboo', name: 'Bamboo Forest', mult: 1, size: 38, pay: 1, boss: 'fox',
+  { id: 'bamboo', name: 'Bamboo Forest', big: 'Small map', bad: 'Weak enemies', col: '#8fbf4a', mult: 1, size: 38, pay: 1, boss: 'fox',
     look: { sky: '#f2cf96', sky2: '#6f9c9a', fog: '#a9b89a', thick: .016, amb: '#5c7068', light: '#ffdca6', sunI: 3.7, hemi: ['#b8d4c4', '#3e4a2c', 1.1], rim: '#9db58a', g1: '#2a2717', g2: '#38451f', stone: '#4a4d42', crack: '#000', paved: .05, wet: 0, glow: 0, grass: [3600, '#1b3416', '#6f9238', .74], shaft: .1, sun: '#ff5a3a', sunK: 1.1, hill: '#6a8a7c', tint: '#ffe9c8', lamp: 0, weather: 'leaf', wcol: '#b32418' },
     foes: { bandit: [10, 0], fox: [5, 35], archer: [3, 75], oni: [1.1, 130], guard: [4, 60], hound: [3, 130] },
     story: ['The road out of the ruins runs through bamboo.', 'Bandits serve a new master here. She has nine tails, and she wears your clan\'s seal around her neck.'],
     after: 'The first piece of the seal is yours. The fox laughed as she fell. "Ask your master who opened the gate."' },
-  { id: 'temple', name: 'Haunted Temple', mult: 2.4, size: 46, pay: 2, cost: { coins: 3000, usd: 1.99, ads: 8 }, boss: 'spider',
+  { id: 'temple', name: 'Haunted Temple', big: 'Big map', bad: 'Strong enemies', col: '#5a86e8', mult: 2.4, size: 46, pay: 2, cost: { coins: 3000, usd: 1.99, ads: 8 }, boss: 'spider',
     look: { sky: '#31456e', sky2: '#0c1328', fog: '#1d2a45', thick: .022, amb: '#26375c', light: '#a8c6ff', sunI: 2.6, hemi: ['#6f8cc8', '#1b2436', 1.15], rim: '#7fa4ff', g1: '#262e36', g2: '#33453f', stone: '#5c6a7e', crack: '#000', paved: .3, wet: 1, glow: 0, grass: [1300, '#16302c', '#5d8a78', .6], shaft: .05, sun: '#eef2ff', sunK: 2.2, hill: '#16213c', tint: '#a9c0ff', lamp: 11, weather: 'rain', wcol: '#b9cdf0' },
     foes: { ghost: [9, 0], bandit: [4, 0], lantern: [3, 45], guard: [4, 60], archer: [2.5, 80], reaper: [3, 110], oni: [1.1, 140], lich: [.8, 160] },
     story: ['It has rained on this temple for eleven years.', 'The monks still pray at night. None of them are alive. Something with eight legs is listening.'],
     after: 'Inside the web you find a letter in your master\'s hand. It thanks the Spider Queen for her patience.' },
-  { id: 'snow', name: 'Snow Pass', mult: 3.3, size: 54, pay: 3, cost: { coins: 12000, usd: 3.99, ads: 20 }, boss: 'skeleton',
+  { id: 'snow', name: 'Snow Pass', big: 'Huge map', bad: 'Fierce enemies', col: '#a9d4ee', mult: 3.3, size: 54, pay: 3, cost: { coins: 12000, usd: 3.99, ads: 20 }, boss: 'skeleton',
     look: { sky: '#ffd3b8', sky2: '#7f9fc8', fog: '#bccde2', thick: .018, amb: '#8aa3c4', light: '#ffd9b4', sunI: 2.9, hemi: ['#9dbdee', '#6f80a4', .85], rim: '#a9c8f0', g1: '#8fa3c2', g2: '#c3cfe2', stone: '#67748a', crack: '#000', paved: .02, wet: 0, glow: 0, grass: [260, '#8f93c4', '#c4c6ff', .42], shaft: .05, sun: '#ff7a5a', sunK: 1.5, hill: '#8ea6c6', tint: '#dbe6ff', lamp: 0, exp: .86, weather: 'snow', wcol: '#ffffff' },
     foes: { archer: [4, 0], fox: [6, 0], guard: [6, 0], ghost: [3, 40], hound: [4, 60], were: [1.5, 80], oni: [1.2, 100], reaper: [2.5, 140], lich: [.9, 170] },
     story: ['Your clan marched into this pass to hold the gate.', 'They are still here, under the snow. Someone has put their bones back together as one.'],
     after: 'Three pieces. Your clan can rest. Only the castle is left, and the man who taught you to hold a sword.' },
-  { id: 'castle', name: 'Burning Castle', mult: 5.4, size: 64, pay: 5, cost: { coins: 40000, usd: 6.99, ads: 36 }, boss: 'shogun',
+  { id: 'castle', name: 'Burning Castle', big: 'Giant map', bad: 'Deadly enemies', col: '#ff6a2a', mult: 5.4, size: 64, pay: 5, cost: { coins: 40000, usd: 6.99, ads: 36 }, boss: 'shogun',
     look: { sky: '#8a3420', sky2: '#170c18', fog: '#2a1a24', thick: .019, amb: '#3c3a52', light: '#ffd2aa', sunI: 2.5, hemi: ['#8f9ccc', '#2a2028', 1.15], rim: '#e07a4a', g1: '#1f1b20', g2: '#332d32', stone: '#4c474f', crack: '#ff4a10', paved: .2, wet: 0, glow: 1, grass: [700, '#1c1210', '#7a3a1c', .5], shaft: .05, sun: '#ff8a2a', sunK: 2.4, hill: '#260c0c', tint: '#ffe6da', lamp: 7, weather: 'ember', wcol: '#ff7a24' },
     foes: { guard: [7, 0], hound: [5, 0], oni: [2, 0], lantern: [4, 20], archer: [3, 0], reaper: [4, 50], were: [1.6, 90], lich: [1.1, 110], captain: [1.1, 140] },
     story: ['The castle has burned since the night the gate opened.', 'Your master waits inside in a demon\'s armour. He kept your place at the table.'],
     after: 'The rusty blade turns once in the lock, and the gate closes. It was never a sword. It was always the key.' },
+  // the second road, behind the gate
+  { id: 'sakura', name: 'Blossom Valley', big: 'Giant map', bad: 'Cruel enemies', col: '#ff9fc4', mult: 8, hit: 2.7, size: 66, pay: 7, cost: { coins: 75000, usd: 8.99, ads: 45 }, boss: 'tengu', models: ['tengu', 'pagoda'],
+    look: { sky: '#ffb3a8', sky2: '#6d5fae', fog: '#c79ab4', thick: .015, amb: '#6d5a7c', light: '#ffc9a8', sunI: 3.1, hemi: ['#d9b4d8', '#4a3f3a', 1], rim: '#ffb0d0', g1: '#2c2a22', g2: '#44552f', stone: '#6d6470', crack: '#000', paved: .12, wet: 0, glow: 0, grass: [3000, '#1d3a1c', '#7fa05c', .6], shaft: .1, sun: '#ff6a7a', sunK: 1.5, hill: '#8a6a9c', tint: '#ffe0e6', lamp: 3, weather: 'leaf', wcol: '#ffa6c6' },
+    foes: { guard: [7, 0], fox: [4, 0], reaper: [4, 15], lantern: [3, 20], archer: [3, 30], hound: [4, 45], captain: [1.2, 70], were: [1.4, 100], lich: [1.1, 130] },
+    story: ['The knocking did not stop. On the third night the gate opened again.', 'Behind it lies a valley of blossom where the sun never quite sets. A prince with black wings decides who may pass.'],
+    after: 'The Crow Prince folds his wings. "The road is open," he says. "But she has smelled you already."' },
+  { id: 'marsh', name: 'Sunken Graves', big: 'Giant map', bad: 'Cursed enemies', col: '#7fdc5a', mult: 12, hit: 3.1, size: 68, pay: 10, cost: { coins: 140000, usd: 10.99, ads: 55 }, boss: 'serpent', models: ['serpent', 'shrine', 'shroom', 'reeds', 'skel', 'spiderling'],
+    look: { sky: '#5f8a6a', sky2: '#12241f', fog: '#22392f', thick: .021, amb: '#2f4a40', light: '#c8ffd0', sunI: 2.3, hemi: ['#7fc09a', '#18241c', 1.15], rim: '#7dffb0', g1: '#1c2419', g2: '#2c4024', stone: '#56685a', crack: '#000', paved: .18, wet: 1, glow: 0, grass: [2200, '#16261c', '#64805a', .82], shaft: .06, sun: '#e6ffe0', sunK: 1.9, hill: '#1c3a30', tint: '#d2ffdc', lamp: 9, weather: 'ember', wcol: '#8dff6a' },
+    foes: { skel: [8, 0], spiderling: [6, 0], ghost: [4, 0], reaper: [4, 40], lantern: [3, 50], lich: [1.3, 80], were: [1.5, 110] },
+    story: ['Every warrior who ever lost at the gate was thrown into this water.', 'They have been feeding something down there. It has grown very long.'],
+    after: 'Inside the snake you find a crown. It was not made for a human head.' },
+  { id: 'peak', name: 'Thunder Peak', big: 'Giant map', bad: 'Savage enemies', col: '#a07cff', mult: 17, hit: 3.5, size: 70, pay: 14, cost: { coins: 240000, usd: 13.99, ads: 65 }, boss: 'dragon', hazard: 'bolt', models: ['dragon', 'pagoda', 'crystal', 'drake', 'skel'],
+    look: { sky: '#7a6ab0', sky2: '#120f2a', fog: '#2c2848', thick: .018, amb: '#3c3a66', light: '#c4c0ff', sunI: 2.5, hemi: ['#9f9cf0', '#2c2a4a', 1.5], rim: '#b09cff', g1: '#25233a', g2: '#3a3850', stone: '#5a5876', crack: '#8a5cff', paved: .22, wet: .7, glow: .55, grass: [900, '#1f2440', '#7a78b8', .5], shaft: .04, sun: '#e8dcff', sunK: 2.4, hill: '#1f1b3c', tint: '#d6d0ff', lamp: 9, weather: 'rain', wcol: '#c9c4ff' },
+    foes: { guard: [6, 0], drake: [4, 0], hound: [5, 0], skel: [4, 30], captain: [1.5, 50], reaper: [4, 60], were: [1.6, 90], lich: [1.4, 120] },
+    story: ['The storm above this mountain is older than your clan.', 'A black dragon lives in it. It guarded the gate before people did, and it does not think much of the change.'],
+    after: 'The dragon bows its head before it falls. Behind it the sky is torn open, and red light runs out.' },
+  { id: 'other', name: 'The Other Side', big: 'Endless map', bad: 'Demon lords', col: '#ff3a5e', mult: 24, hit: 4, size: 76, pay: 20, cost: { coins: 400000, usd: 16.99, ads: 80 }, boss: 'enma', hazard: 'fire', models: ['shuten', 'skull', 'crystal', 'skel', 'spiderling', 'drake'],
+    look: { sky: '#7a1a3c', sky2: '#0a0414', fog: '#241022', thick: .018, amb: '#46243c', light: '#ffd2c0', sunI: 2.7, hemi: ['#8f7ab8', '#2a1420', 1.15], rim: '#ff5a8a', g1: '#1c141c', g2: '#322632', stone: '#544a5a', crack: '#ff1f4a', paved: .28, wet: 0, glow: 1.15, grass: [800, '#1c0a14', '#8a2a4a', .55], shaft: .05, sun: '#ff3a4a', sunK: 2.2, hill: '#2c0a1c', tint: '#ffe8ec', lamp: 8, weather: 'ember', wcol: '#ff4a72' },
+    foes: { skel: [7, 0], hound: [5, 0], fiend: [1.7, 0], spiderling: [4, 20], reaper: [5, 30], drake: [3, 50], lich: [1.5, 70], captain: [1.5, 90] },
+    story: ['This is where the gate was always leading.', 'Enma has sat here since the beginning, writing down names. Yours is the last one on the page.'],
+    after: 'Enma closes his book. "Then you keep the gate," he says, "from this side." And for the first time in three hundred years, nothing knocks.' },
 ];
+export const hitOf = s => s.hit || 1 + (s.mult - 1) * .35;
 export const PROLOGUE = ['For three hundred years your clan guarded a gate.', 'Last night someone opened it from the inside.', 'You wake in the ash with no lord, no brothers, and your master\'s rusty sword.', 'Four demon lords hold the four pieces of the seal. Go and take them back.'];
 
 export const FOES = {
@@ -50,14 +72,23 @@ export const FOES = {
   lich:    { as: 'archer', hp: 70, spd: 1.8, dmg: 13, r: .6, xp: 6, size: 1.1, bolts: 3 },
   were:    { as: 'oni', hp: 120, spd: 3, dmg: 20, r: .85, xp: 8, size: 1.25 },
   captain: { as: 'oni', hp: 150, spd: 2.5, dmg: 22, r: .75, xp: 10, size: 1.2 },
+  // from behind the gate
+  skel:       { as: 'bandit', hp: 38, spd: 2.8, dmg: 13, r: .52, xp: 2, size: 1.08 },
+  spiderling: { as: 'fox', hp: 26, spd: 5, dmg: 12, r: .6, xp: 2, size: 1 },
+  drake:      { as: 'archer', hp: 40, spd: 3.1, dmg: 12, r: .6, xp: 3, size: 1 },
+  fiend:      { as: 'oni', hp: 175, spd: 2.7, dmg: 24, r: .9, xp: 11, size: 1.25 },
 };
 // what leads a pack: the bigger enemy that hunts you every minute
-export const CHIEFS = { bandit: 'captain', guard: 'captain', archer: 'captain', fox: 'were', hound: 'were', ghost: 'reaper', lantern: 'lich' };
+export const CHIEFS = { bandit: 'captain', guard: 'captain', archer: 'captain', fox: 'were', hound: 'were', ghost: 'reaper', lantern: 'lich', skel: 'fiend', spiderling: 'were', drake: 'lich' };
 export const BOSSES = {
-  fox:      { name: 'Tamako', title: 'The Nine-Tailed Fox', hp: 19000, r: 1.7, spd: 4.6, moves: ['charge', 'fan', 'slam', 'rain'], minion: 'fox', part: 'tail' },
-  spider:   { name: 'Orihime', title: 'The Spider Queen', hp: 21500, r: 2, spd: 3.4, moves: ['ring', 'summon', 'charge', 'rain'], minion: 'lantern', part: 'leg' },
-  skeleton: { name: 'Gasha', title: 'The Clan of Bones', hp: 24000, r: 2.2, spd: 2.6, moves: ['sweep', 'slam', 'rain', 'summon', 'ring'], minion: 'ghost', part: 'rib' },
+  fox:      { name: 'Tamako', title: 'The Nine-Tailed Fox', hp: 19000, r: 1.7, spd: 4.6, moves: ['charge', 'fan', 'slam', 'rain'], minion: 'fox', part: 'tail', her: 1, bolt: 1 },
+  spider:   { name: 'Orihime', title: 'The Spider Queen', hp: 21500, r: 2, spd: 3.4, moves: ['ring', 'summon', 'charge', 'rain'], minion: 'lantern', part: 'leg', her: 1 },
+  skeleton: { name: 'Gasha', title: 'The Clan of Bones', hp: 24000, r: 2.2, spd: 2.6, moves: ['sweep', 'slam', 'rain', 'summon', 'ring'], minion: 'ghost', part: 'rib', bolt: 1 },
   shogun:   { name: 'Master Kuro', title: 'The Demon Shogun', hp: 27000, r: 1.5, spd: 4.4, moves: ['charge', 'cross', 'fan', 'slam', 'ring'], minion: 'oni', part: 'armour' },
+  tengu:    { name: 'Karasu', title: 'The Crow Prince', hp: 28000, r: 1.5, spd: 5, moves: ['spiral', 'charge', 'cross', 'fan', 'rain'], minion: 'lantern', part: 'pride' },
+  serpent:  { name: 'Orochi', title: 'The Mother of Venom', hp: 30000, r: 2.3, spd: 3.2, moves: ['pools', 'sweep', 'ring', 'summon', 'charge'], minion: 'spiderling', part: 'scales', her: 1 },
+  dragon:   { name: 'Raiga', title: 'The Dragon of the Storm', hp: 32000, r: 2.4, spd: 4.2, moves: ['breath', 'slam', 'rain', 'charge', 'spiral'], minion: 'drake', part: 'horn', bolt: 1 },
+  enma:     { name: 'Enma', title: 'Lord of the Other Side', hp: 35000, r: 2.1, spd: 4, moves: ['lanes', 'slam', 'cross', 'summon', 'breath', 'ring'], minion: 'skel', part: 'horn' },
 };
 
 // The samurai, cheapest first. str multiplies damage and (partly) health. cost: coins, real money, or ads watched. hp, spd and dmg multiply the HERO numbers. body, tone and bits are how they look; cloth is the scarf.
@@ -90,12 +121,13 @@ export const HEROES = [
 export const ULT_LEVEL = 6;
 // Chests. coins: always inside. rolls: how many prizes on top, each drawn with these chances (they add up to 100 and are shown to the player).
 // scroll counts as that many ads towards the next samurai. sure: at least one new sword
+// ranks: how likely each rank is when the prize is a sword (0 is Common, 4 is Mythic). up: the highest rank this chest can add a level to
 export const CHESTS = [
-  { id: 'bronze', name: 'Bronze chest', col: '#e09a5a', daily: true, cost: { coins: 500 }, coins: [150, 350], rolls: 1, odds: { gold: 55, up: 25, scroll: 17, sword: 3 }, scroll: 1 },
-  { id: 'silver', name: 'Silver chest', col: '#c4d4ee', cost: { ads: 3, coins: 1500 }, coins: [400, 800], rolls: 2, odds: { gold: 36, up: 34, scroll: 24, sword: 6 }, scroll: 1 },
-  { id: 'gold', name: 'Gold chest', col: '#ffc93a', cost: { coins: 5000, usd: 1.99 }, coins: [1500, 2800], rolls: 3, odds: { gold: 22, up: 34, scroll: 30, sword: 14 }, scroll: 2 },
-  { id: 'jade', name: 'Jade chest', col: '#3fe0a4', cost: { coins: 14000, usd: 4.99 }, coins: [4500, 7500], rolls: 4, odds: { gold: 14, up: 32, scroll: 32, sword: 22 }, scroll: 4 },
-  { id: 'vip', name: 'VIP chest', col: '#c07bff', cost: { usd: 9.99 }, coins: [12000, 18000], rolls: 6, odds: { gold: 10, up: 28, scroll: 32, sword: 30 }, scroll: 6, sure: true },
+  { id: 'bronze', name: 'Bronze chest', col: '#e09a5a', daily: true, cost: { coins: 500 }, coins: [150, 350], rolls: 1, odds: { gold: 55, up: 25, scroll: 17, sword: 3 }, scroll: 1, ranks: { 0: 80, 1: 20 }, up: 1 },
+  { id: 'silver', name: 'Silver chest', col: '#c4d4ee', cost: { ads: 3, coins: 1500 }, coins: [400, 800], rolls: 2, odds: { gold: 36, up: 34, scroll: 24, sword: 6 }, scroll: 1, ranks: { 0: 55, 1: 37, 2: 8 }, up: 1 },
+  { id: 'gold', name: 'Gold chest', col: '#ffc93a', cost: { coins: 5000, usd: 1.99 }, coins: [1500, 2800], rolls: 3, odds: { gold: 22, up: 34, scroll: 30, sword: 14 }, scroll: 2, ranks: { 0: 20, 1: 50, 2: 27, 3: 3 }, up: 2 },
+  { id: 'jade', name: 'Jade chest', col: '#3fe0a4', cost: { coins: 14000, usd: 4.99 }, coins: [4500, 7500], rolls: 4, odds: { gold: 18, up: 32, scroll: 32, sword: 18 }, scroll: 4, ranks: { 1: 52, 2: 38, 3: 9, 4: 1 }, up: 3 },
+  { id: 'vip', name: 'VIP chest', col: '#c07bff', cost: { usd: 9.99 }, coins: [12000, 18000], rolls: 6, odds: { gold: 10, up: 28, scroll: 32, sword: 30 }, scroll: 6, sure: true, ranks: { 2: 76, 3: 20, 4: 4 }, up: 4 },
 ];
 // Power-ups for one fight. Bought with coins, one ad each, or a pack of five for real money. You choose which to use before a fight
 export const PACK = 5;
@@ -116,25 +148,90 @@ export const STYLES = {
   spear:  { name: 'Spear blade', arc: 42, range: 6.2, every: .52, dmg: 1.25, kb: 5, text: 'Long thrusts through a line' },
   chain:  { name: 'Chain sickle', arc: 360, range: 3.8, every: .8, dmg: .95, kb: 3, text: 'Cuts everything around you' },
 };
-// get: how it unlocks. pas: special ability
-export const SWORDS = [
-  { id: 'rusty', name: 'Rusty Katana', style: 'katana', pow: .82, col: '#a0714f', get: { t: 'start' }, text: 'Chipped, slow and a little sad. It hums near the gate.' },
-  { id: 'ash', name: 'Ash Willow', style: 'katana', cost: { coins: 500, usd: 0.99, ads: 2 }, pow: 1.05, col: '#e9eef2', pas: 'crit', get: { t: 'level', n: 2 }, text: '+12% critical chance.' },
-  { id: 'crows', name: 'Twin Crows', style: 'twin', cost: { coins: 900, usd: 0.99, ads: 4 }, pow: 1.05, col: '#8f9bb8', get: { t: 'level', n: 4 }, text: 'Two short blades that never stop.' },
-  { id: 'cleaver', name: 'Mountain Cleaver', style: 'nodachi', cost: { coins: 1200, usd: 0.99, ads: 5 }, pow: 1.1, col: '#cfd6cf', get: { t: 'clear', s: 0, d: 0 }, text: 'Longer than its owner is tall.' },
-  { id: 'reed', name: 'Reed Piercer', style: 'spear', cost: { coins: 700, usd: 0.99, ads: 3 }, pow: 1.08, col: '#a9cf9a', get: { t: 'coins', n: 700 }, text: 'Finds the gap in a whole row of armour.' },
-  { id: 'moon', name: 'Chain Moon', style: 'chain', cost: { coins: 2000, usd: 1.99, ads: 7 }, pow: 1.12, col: '#f2dfa0', get: { t: 'kills', n: 1500 }, text: 'A sickle on a chain. Nobody gets close.' },
-  { id: 'lily', name: 'Blood Lily', style: 'katana', cost: { coins: 1600, usd: 1.99, ads: 6 }, pow: 1.15, col: '#e0243a', pas: 'blood', get: { t: 'coins', n: 1600 }, text: 'Heals you on every hit, but lowers max health by 20%.' },
-  { id: 'storm', name: 'Thunder Tooth', style: 'twin', cost: { coins: 3000, usd: 1.99, ads: 8 }, pow: 1.2, col: '#ffe14d', pas: 'storm', get: { t: 'clear', s: 1, d: 0 }, text: 'Every 4th attack chains lightning.' },
-  { id: 'ember', name: 'Ember Fang', style: 'nodachi', cost: { coins: 4000, usd: 2.99, ads: 10 }, pow: 1.22, col: '#ff7a2a', pas: 'fire', get: { t: 'hunt', n: 2 }, text: 'Everything it touches keeps burning.' },
-  { id: 'frost', name: 'Frost Petal', style: 'spear', cost: { coins: 7000, usd: 3.99, ads: 16 }, pow: 1.28, col: '#8fdcff', pas: 'ice', get: { t: 'clear', s: 2, d: 0 }, text: 'Slows, and sometimes freezes.' },
-  { id: 'soul', name: 'Soul Drinker', style: 'chain', cost: { coins: 5500, usd: 2.99, ads: 13 }, pow: 1.25, col: '#b06cff', pas: 'soul', get: { t: 'total', n: 20000 }, text: 'Gains 1% damage for every 24 kills in a run.' },
-  { id: 'dawn', name: 'Last Dawn', style: 'katana', cost: { coins: 15000, usd: 5.99, ads: 25 }, pow: 1.45, col: '#ffcf5a', pas: 'fire', get: { t: 'clear', s: 3, d: 0 }, text: 'Taken from your master. It still burns.' },
-  { id: 'mirror', name: 'Still Water', style: 'chain', pow: 1.35, col: '#5fe0c8', pas: 'ice', get: { t: 'secret' }, text: 'A blade that only showed itself to a mirror.' },
+// What a katana can do besides cutting. The rarer the blade, the more of these it has
+export const ABILITIES = {
+  crit:    { name: 'Keen', col: '#ff6a6a', text: '+12% critical chance' },
+  reach:   { name: 'Long arm', col: '#a9cf9a', text: '20% more reach' },
+  swift:   { name: 'Swift', col: '#9ad66b', text: 'Attacks 15% faster' },
+  calm:    { name: 'Calm mind', col: '#e9dcc0', text: 'Perfect Slash charges 40% faster' },
+  fortune: { name: 'Fortune', col: '#ffd15a', text: 'Enemies drop twice as many coins' },
+  quake:   { name: 'Quake', col: '#d8a25a', text: 'Every 5th attack shakes the ground and stuns' },
+  blood:   { name: 'Life drinker', col: '#ff4a5e', text: 'Every hit heals you a little' },
+  fire:    { name: 'Burning', col: '#ff7a2a', text: 'Hits set enemies on fire for 3 seconds' },
+  ice:     { name: 'Freezing', col: '#8fdcff', text: 'Hits slow enemies and sometimes freeze them' },
+  venom:   { name: 'Venom', col: '#8fe04a', text: 'Hits poison, stacking up to 5 times' },
+  storm:   { name: 'Thunder', col: '#ffe14d', text: 'Every 4th attack chains lightning' },
+  wave:    { name: 'Flying cut', col: '#7fe0c4', text: 'Every 3rd attack sends a cut across the field' },
+  soul:    { name: 'Soul eater', col: '#b88cff', text: '1% more damage for every 24 enemies you cut down' },
+  echo:    { name: 'Echo', col: '#cdd6e4', text: '1 in 4 attacks strikes twice' },
+  exec:    { name: 'Last word', col: '#ff5a7d', text: 'Finishes weakened enemies at once, and hits weak bosses harder' },
+  ward:    { name: 'Ward', col: '#5fe0a8', text: 'Blocks one hit every 14 seconds' },
+  burst:   { name: 'Shatter', col: '#ff9a4a', text: '1 in 4 enemies explodes when it falls' },
+  stars:   { name: 'Star ring', col: '#dfe8f2', text: 'Throws a ring of 8 blades every 3.5 seconds' },
+  phoenix: { name: 'Phoenix', col: '#ffb040', text: 'Once a fight, you rise from the ashes with half your health' },
+  meteor:  { name: 'Falling star', col: '#ff8a5a', text: 'A star falls on the thickest crowd every 5 seconds' },
+  dragon:  { name: 'Ink dragon', col: '#5fe8c8', text: 'A dragon of ink tears across the field every 13 seconds' },
+};
+// up multiplies what every level costs, mod what an edge or a handle costs
+export const RANKS = [
+  { name: 'Common', col: '#c9bfae', up: 1, mod: 1 }, { name: 'Rare', col: '#6db3ff', up: 2, mod: 2 }, { name: 'Epic', col: '#c07bff', up: 4, mod: 3 },
+  { name: 'Legendary', col: '#ffb13a', up: 8, mod: 5 }, { name: 'Mythic', col: '#ff5470', up: 16, mod: 8 },
 ];
-export const AWAKE = { name: 'Gatekeeper', pow: 1.6, col: '#ff3b3b', text: 'The rust was a seal. Now it remembers what it is.' };
+// get: how it unlocks for free. abs: its abilities. pow: damage at level 1
+const blade = (rank, id, name, style, pow, col, coins, usd, ads, abs, get, text) => ({ id, name, style, rank, pow, col, abs, text, get: get || { t: 'coins' }, ...(coins ? { cost: { coins, usd, ads } } : {}) });
+const clear = (s, d = 0) => ({ t: 'clear', s, d });
+export const SWORDS = [
+  blade(0, 'rusty', 'Rusty Katana', 'katana', .82, '#a0714f', 0, 0, 0, [], { t: 'start' }, 'Chipped, slow and a little sad. It hums near the gate.'),
+  blade(0, 'ash', 'Ash Willow', 'katana', 1.05, '#e9eef2', 500, .99, 2, ['crit'], { t: 'level', n: 2 }, 'Light, plain and very sharp.'),
+  blade(0, 'reed', 'Reed Piercer', 'spear', 1.08, '#a9cf9a', 700, .99, 3, ['reach'], 0, 'Finds the gap in a whole row of armour.'),
+  blade(0, 'crows', 'Twin Crows', 'twin', 1.05, '#8f9bb8', 900, .99, 4, ['swift'], { t: 'level', n: 4 }, 'Two short blades that never stop.'),
+  blade(0, 'promise', 'Old Promise', 'katana', 1.1, '#d8c8a0', 1000, .99, 4, ['calm'], 0, 'Someone carved a name into the handle and then scratched it out.'),
+  blade(0, 'cleaver', 'Mountain Cleaver', 'nodachi', 1.1, '#cfd6cf', 1200, .99, 5, ['quake'], clear(0), 'Longer than its owner is tall.'),
+  blade(0, 'hook', 'Fisher\'s Hook', 'chain', 1.1, '#9fc4c0', 1400, .99, 5, ['fortune'], 0, 'It never caught a fish. It found a lot of purses.'),
+
+  blade(1, 'lily', 'Blood Lily', 'katana', 1.2, '#e0243a', 1800, 1.99, 6, ['blood', 'crit'], 0, 'It blooms when it is fed.'),
+  blade(1, 'moon', 'Chain Moon', 'chain', 1.22, '#f2dfa0', 2200, 1.99, 7, ['wave', 'reach'], { t: 'kills', n: 1500 }, 'A sickle on a chain. Nobody gets close.'),
+  blade(1, 'storm', 'Thunder Tooth', 'twin', 1.25, '#ffe14d', 3000, 1.99, 8, ['storm', 'swift'], clear(1), 'You can hear it before you see it.'),
+  blade(1, 'viper', 'Viper\'s Kiss', 'twin', 1.27, '#9be04a', 3400, 2.99, 9, ['venom', 'crit'], 0, 'The cut is small. The rest takes a minute.'),
+  blade(1, 'ember', 'Ember Fang', 'nodachi', 1.28, '#ff7a2a', 4000, 2.99, 10, ['fire', 'quake'], { t: 'hunt', n: 2 }, 'Pulled out of a volcano by someone very brave.'),
+  blade(1, 'crane', 'White Crane', 'spear', 1.3, '#f4f0ff', 4600, 2.99, 11, ['wave', 'swift'], 0, 'It moves like a bird that has seen you.'),
+  blade(1, 'soul', 'Soul Drinker', 'chain', 1.32, '#b06cff', 5500, 2.99, 13, ['soul', 'blood'], { t: 'total', n: 20000 }, 'It gets heavier with every name.'),
+  blade(1, 'wasp', 'Queen Wasp', 'spear', 1.34, '#f0c02a', 6200, 2.99, 14, ['venom', 'echo'], 0, 'It stings, and then it stings again.'),
+  blade(1, 'kite', 'Paper Kite', 'katana', 1.36, '#7fd0f0', 6800, 3.99, 15, ['calm', 'wave'], 0, 'So thin that the wind helps you swing it.'),
+  blade(1, 'sisters', 'Winter Sisters', 'twin', 1.38, '#a8dcff', 7500, 3.99, 16, ['ice', 'swift'], 0, 'One freezes you. The other one says sorry.'),
+
+  blade(2, 'frost', 'Frost Petal', 'spear', 1.5, '#8fdcff', 9000, 3.99, 18, ['ice', 'wave', 'reach'], clear(2), 'Flowers of ice grow where it points.'),
+  blade(2, 'raven', 'Night Raven', 'twin', 1.55, '#6f6a9c', 10500, 4.99, 20, ['exec', 'crit', 'swift'], 0, 'It waits until you are tired.'),
+  blade(2, 'mirror', 'Still Water', 'chain', 1.55, '#5fe0c8', 0, 0, 0, ['ice', 'ward', 'calm'], { t: 'secret' }, 'A blade that only showed itself to a mirror.'),
+  blade(2, 'tide', 'Great Wave', 'nodachi', 1.58, '#3f9fe8', 12000, 4.99, 22, ['wave', 'quake', 'ice'], 0, 'Every swing is followed by the sea.'),
+  blade(2, 'dawn', 'Last Dawn', 'katana', 1.62, '#ffcf5a', 15000, 5.99, 25, ['fire', 'crit', 'calm'], clear(3), 'Taken from your master. It still burns.'),
+  blade(2, 'gong', 'Temple Thunder', 'nodachi', 1.64, '#d8a441', 16500, 5.99, 27, ['quake', 'ward', 'echo'], 0, 'Made from a melted bell. It still rings.'),
+  blade(2, 'cutter', 'Demon Cutter', 'katana', 1.68, '#ff5a5a', 18000, 6.99, 29, ['exec', 'blood', 'fire'], { t: 'hunt', n: 8 }, 'Nine demons are marked on the handle. There is room for more.'),
+  blade(2, 'silk', 'Widow\'s Silk', 'chain', 1.7, '#e08cff', 20000, 6.99, 32, ['venom', 'ice', 'reach'], 0, 'The chain is spun, not forged.'),
+  blade(2, 'wisp', 'Lost Lantern', 'spear', 1.74, '#7fffd0', 22000, 7.99, 34, ['soul', 'burst', 'fire'], 0, 'It lights the way for those who are already gone.'),
+  blade(2, 'tiger', 'White Tiger', 'twin', 1.78, '#fff4e0', 24000, 7.99, 36, ['blood', 'echo', 'crit'], 0, 'Two claws. It has never been tamed.'),
+
+  blade(3, 'raijin', 'Raijin\'s Drum', 'katana', 2.1, '#ffe84a', 45000, 9.99, 45, ['storm', 'swift', 'echo', 'crit'], clear(6), 'The thunder god wants it back.'),
+  blade(3, 'rain', 'Crimson Rain', 'twin', 2.16, '#ff2a4a', 50000, 9.99, 50, ['blood', 'burst', 'swift', 'crit'], clear(4), 'It has not stopped raining since these were drawn.'),
+  blade(3, 'longwinter', 'The Long Winter', 'spear', 2.22, '#c4f0ff', 55000, 10.99, 54, ['ice', 'stars', 'wave', 'reach'], 0, 'Where it stands, spring does not come.'),
+  blade(3, 'splitter', 'World Splitter', 'nodachi', 2.3, '#ff8a3a', 60000, 11.99, 58, ['quake', 'meteor', 'fire', 'exec'], 0, 'There is a valley where it was last used.'),
+  blade(3, 'harvest', 'Death\'s Harvest', 'chain', 2.36, '#a05cff', 66000, 11.99, 62, ['soul', 'exec', 'blood', 'burst'], { t: 'total', n: 150000 }, 'The reaper lent it out. The reaper is patient.'),
+  blade(3, 'feather', 'Phoenix Feather', 'katana', 2.42, '#ffb040', 72000, 12.99, 66, ['phoenix', 'fire', 'burst', 'swift'], 0, 'It has been broken nine times and never once stayed broken.'),
+  blade(3, 'anchor', 'Drowned Anchor', 'chain', 2.5, '#4affc0', 78000, 13.99, 70, ['venom', 'quake', 'wave', 'reach'], clear(5), 'Something at the bottom let go of it.'),
+  blade(3, 'emperor', 'Emperor\'s Silence', 'nodachi', 2.6, '#fff0b0', 85000, 14.99, 75, ['ward', 'calm', 'exec', 'fortune'], 0, 'When it is drawn, everyone stops talking.'),
+
+  blade(4, 'inkfang', 'Fang of the Ink Dragon', 'nodachi', 3, '#3fffd0', 160000, 19.99, 90, ['dragon', 'quake', 'wave', 'reach', 'fire'], 0, 'The dragon lives in the blade. It likes to come out.'),
+  blade(4, 'nothing', 'Nothing At All', 'twin', 3.1, '#c06cff', 190000, 22.99, 105, ['soul', 'exec', 'echo', 'burst', 'crit'], 0, 'Two cuts in the world, held by the handle.'),
+  blade(4, 'heavens', 'Falling Heaven', 'spear', 3.25, '#8fb4ff', 220000, 24.99, 120, ['meteor', 'storm', 'stars', 'reach', 'swift'], 0, 'Point it at the sky and step aside.'),
+  blade(4, 'eternity', 'Eternity', 'chain', 3.4, '#ff8ae0', 260000, 27.99, 135, ['phoenix', 'ward', 'blood', 'ice', 'stars'], 0, 'The chain has no last link. People have looked.'),
+  blade(4, 'yomi', 'Yomi, the Final Blade', 'katana', 3.6, '#ff3050', 300000, 29.99, 150, ['dragon', 'phoenix', 'soul', 'exec', 'echo'], clear(7, 1), 'The other side of the gate, folded a thousand times.'),
+];
+export const AWAKE = { name: 'Gatekeeper', pow: 1.6, col: '#ff3b3b', rank: 2, abs: ['soul', 'wave', 'crit'], text: 'The rust was a seal. Now it remembers what it is.' };
 export const SWORD_MAX = 10;
-export const upCost = lv => Math.round(70 * 1.42 ** (lv - 1) / 5) * 5;
+// what a sword is right now: the rusty one turns into something else at the last level
+export const formOf = (s, lv) => s.id === 'rusty' && lv >= SWORD_MAX ? { ...s, ...AWAKE } : s;
+export const powOf = (s, lv) => formOf(s, lv).pow * (1 + .17 * (lv - 1));
+export const upCost = (lv, s) => Math.round(70 * 1.42 ** (lv - 1) * RANKS[s.rank].up / 5) * 5;
 
 export const EDGES = {
   fire: { name: 'Fire edge', text: 'Hits burn for 3 seconds', cost: 350 }, venom: { name: 'Poison edge', text: 'Hits poison, stacking up to 5 times', cost: 350 },
@@ -213,6 +310,11 @@ Object.assign(I, {
   life: 'M12 22C5 16 1 12 1 7.500a5.800 5.800 0 0 1 11-2.500 5.800 5.800 0 0 1 11 2.500C23 12 19 16 12 22z', fury: 'M13 1c1 5 7 7 7 13a8 8 0 0 1-16 0c0-3 2-5 3-7 1 2 2 3 3 3 1-3 1-6 3-9z', hide: 'M12 1l9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V4zM10.500 6v4h-4v3h4v4h3v-4h4v-3h-4V6z', head: 'M12 2l9 9-3 3-6-6-6 6-3-3zM12 10l9 9-3 3-6-6-6 6-3-3z',
   shop: 'M7 8V6a5 5 0 0 1 10 0v2h4l1 14H2L3 8zM9.500 8h5V6a2.500 2.500 0 0 0-5 0z', helm: 'M12 2c5 0 8 4 8 9l3 5h-5l-1 6h-3v-6h-4v6H7l-1-6H1l3-5c0-5 3-9 8-9z', map: 'M2 5l6-3v17l-6 3zM9.500 2l5 3v17l-5-3zM16 5l6-3v17l-6 3z',
   tick: 'M9 20L2 13l3-3 4 4L19 4l3 3z', lock: 'M12 1a6 6 0 0 1 6 6v3h2v13H4V10h2V7a6 6 0 0 1 6-6zm0 3a3 3 0 0 0-3 3v3h6V7a3 3 0 0 0-3-3zm-1.500 10v5h3v-5z', ad: 'M2 4h20v16H2zM9 8v8l7-4z', box: 'M4 4h16l2 6v11H2V10zM10 9v5h4V9z', up: 'M12 1l9 10h-5v5H8v-5H3zM8 18h8v4H8z', scroll: 'M4 2h14c3 0 4 2 4 5h-4v11c0 3-1 4-4 4H5c-3 0-4-2-4-5h11v2h2V6c0-1 0-1 1-2H4zM6 8h7v2H6zM6 12h7v2H6z', gold: 'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22zM8 8v8h8V8z', sword: 'M20 1l3 3-12 13-3-3zM5 13l6 6-2 2-2-2-4 4-2-2 4-4-2-2z' });
+Object.assign(I, {
+  blood: 'M12 1c4 6 7 9 7 14a7 7 0 0 1-14 0c0-5 3-8 7-14zM8 14c0 3 2 5 4 5v-2c-1 0-2-1-2-3z', venom: 'M12 1c4 6 7 9 7 14a7 7 0 0 1-14 0c0-5 3-8 7-14zM9 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM10 18v2h4v-2z',
+  meteor: 'M9 10a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM13.500 9L23 1l-6.500 11zM8 8.500L14 1l-3 7.500zM17 14l6-4-5.500 7.500z', phoenix: 'M12 2c1 3 2 5 4 6 3 0 5-2 7-5 0 8-3 12-8 13l3 7-6-3-6 3 3-7C4 15 1 11 1 3c2 3 4 5 7 5 2-1 3-3 4-6z',
+  echo: 'M2 16C5 8 10 3 18 1 13 6 10 11 8 17 7 13 8 11 9 9 6 11 4 13 2 16zM6 23c3-8 8-13 16-15-5 5-8 10-10 16-1-4 0-6 1-8-3 2-5 4-7 7z',
+  ice: I.frost, crit: I.keen, reach: I.thrust, calm: I.slash, fortune: I.coin, quake: I.stomp, wave: I.wind, soul: I.orb, exec: I.skull, ward: I.iron, burst: I.thorn, stars: I.star });
 Object.assign(I, { sandals: I.swift, drum: I.rhythm, tornado: I.wind, heaven: I.storm, nine: I.foxes, rainfall: I.star, winter: I.frost, legion: I.clone });
 export const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${I[id] || I.slash}"/></svg>`;
 export const TINT = { fire: '#ff6a2b', wind: '#7fe0c4', storm: '#ffd93b', foxes: '#58b6ff', star: '#cdd6e4', frost: '#8fdcff', clone: '#9a86c9', iron: '#d8a25a', swift: '#9ad66b', keen: '#ff5a5a', rhythm: '#f0a0c8', lure: '#6fe39b', tornado: '#ff8b2b', heaven: '#ffe14d', nine: '#4da3ff', rainfall: '#ffffff', winter: '#bfeaff', legion: '#b79cff' };

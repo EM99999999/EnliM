@@ -31,6 +31,44 @@ Play locally: `npm start`, then open http://localhost:8080. There is no build st
 
 You choose the samurai and the sword before every fight. To add one, add an entry to `HEROES` in `data.js` and its skill and ultimate to `useSkill` and `useUlt` in `game.js`.
 
+## Katanas
+
+Forty katanas in five ranks. A higher rank has more abilities and costs more to buy and to upgrade. The Rusty Katana starts with no ability.
+
+| Rank | Katanas | Abilities each | Power | Coins to buy | Coins to reach level 10 |
+|---|---|---|---|---|---|
+| Common | 7 | 1 | 0.82 to 1.1 | 500 to 1,400 | 3,745 |
+| Rare | 10 | 2 | 1.2 to 1.38 | 1,800 to 7,500 | 7,495 |
+| Epic | 10 | 3 | 1.5 to 1.78 | 9,000 to 24,000 | 14,985 |
+| Legendary | 8 | 4 | 2.1 to 2.6 | 45,000 to 85,000 | 29,970 |
+| Mythic | 5 | 5 | 3 to 3.6 | 160,000 to 300,000 | 59,930 |
+
+| Ability | What it does |
+|---|---|
+| Keen | +12% critical chance |
+| Long arm | 20% more reach |
+| Swift | Attacks 15% faster |
+| Calm mind | Perfect Slash charges 40% faster |
+| Fortune | Enemies drop twice as many coins |
+| Quake | Every 5th attack shakes the ground and stuns |
+| Life drinker | Every hit heals you a little |
+| Burning | Hits set enemies on fire for 3 seconds |
+| Freezing | Hits slow enemies and sometimes freeze them |
+| Venom | Hits poison, stacking up to 5 times |
+| Thunder | Every 4th attack chains lightning |
+| Flying cut | Every 3rd attack sends a cut across the field |
+| Soul eater | 1% more damage for every 24 enemies you cut down |
+| Echo | 1 in 4 attacks strikes twice |
+| Last word | Finishes weakened enemies at once, and hits weak bosses harder |
+| Ward | Blocks one hit every 14 seconds |
+| Shatter | 1 in 4 enemies explodes when it falls |
+| Star ring | Throws a ring of 8 blades every 3.5 seconds |
+| Phoenix | Once a fight, you rise from the ashes with half your health |
+| Falling star | A star falls on the thickest crowd every 5 seconds |
+| Ink dragon | A dragon of ink tears across the field every 13 seconds |
+
+To add a katana, add a `blade(...)` line to `SWORDS` in `data.js` and a picture `www/models/sword-<id>.webp`. To add an ability, describe it in `ABILITIES` and give it its effect in `game.js`.
+
 ## Unlocks, chests and ads
 
 Everything below is set in `www/js/data.js` (`HEROES`, `STAGES`, `SWORDS`, `CHARMS`, `TOOLS`, `BOOSTS`, `CHESTS`, `FOES`).
@@ -44,12 +82,16 @@ Everything below is set in `www/js/data.js` (`HEROES`, `STAGES`, `SWORDS`, `CHAR
 | Kage | 162 | 35,000 | $7.99 | 32 |
 | Daichi | 190 | 75,000 | $12.99 | 50 |
 
-| Map | Rewards | Enemy strength | Coins | Money | Ads |
-|---|---|---|---|---|---|
-| Bamboo Forest | x1 | 1 | free | | |
-| Haunted Temple | x2 | 2.4 | 3,000 | $1.99 | 8 |
-| Snow Pass | x3 | 3.3 | 12,000 | $3.99 | 20 |
-| Burning Castle | x5 | 5.4 | 40,000 | $6.99 | 36 |
+| Map | Rewards | Enemy strength | Boss | Coins | Money | Ads |
+|---|---|---|---|---|---|---|
+| Bamboo Forest | x1 | 1 | Tamako | free | |  |
+| Haunted Temple | x2 | 2.4 | Orihime | 3,000 | $1.99 | 8 |
+| Snow Pass | x3 | 3.3 | Gasha | 12,000 | $3.99 | 20 |
+| Burning Castle | x5 | 5.4 | Master Kuro | 40,000 | $6.99 | 36 |
+| Blossom Valley | x7 | 8 | Karasu | 75,000 | $8.99 | 45 |
+| Sunken Graves | x10 | 12 | Orochi | 140,000 | $10.99 | 55 |
+| Thunder Peak | x14 | 17 | Raiga | 240,000 | $13.99 | 65 |
+| The Other Side | x20 | 24 | Enma | 400,000 | $16.99 | 80 |
 
 The shop puts samurai, katanas, power-ups, maps and chests in one place, one tab each. Every katana except the secret one can be bought with coins, money or ads; the ones with a challenge can still be earned free. Charms and tools can be bought early or come free with your level.
 
