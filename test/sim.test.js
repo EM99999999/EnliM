@@ -235,8 +235,8 @@ test('wall pieces hang on the two walls, one per stretch of wall, and never bloc
   const back = new Sim(JSON.parse(JSON.stringify(s))); assert.deepEqual(back.items.map(o => [o.id, o.x, o.y, o.r, o.t, o.v]), s.items.map(o => [o.id, o.x, o.y, o.r, o.t, o.v])); assert.equal(back.items.length, s.items.length);
 });
 test('every new piece can be placed, saved and upgraded, and has a category', () => {
-  const cats = new Set(); for (const id in D.ITEMS) { const i = D.ITEMS[id]; cats.add(i.cat); assert.ok(['obj', 'floor', 'ceil', 'wall'].includes(i.layer)); assert.ok(i.tier >= 1 && i.tier <= 5 && i.cost > 0 && i.lvl >= 1, id); if (i.layer === 'wall') assert.equal(i.d, 1); if (i.words) assert.ok((i.text || '').length <= i.words); const s = new Sim({ v: 4, lv: {}, room: 3, level: 50, items: [], cash: 1e7 }); let ok = false; for (let y = 0; y < 20 && !ok; y++) for (let x = 0; x < 20 && !ok; x++) if (!s.whyNot(id, x, y, 0)) ok = s.place(id, x, y, 0); assert.ok(ok, id); assert.equal(new Sim(JSON.parse(JSON.stringify(s))).items[0].id, id); }
-  assert.deepEqual([...cats].sort(), ['Bars', 'Ceiling', 'DJ booths', 'Dance floors', 'Decor', 'Games', 'Plants', 'Restrooms', 'Rugs', 'Sofas', 'Tables', 'VIP lounges', 'Wall decor']);
+  const cats = new Set(); for (const id in D.ITEMS) { const i = D.ITEMS[id]; cats.add(i.cat); assert.ok(['obj', 'floor', 'ceil', 'wall'].includes(i.layer)); assert.ok(i.tier >= 1 && i.tier <= 5 && i.cost > 0 && i.lvl >= 1, id); if (i.layer === 'wall') assert.equal(i.d, 1); if (i.words) assert.ok((i.text || '').length <= i.words); const s = new Sim({ v: 4, lv: {}, room: 3, level: 50, items: [], cash: 1e7 }); let ok = false; for (let y = 0; y < 20 && !ok; y++) for (let x = 0; x < 20 && !ok; x++) if (!s.whyNot(id, x, y, 0)) ok = s.place(id, x, y, 0); if (i.prize) assert.ok(!ok, id + ' is not for sale'); s.store[id] = 1; for (let y = 0; y < 20 && !ok; y++) for (let x = 0; x < 20 && !ok; x++) if (!s.whyNot(id, x, y, 0)) ok = s.place(id, x, y, 0); assert.ok(ok, id); assert.equal(new Sim(JSON.parse(JSON.stringify(s))).items[0].id, id); }
+  assert.deepEqual([...cats].sort(), ['Bars', 'Ceiling', 'DJ booths', 'Dance floors', 'Decor', 'Games', 'Plants', 'Prizes', 'Restrooms', 'Rugs', 'Sofas', 'Tables', 'VIP lounges', 'Wall decor']);
 });
 test('guests pay to play games, performers add hype, and luxury raises the entry price', () => {
   const extra = [['g_arcade', 8, 11], ['g_juke', 10, 11], ['g_pool', 9, 8]].map(([itemID, gridX, gridY]) => ({ itemID, gridX, gridY, rotation: 2 })), [s] = club([], { items: ROOMY.concat(extra) }); assert.equal(s.kind('game').length, 3); let seen = 0, paid = 0; for (let i = 0; i < 400 * 20; i++) { const was = s.guests.filter(g => g.state === 'game').length; seen = Math.max(seen, was); s.stock = s.maxStock; s.step(.05); s.events.length = 0; } assert.ok(seen >= 2); for (const g of s.guests) if (g.state === 'game') assert.ok(g.claimUid); paid = s.cash; assert.ok(paid > 2000);
@@ -281,4 +281,68 @@ for (const kind of Object.keys(USED)) test(`every model works with guests: ${kin
 test('restrooms earn what their model says, and the one from old saves still works', () => {
   const s = new Sim({ v: 2, cash: 1e5, level: 20, room: 2, goal: 99, items: [{ itemID: 'wc', gridX: 3, gridY: 3, rotation: 0 }, { itemID: 'wc_gold', gridX: 9, gridY: 3, rotation: 0 }] }); assert.ok(s.has('wc')); assert.equal(s.kind('wc').length, 2); assert.equal(s.freeAnchors('wc').length, 5);
   assert.equal(D.atLevel('wc', 1).visit, 4); assert.equal(D.atLevel('wc', 1).fee, 1); assert.equal(D.atLevel('wc', 3).fee, 3); assert.equal(D.atLevel('wc_gold', 1).fee, 9); assert.ok(D.atLevel('wc_gold', 4).visit < 2.5); assert.equal(D.groupOf ? D.groupOf('wc_neon') : 'wc', 'wc');
+});
+
+// ---------- every day ----------
+const Daily = require('../js/daily.js'), START = new Date(2026, 5, 3, 20, 0).getTime(); // a Wednesday evening
+const daily = (days = 0, save = {}) => { const c = { t: START + days * Daily.DAY }, s = new Sim({ v: 4, cash: 1e5, level: 6, goal: 10, room: 1, items: [], ...save }, { rng: seeded(11), now: () => c.t }); s.next = (n = 1) => { c.t += n * Daily.DAY; return s.today(); }; s.clock = c; return s; };
+const finish = (s, i) => { const t = s.daily.tasks[i]; s.tally(t.k, t.n); };
+test('without a calendar nothing changes: no night, no targets, no gift', () => {
+  const s = daily(); assert.deepEqual(s.night, {}); assert.equal(s.daily.tasks.length, 0); assert.ok(!s.giftReady); run(s, 5); assert.equal(s.daily.day, 0);
+});
+test('a day starts at four in the morning, gives three targets and one gift, and lasts until the next', () => {
+  const s = daily(); assert.ok(s.today()); assert.equal(s.night.id, 'game'); assert.equal(s.daily.tasks.length, 3); assert.deepEqual(s.daily.tasks.map(t => Daily.TASKS[t.k].g), [0, 1, 2]); assert.ok(s.giftReady); assert.ok(!s.today());
+  s.clock.t = new Date(2026, 5, 4, 3, 30).getTime(); assert.ok(!s.today(), 'half past three is still the same night'); s.clock.t = new Date(2026, 5, 4, 4, 30).getTime(); assert.ok(s.today()); assert.equal(s.night.id, 'retro'); assert.equal(s.daily.days, 2);
+  assert.ok(Daily.leftOf(s.clock.t) <= 23.51 * 36e5 && Daily.leftOf(s.clock.t) > 23.4 * 36e5);
+});
+test('targets differ from day to day, fit the club and match the night when they can', () => {
+  for (const save of [{ room: 0, level: 1, goal: 0 }, { room: 1, level: 5 }, { room: 3, level: 15 }]) { const s = daily(0, save); let last = []; for (let d = 0; d < 60; d++) { s.next(); const l = s.daily.tasks.map(t => t.k); assert.equal(new Set(l).size, 3); for (const t of s.daily.tasks) { const k = Daily.TASKS[t.k]; assert.ok(!k.ok || k.ok(s), t.k); assert.ok(t.n > 0 && k.t(t.n).length < 48, k.t(t.n)); if (last.includes(t.k)) assert.equal(t.k, s.night.task); } const n = Daily.TASKS[s.night.task]; if (!n.ok || n.ok(s)) assert.ok(l.includes(s.night.task)); last = l; } }
+});
+test('finishing targets pays, all three pay extra, and one can be changed a day', () => {
+  const s = daily(); s.today(); const k = s.daily.tasks[1].k; assert.ok(s.swapTask(1)); assert.notEqual(s.daily.tasks[1].k, k); assert.ok(!s.swapTask(0));
+  assert.equal(s.claimTask(0), 0); const c = s.cash; for (const i of [0, 1, 2]) { finish(s, i); assert.ok(s.claimTask(i) > 0); assert.equal(s.claimTask(i), 0); } assert.ok(s.claimAll3() > 0); assert.equal(s.claimAll3(), 0); assert.ok(s.cash > c); assert.equal(s.daily.done, 3); assert.equal(s.life.tasks, 3);
+});
+test('what was won and not collected is paid when the day ends', () => { const s = daily(); s.today(); for (const i of [0, 1, 2]) finish(s, i); const c = s.cash; s.next(); assert.ok(s.cash > c); assert.ok(s.daily.tasks.every(t => t.v === 0 && !t.paid)); assert.equal(s.daily.done, 3); });
+test('missing days costs nothing: the next gift simply waits', () => {
+  const s = daily(); const got = []; for (const gap of [0, 1, 4, 1, 9, 2, 1, 1]) { s.next(gap); assert.ok(s.giftReady); got.push(s.openGift()); assert.equal(s.openGift(), null); }
+  assert.equal(s.daily.gifts, 8); assert.ok(got[0].cash && got[2].cash && got[4].cash && got[6].cash && got[7].cash); assert.ok(got[6].piece && s.store[got[6].piece] === 1); assert.ok(!D.ITEMS[got[6].piece].prize); assert.ok(got.every(g => g.cash || g.hours || g.star || g.piece));
+});
+test('gifts can speed up upgrades and bring a look-alike for free', () => {
+  let t = START; const s = new Sim(null, { rng: seeded(2), now: () => t }); s.level = 6; s.cash = 1e5; s.startUp('bar'); const end = s.ups[0].end; s.today(); s.openGift(); t += Daily.DAY; s.ups[0].end = t + 5 * 36e5; s.today(); const r = s.openGift(); assert.equal(r.hours, 1); assert.equal(s.ups[0].end, t + 4 * 36e5); assert.ok(end > 0);
+  t += Daily.DAY; s.today(); s.openGift(); t += Daily.DAY; s.today(); const c = s.cash, g = s.openGift(); assert.ok(g.star); assert.equal(s.cash, c); assert.ok(s.guests.some(q => q.star));
+});
+test('moving the clock back gives nothing extra', () => {
+  const s = daily(); s.today(); s.openGift(); assert.ok(!s.next(-1)); assert.ok(!s.giftReady); s.next(1); assert.ok(!s.giftReady); s.next(5); assert.ok(s.giftReady); s.openGift(); const gifts = s.daily.gifts; assert.ok(s.next(-4)); assert.ok(!s.giftReady); assert.equal(s.daily.gifts, gifts); s.next(1); assert.ok(s.giftReady);
+});
+test('the week counts finished targets and ends with a prize piece, a new one every week', () => {
+  const s = daily(), won = []; s.today(); for (let w = 0; w < 7; w++) { const prize = s.daily.prize; if (w < 6) assert.ok(prize && !s.won.includes(prize)); else assert.equal(prize, ''); let left = 15; for (let d = 0; d < 7; d++) { for (const i of [0, 1, 2]) if (left-- > 0) finish(s, i); if (d < 6) s.next(); } assert.equal(s.daily.done, 15); const c = s.cash; for (let k = 0; k < 4; k++) assert.ok(s.claimStep()); assert.equal(s.claimStep(), null); assert.ok(s.cash > c); if (prize) { won.push(prize); assert.equal(s.store[prize], 1); } s.next(); assert.equal(s.daily.done, 0); assert.equal(s.daily.step, 0); } assert.equal(new Set(won).size, 6);
+});
+test('week prizes that were reached are handed over when the week ends', () => { const s = daily(); s.today(); const p = s.daily.prize; s.daily.done = 15; s.next(8); assert.ok(s.won.includes(p)); assert.equal(s.daily.done, 0); });
+test('medals pay once per step, bring prize pieces, and count what happened while away', () => {
+  const s = daily(); s.today(); s.life.drinks = Daily.FEATS[0].at[1]; s.checkFeats(); assert.ok(s.ready >= 2); const c = s.cash; assert.ok(s.claimFeat('drinks') > 0); assert.equal(s.feats.drinks, 2); assert.equal(s.claimFeat('drinks'), 0); assert.ok(s.cash > c);
+  for (const k of ['guests', 'happy', 'vips', 'clean', 'games', 'kicked', 'serve', 'star', 'promo', 'tips', 'earn', 'built', 'tasks', 'hot']) s.life[k] = 1e9; s.claimFeats(); assert.ok(s.medals >= 45); for (const [n, p] of Daily.SHELF) assert.equal(s.won.includes(p), s.medals >= n, p); assert.equal(s.store.p_cup, 1);
+  const [a, ac] = club(ALL(4)); a.today(); const had = a.life.guests, open = JSON.stringify(a.daily.tasks); leave(a, ac, 2); assert.ok(a.life.guests > had + 50); assert.ok(a.life.drinks > 50); assert.equal(JSON.stringify(a.daily.tasks), open, 'targets only count while playing');
+});
+test('there are as many medals as the goal says, and every one can be reached', () => {
+  assert.equal(Daily.FEATS.length * 4, 104); assert.ok(D.GOALS.some(g => g.s.includes('104'))); assert.equal(new Set(Daily.FEATS.map(f => f.id)).size, Daily.FEATS.length); const s = daily();
+  for (const f of Daily.FEATS) { assert.equal(f.at.length, 4); assert.ok(f.at.every((n, i) => !i || n > f.at[i - 1]), f.id); assert.ok(Number.isFinite(f.v(s)), f.id); for (const n of f.at) assert.ok(f.t(n).length < 60, f.t(n)); }
+  assert.ok(Object.values(D.ITEMS).filter(i => !i.prize).length >= 140); const designs = Object.values(D.STYLE).reduce((n, p) => n + Object.values(p.opts).filter(o => o.cost).length, 0); assert.ok(designs >= 60); assert.ok(Daily.SHELF.at(-1)[0] <= 104); assert.ok(D.CITIES.length >= 5);
+  const prizes = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].prize).sort(); assert.deepEqual([...Daily.WEEKLY, ...Daily.SHELF.map(q => q[1])].sort(), prizes);
+});
+test('prize pieces are free to place, never sold, and move along to the next city', () => {
+  const s = daily(); s.today(); s.win('p_cup'); s.win('p_rocket'); const c = s.cash, ok = s.place('p_cup', 4, 4, 0), o = s.items.find(k => k.id === 'p_cup'); assert.ok(ok && o); assert.equal(s.cash, c); assert.ok(!s.store.p_cup); assert.ok(!s.place('p_cup', 6, 6, 0)); assert.equal(s.sellValue(o), 0); s.sell(o.uid); assert.equal(s.cash, c); assert.equal(s.store.p_cup, 1);
+  assert.ok(s.place('p_cup', 4, 4, 0)); s.life.drinks = 77; s.feats.drinks = 1; s.viral = true; assert.ok(s.nextCity()); assert.deepEqual(s.store, { p_cup: 1, p_rocket: 1 }); assert.equal(s.life.drinks, 77); assert.equal(s.feats.drinks, 1); assert.equal(s.daily.days, 1); assert.equal(s.night.id, 'game'); for (const k of ['daily', 'life', 'feats', 'store']) assert.ok(!(k in s.archive[0]), k);
+});
+test('open targets shrink with the club in a new city', () => { const s = daily(0, { room: 3, level: 15 }); s.today(); s.daily.tasks = [{ k: 'serve', n: 10, v: 0 }, { k: 'drinks', n: 150, v: 3 }, { k: 'vips', n: 40, v: 0 }]; s.viral = true; s.nextCity(); assert.equal(s.daily.tasks[1].n, 90); assert.notEqual(s.daily.tasks[2].k, 'vips'); });
+test('everything about the days is saved, and broken values are repaired', () => {
+  const s = daily(); s.today(); s.openGift(); finish(s, 0); s.win('p_duck'); s.life.drinks = 12.6; const k = JSON.parse(JSON.stringify(s)), b = new Sim(k, { now: () => s.clock.t }); assert.deepEqual(b.daily, s.daily); assert.equal(b.life.drinks, 13); assert.deepEqual(b.won, ['p_duck']); assert.deepEqual(b.store, s.store); assert.ok(!b.today()); assert.equal(b.night.id, s.night.id); assert.ok(b.had.size === s.had.size);
+  const bad = new Sim({ v: 4, items: [], daily: { day: 'x', tasks: [{ k: 'constructor', n: 3 }, null, { k: 'drinks', n: -5, v: 'a' }], step: 99, prize: 'bar' }, life: { drinks: -4, guests: 'many' }, feats: { drinks: 77, nothing: 3 }, store: { nope: 2, p_cup: -1, toString: 4 }, won: ['bar', 'p_cup', 'p_cup'], had: 'x' }); assert.equal(bad.daily.day, 0); assert.equal(bad.daily.tasks.length, 1); assert.equal(bad.daily.tasks[0].n, 1); assert.equal(bad.life.drinks, 0); assert.equal(bad.life.guests, 0); assert.equal(bad.feats.drinks, 4); assert.deepEqual(bad.store, {}); assert.deepEqual(bad.won, ['p_cup']); run(bad, 2);
+});
+test('a club from before the days begins with what it already did', () => { const s = new Sim({ v: 4, cash: 1, level: 7, items: [{ itemID: 'bar', gridX: 0, gridY: 0, rotation: 0 }], stats: { tips: 5000, stars: 3, built: 6, ups: 7, promos: 4 }, archive: [{ city: 0, name: 'a' }] }); assert.equal(s.life.tips, 5000); assert.equal(s.life.viral, 1); assert.equal(s.life.level, 7); assert.ok(s.had.has('bar')); s.checkFeats(); assert.ok(s.ready > 3); });
+test('every special night does what it says', () => {
+  const on = (id, f) => { const s = daily(0, { room: 3, level: 12 }); s.cash = 1e6; for (const [k, x, y] of [['bar', 0, 0], ['dance_led', 6, 6], ['dj_club', 12, 0], ['g_arcade', 14, 12], ['g_arcade', 14, 15], ['g_juke', 16, 12], ['g_juke', 16, 15], ['g_claw', 10, 14], ['vip', 2, 12]]) assert.ok(s.place(k, x, y, 0), k); s.night = id ? Daily.NIGHTS.find(n => n.id === id) : {}; return f(s); };
+  const both = (id, f) => [on('', f), on(id, f)]; let [a, b] = both('stars', s => s.starCost(D.STARS[0])); assert.equal(b, Math.round(a / 2)); [a, b] = both('build', s => s.upTime('bar')); assert.ok(Math.abs(b / a - .75) < 1e-9);
+  [a, b] = both('vip', s => { let n = 0; for (let i = 0; i < 1500; i++) { s.guests = []; s.spawn(); if (s.guests[0] && s.guests[0].vip) n++; } return n; }); assert.ok(b > a * 1.6, `${a} ${b}`);
+  [a, b] = both('retro', s => { let n = 0; for (let i = 0; i < 400; i++) { s.guests = []; s.spawn(); if (s.guests[0] && s.guests[0].genre === 2) n++; } return n; }); assert.ok(b > a * 1.8, `${a} ${b}`);
+  for (const id of ['happy', 'game', 'fever']) { [a, b] = both(id, s => { run(s, 400, () => { s.stock = s.maxStock; s.collectAll(); }); return id === 'fever' ? s.life.hot : s.life.earn; }); assert.ok(b > a * (id === 'fever' ? 1.15 : 1.05), `${id} ${a} ${b}`); }
 });

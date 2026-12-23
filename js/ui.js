@@ -1,6 +1,6 @@
 // Input, menus, saving and visiting. Connects Sim, View and Sound.
 {
-  const { ITEMS, SIZES, TINTS, LIGHTS, STYLE, AIR, LOOKS, CLOTHS, METALS, JOBS, PEOPLE, TOP, ROLES, GENRES, TRACKS, STARS, CITIES, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, HYPE, GOALS, RANKS } = D;
+  const { ITEMS, SIZES, TINTS, LIGHTS, STYLE, AIR, LOOKS, CLOTHS, METALS, JOBS, PEOPLE, TOP, ROLES, GENRES, TRACKS, STARS, CITIES, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, HYPE, GOALS, RANKS } = D, { TASKS, FEATS, GIFTS, WEEK, SHELF, STEPS, STEPPAY } = Daily;
   const $ = id => document.getElementById(id), KEY = 'velvet-rope.save.v1', VISITS = 'velvet-rope.visits.v1', QUAL = 'velvet-rope.graphics', SEEN = 'velvet-rope.seen';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const num = n => Math.floor(n).toLocaleString('en-US'), money = n => '$' + num(n), low = () => innerWidth >= 620 && innerHeight < 500, wideScreen = () => innerWidth >= 900 || low();
@@ -23,11 +23,11 @@
       items: [row('bar_cocktail', 1, 0, 0, 4), row('dj_vinyl', 9, 0), row('d_piano', 6, 0), row('dance_disco', 6, 5, 0, 4), row('dance_disco', 9, 5, 0, 4), row('c_garden', 8, 5), row('d_fountain', 12, 1), row('d_palm', 5, 0, 0, 4), row('d_palm', 12, 6, 0, 4), row('sofa', 0, 5, 3, 15), row('sofa', 0, 8, 3, 15), row('table', 2, 6), row('table', 2, 9), row('plant_monstera', 0, 4), row('plant_monstera', 0, 11), row('plant_monstera', 15, 15), row('plant_blossom', 15, 0), row('r_pond', 11, 10), row('c_lantern', 3, 7), row('c_lantern', 12, 12), row('w_neon', 0, 6, 3, 4, { design: 2 }), row('g_pool', 4, 11), row('d_wings', 9, 14, 2)] },
   ];
 
-  let home, visit = null, view, menu = '', cat = 'Bars', only = 'all', ghost = null, sel = 0, target = 0, bodyNow = '', codeShown = '', saveOk = true, thumbs = {}, lastT = 0, uiT = 0, saveT = 0, started = 0, shownCash = 0, alarm = { k: '', n: 0 }, sure = 0, gift = 0, done = [], tab = 'c', lamp = 'a', dyed = 'c', teamTab = 'boss', job = 'bar', mixing = null, mixT = 0, behind = null, owed = 0, wall = 0, visitAt = 0;
+  let home, visit = null, view, menu = '', cat = 'Bars', only = 'all', ghost = null, sel = 0, target = 0, bodyNow = '', codeShown = '', saveOk = true, thumbs = {}, lastT = 0, uiT = 0, saveT = 0, started = 0, shownCash = 0, alarm = { k: '', n: 0 }, sure = 0, gift = 0, done = [], tab = 'c', lamp = 'a', dyed = 'c', teamTab = 'boss', job = 'bar', mixing = null, mixT = 0, behind = null, owed = 0, wall = 0, visitAt = 0, book = 'today', swapping = false, asked = 0, wins = [];
   const cur = () => visit ? visit.sim : home;
 
   // ---------- club codes ----------
-  const encode = s => { const { archive, owned, xp, cash, tips, stats, goal, ups, looks, flow, ...o } = s.toJSON(); const b = new TextEncoder().encode(JSON.stringify(o)); return btoa(Array.from(b, c => String.fromCharCode(c)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const encode = s => { const { archive, owned, xp, cash, tips, stats, goal, ups, looks, flow, daily, life, feats, store, won, had, ...o } = s.toJSON(); const b = new TextEncoder().encode(JSON.stringify(o)); return btoa(Array.from(b, c => String.fromCharCode(c)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const decode = t => { t = t.replace(/\s/g, ''); if (!t || t.length > 60000) throw 0; const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); if (!o || typeof o !== 'object' || !Array.isArray(o.items)) throw 0; return o; };
   const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'); };
 
@@ -88,6 +88,10 @@
       else if (e.type === 'hype') { Sound.fx('win'); toast(`The crowd is ${HYPE[e.tier][0].toLowerCase()}. Tips x${HYPE[e.tier][2]}`); }
       else if (e.type === 'promo') { Sound.fx('win'); toast('Word is out. A crowd is on its way'); }
       else if (e.type === 'goal') { Sound.fx('win'); toast(`Done! You earned ${money(e.n)}`); }
+      else if (e.type === 'target') { Sound.fx('win'); toast(`Target done: ${TASKS[e.k].t(e.n)}`, 'today'); }
+      else if (e.type === 'medal') { Sound.fx('win'); toast(`${STEPS[e.step - 1]} medal: ${FEATS.find(f => f.id === e.id).name}`, 'medal'); }
+      else if (e.type === 'prize') wins.push(e.id);
+      else if (e.type === 'day') { swapping = false; if (e.late) toast(`Yesterday’s rewards: +${money(e.late)}`, 'cash'); }
       else if (e.type === 'kick') { if (!home.boss('door')) toast('Out they go'); }
       else if (e.type === 'viral') { Sound.fx('win'); const nx = CITIES[(home.city + 1) % CITIES.length].name; dialog(`<img src="${thumbs.goal}" alt=""><h2>${esc(home.name)} went viral</h2><p>${nx} wants you next. You start again with an empty room and $500. You keep your avatar, your managers, every upgrade level and every design you bought, earn 10% more on every sale for good${home.crew < 5 ? ', and get one more builder' : ''}. This club is saved so you can visit it.</p><div class="btns"><button data-act="nextcity">Move to ${nx}</button><button class="alt" data-act="close">Stay for now</button></div>`); }
     }
@@ -95,9 +99,9 @@
 
   // ---------- menus ----------
   const PARTS = Object.fromEntries(Object.entries(STYLE).map(([k, v]) => [v.name, k]));
-  const CATS = { build: ['New', 'Bars', 'DJ booths', 'Dance floors', 'VIP lounges', 'Sofas', 'Tables', 'Plants', 'Games', 'Decor', 'Wall decor', 'Ceiling', 'Rugs', 'Restrooms'], style: ['Looks', ...Object.keys(PARTS)], dress: [] }, SHORT = { 'DJ booths': 'DJ', 'Dance floors': 'Dance', 'VIP lounges': 'VIP', 'Wall decor': 'Walls' }, SETS = ['bar', 'dj', 'dance', 'vip'], SWAPS = [...SETS, 'sofa', 'table', 'plant', 'speaker'], strip = () => menu in CATS;
+  const CATS = { build: ['New', 'Prizes', 'Bars', 'DJ booths', 'Dance floors', 'VIP lounges', 'Sofas', 'Tables', 'Plants', 'Games', 'Decor', 'Wall decor', 'Ceiling', 'Rugs', 'Restrooms'], style: ['Looks', ...Object.keys(PARTS)], dress: [] }, SHORT = { 'DJ booths': 'DJ', 'Dance floors': 'Dance', 'VIP lounges': 'VIP', 'Wall decor': 'Walls' }, SETS = ['bar', 'dj', 'dance', 'vip'], SWAPS = [...SETS, 'sofa', 'table', 'plant', 'speaker'], strip = () => menu in CATS;
   const DOCK = [['build', 'Shop', 'sofaIcon'], ['style', 'Style', 'style'], ['up', 'Upgrade', 'up'], ['staff', 'Team', 'staffIcon'], ['stars', 'Stars', 'star'], ['friends', 'Friends', 'friends']];
-  const TITLES = { up: 'Upgrades', rating: 'What guests think', staff: 'Your team', stars: 'Book a look-alike', friends: 'Visit clubs', music: 'Pick the music', me: 'You and your club' };
+  const TITLES = { up: 'Upgrades', rating: 'What guests think', staff: 'Your team', stars: 'Book a look-alike', friends: 'Visit clubs', music: 'Pick the music', rewards: 'Goals and rewards', me: 'You and your club' };
   const buy = (act, v, cost, label) => `<button data-act="${act}" data-v="${v}" data-cost="${cost}">${label ? label + ' ' : ''}${money(cost)}</button>`;
   const pips = l => `<div class="pips" role="img" aria-label="Level ${l} of 5">${[1, 2, 3, 4, 5].map(i => `<u class="${i <= l ? 'f' : ''}"></u>`).join('')}</div>`;
   // ---------- upgrade levels ----------
@@ -159,6 +163,10 @@
       <h3>Sample clubs</h3>${SAMPLES.map((c, i) => `<div class="row"><div><h3>${c.name}</h3><small>${CITIES[c.city].name}${hype[c.name] === today() ? ', cheered today' : ', cheer for $100'}</small></div><button data-act="sample" data-v="${i}">Visit</button></div>`).join('')}
       ${s.archive.length ? '<h3>Your old clubs</h3>' : ''}${s.archive.map((c, i) => `<div class="row"><div><h3>${esc(c.name)}</h3><small>Went viral in ${CITIES[(c.city | 0) % CITIES.length].name}</small></div><button data-act="old" data-v="${i}">Revisit</button></div>`).join('')}`;
     },
+    rewards() {
+      const s = home, d = s.daily, tabs = `<div class="seg wide tall">${[['today', 'Today', `${d.tasks.filter(t => t.v >= t.n).length} of 3 done`, waits()], ['medals', 'Medals', `${s.medals} of ${FEATS.length * 4}`, s.ready], ['goals', 'Goals', `${Math.min(s.goal, GOALS.length)} of ${GOALS.length}`, s.goalDone ? 1 : 0]].map(([k, t, n, u]) => `<button data-act="book" data-v="${k}" aria-pressed="${book === k}">${t}<small>${n}</small>${u ? `<u class="dot"><span class="sr">Something to collect</span></u>` : ''}</button>`).join('')}</div>`;
+      return tabs + books[book]();
+    },
     me() {
       const s = home, a = s.avatar, sw = (list, f, k) => `<div class="sw">${list.map((v, i) => f(v, i)).join('')}${k ? mix(list.includes(a[k]) ? '' : a[k], k) : ''}</div>`, dot = (k, v, c, n) => `<button class="c ${a[k] === v ? 'on' : ''}" style="background:${c}" data-act="look" data-k="${k}" data-v="${v}" aria-label="${n}"></button>`, word = (k, v) => `<button class="${a[k] === v ? 'on' : ''}" data-act="look" data-k="${k}" data-v="${v}">${{ '': 'None', phones: 'Headphones', stache: 'Moustache', crop: 'Crop top', pony: 'Ponytail', leather: 'Leather jacket', vest: 'Waistcoat' }[v] || v[0].toUpperCase() + v.slice(1)}</button>`;
       return `<div class="me"><img src="${thumbs.me}" alt="Your avatar"><div><label for="cname">Club name</label><input id="cname" maxlength="24" value="${esc(s.name)}" autocomplete="off"></div></div>
@@ -167,6 +175,52 @@
       <h3>Graphics</h3><div class="sw">${['Low', 'Medium', 'High'].map((n, i) => `<button data-act="gfx" data-v="${i}" class="${view.q === i ? 'on' : ''}">${n}</button>`).join('')}</div><div class="btns"><button class="alt" data-act="askreset">Start over</button></div>`;
     },
   };
+  // ---------- goals and rewards ----------
+  const row3 = (art, t, sub, end, more = '', cls = '') => `<div class="row pic ${cls}">${art}<div><h3>${t}</h3><small>${sub}</small>${more}</div>${end}</div>`, barOf = p => `<i><b style="width:${Math.round(Math.max(0, Math.min(1, p)) * 100)}%"></b></i>`;
+  const restOfDay = () => span(Daily.leftOf(Date.now()) / 6e4), stepIcon = w => w.prize ? home.daily.prize || 'cash' : w.skip ? 'builder' : 'cash';
+  // How many things can be collected in Today
+  const waits = () => home.daily.day ? +home.giftReady + home.daily.tasks.filter(t => t.v >= t.n && !t.paid).length + (home.all3 && !home.daily.bonus) + +home.stepReady() : 0;
+  const giftSays = g => g.box ? 'Mystery piece' : g.star ? 'Free look-alike' : g.skip ? `${g.skip} h building` : 'Cash';
+  // The seven gifts: which are taken, which is next
+  function calendar() {
+    const d = home.daily, open = home.giftReady, at = open ? d.gifts % 7 : (d.gifts - 1) % 7; return `<ol class="gifts">${GIFTS.map((g, i) => { const was = i < at || i === at && !open; return `<li class="${was ? 'was' : i === at ? 'on' : ''}"><small>${i + 1}</small>${pic(Daily.giftIcon(g))}<span>${giftSays(g)}</span>${was ? '<b><span class="sr">Opened</span></b>' : ''}</li>`; }).join('')}</ol>`;
+  }
+  const nightCard = () => { const n = Daily.nightOf(home.daily.day); return `<div class="night">${pic(n.icon)}<div><small>Tonight</small><h3>${n.name}</h3><p>${n.s}</p></div></div>`; };
+  const books = {
+    today() {
+      const s = home, d = s.daily, w = Daily.weekday(d.day), left = d.tasks.some(t => t.v < t.n);
+      const at7 = i => Daily.NIGHTS[(w + i) % 7], nights = `<h3>Coming up</h3><ol class="nights">${[0, 1, 2, 3, 4, 5, 6].map(i => `<li class="${i ? '' : 'on'}">${pic(at7(i).icon)}<small>${i ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][(w + i) % 7] : 'Now'}</small></li>`).join('')}</ol><p class="dim">Tomorrow is ${at7(1).name.replace(/^[A-Z](?!IP)/, c => c.toLowerCase())}. ${at7(1).s}.</p>`;
+      const list = d.tasks.map((t, i) => { const T = TASKS[t.k], full = t.v >= t.n, many = t.n > 1, fmt = t.k === 'hot' ? v => Math.floor(v / 60) + ' min' : ['tips', 'earn'].includes(t.k) ? money : num; return row3(pic(T.i), T.t(t.n), full ? 'Finished' : many ? `${fmt(t.v)} of ${fmt(t.n)}` : T.s, t.paid ? '<strong class="got1">Collected</strong>' : full ? `<button class="buy" data-act="task" data-v="${i}">Collect<small>+${money(s.taskPay(i))}</small></button>` : swapping ? `<button class="alt" data-act="swaptask" data-v="${i}">Change</button>` : `<button class="buy alt" data-act="taskgo" data-v="${i}">Go<small>+${money(s.taskPay(i))}</small></button>`, t.paid ? '' : barOf(t.v / t.n), full && !t.paid ? 'ready' : t.paid ? 'past' : ''); }).join('');
+      const bonus = row3(pic('today'), 'Finish all three', d.bonus ? 'Well done' : `${d.tasks.filter(t => t.paid).length} of 3 collected`, d.bonus ? '<strong class="got1">Collected</strong>' : s.all3 ? `<button class="buy" data-act="all3">Collect<small>+${money(s.worth(Daily.ALL))}</small></button>` : `<strong>+${money(s.worth(Daily.ALL))}</strong>`, '', s.all3 && !d.bonus ? 'ready' : d.bonus ? 'past' : '');
+      const change = !left ? '' : swapping ? '<button class="alt" data-act="swapmode">Keep them all</button>' : d.swap ? `<button class="ad" data-act="swapad">${PLAY}<span><small>Watch ad</small>Change another</span></button>` : '<button class="alt" data-act="swapmode">Change one for free</button>';
+      const at = WEEK[WEEK.length - 1].at, week = `<div class="week"><div class="track">${barOf(d.done / at)}${WEEK.map((k, i) => { const was = i < d.step, now = i === d.step && s.stepReady(); return `<button data-act="step" data-v="${i}" ${now ? '' : 'disabled'} style="--x:${k.at / at * 100}%" class="${was ? 'was' : now ? 'on' : ''}" aria-label="${k.at} targets${was ? ', collected' : now ? ', collect' : ''}">${pic(stepIcon(k))}<small>${k.at}</small></button>`; }).join('')}</div><p>${s.stepReady() ? `<b>Your prize for ${WEEK[d.step].at} targets is ready</b>` : d.step >= WEEK.length ? 'You won everything this week' : `<b>${many(WEEK[d.step].at - d.done, 'more target', 'more targets')}</b> to the next prize`}${d.prize && d.step < WEEK.length ? `. The big one: ${ITEMS[d.prize].name}` : ''}</p>${s.stepReady() ? `<button data-act="step">Collect</button>` : ''}</div>`;
+      const present = s.giftReady ? '<button class="go" data-act="gift"><span>Open today’s gift<small>One every day you play</small></span></button>' : '';
+      return `${present}${nightCard()}<h3>Tonight’s targets</h3><p class="dim">They count while you play. New ones in ${restOfDay()}.</p>${list}${bonus}${change ? `<div class="btns">${change}</div>` : ''}<h3>This week <small>${many(d.done, 'target', 'targets')} done, ${many(s.weekLeft, 'day', 'days')} left</small></h3>${week}<h3>Daily gift</h3>${calendar()}<p class="dim">${s.giftReady ? 'Today’s gift is waiting for you.' : `Your next gift is ready in ${restOfDay()}.`} If you miss a day, it waits for you.</p>${nights}`;
+    },
+    medals() {
+      const s = home, n = s.medals, nx = SHELF.find(k => n < k[0]), list = FEATS.map(f => { const has = s.feats[f.id] || 0, to = s.reached(f), v = f.v(s), at = f.at[Math.min(has, 3)]; return { f, has, to, v, at, p: has > 3 ? -1 : to > has ? 2 : v / at }; }).sort((a, b) => b.p - a.p);
+      const shelf = `<ol class="shelf">${SHELF.map(([at, id]) => `<li class="${n >= at ? 'was' : nx && nx[1] === id ? 'on' : ''}">${pic(id)}<small>${at}</small></li>`).join('')}</ol>`;
+      return `<p class="dim">Medals bring money and pieces that are not for sale. They stay yours in every city.</p><div class="prize">${shelf}<p>${nx ? `<b>${many(nx[0] - n, 'more medal', 'more medals')}</b> for the ${ITEMS[nx[1]].name.toLowerCase()}` : 'You have every prize piece on this shelf'}</p></div>${s.ready > 1 ? `<button class="go" data-act="feats"><span>Collect all<small>${many(s.ready, 'medal', 'medals')}</small></span><em>+${money(list.reduce((m, k) => { for (let i = k.has; i < k.to; i++) m += s.worth(STEPPAY[i]); return m; }, 0))}</em></button>` : ''}${list.map(({ f, has, to, v, at, p }) => { const say = f.say || (f.t(2).includes('$') ? money : num); return row3(`<span class="pc">${pic(f.i)}${has ? `<b class="lv r${has}"><span class="sr">${STEPS[has - 1]}</span>${svg('M10 1.500l2.500 5.700 6.100.600-4.600 4.100 1.300 6L10 14.800 4.700 17.900l1.300-6L1.400 7.800l6.100-.600z')}</b>` : ''}</span>`, f.name, has > 3 ? 'All four medals won' : f.t(p > 1 ? f.at[to - 1] : at), has > 3 ? '<strong>Diamond</strong>' : p > 1 ? `<button class="buy" data-act="feat" data-v="${f.id}">${STEPS[to - 1]}<small>Collect</small></button>` : `<strong class="step r${has + 1}">${STEPS[has]}</strong>`, has > 3 ? '' : p > 1 ? '' : `${barOf(p)}<small>${say(v)} of ${say(at)}</small>`, p > 1 ? 'ready' : ''); }).join('')}`;
+    },
+    goals() {
+      const s = home, g = GOALS[s.goal], card = (q, i) => row3(pic(goalArt(q)), q.t, q.s, i === s.goal ? s.goalDone ? `<button class="buy" data-act="claim">Collect<small>+${money(s.price(q.r))}</small></button>` : `<button class="buy alt" data-act="goalgo">Go<small>+${money(s.price(q.r))}</small></button>` : `<strong>+${money(s.price(q.r))}</strong>`, i === s.goal && !s.goalDone ? barOf(q.p(s)) : '', i === s.goal ? s.goalDone ? 'ready' : 'on' : 'later');
+      return `<p class="dim">${g ? 'One step after the other. The gold card on the main screen always shows the next one.' : 'You finished every goal. Go viral and take your club to the next city.'}</p>${barOf(s.goal / GOALS.length)}<h3>${g ? 'Now' : ''}</h3>${GOALS.slice(s.goal, s.goal + 8).map((q, i) => (i === 1 ? '<h3 class="sub">After that</h3>' : '') + card(q, s.goal + i)).join('')}${GOALS.length > s.goal + 8 ? `<p class="dim">And ${GOALS.length - s.goal - 8} more.</p>` : ''}`;
+    },
+  };
+  // The daily gift, first closed and then open
+  function giftBox(R) {
+    const d = home.daily, k = (d.gifts + (R ? -1 : 0)) % 7;
+    if (!R) return dialog(`${pic('gift')}<h2>Gift ${k + 1} of 7</h2>${calendar()}<div class="btns stick"><button data-act="opengift">Open it</button></div>`);
+    const what = [R.cash && `+${money(R.cash)}`, R.hours && `${R.hours} h of building done`, R.star && `${STARS.find(x => x.id === R.star).name} is coming`, R.piece && ITEMS[R.piece].name].filter(Boolean), sub = R.piece ? 'It waits for you in the shop, under Prizes.' : R.star ? 'They come for free tonight.' : R.hours ? 'All your running upgrades are ahead of time.' : 'It is in your pocket.';
+    dialog(`${pic(R.piece || R.star || (R.hours ? 'builder' : 'cash'))}<h2>${what[0]}</h2><p class="mid">${what.length > 1 ? what.slice(1).join(' and ') + '. ' : ''}${sub}</p>${nightCard()}<h3>Your targets for tonight</h3><ul class="plan">${d.tasks.map(t => `<li>${pic(TASKS[t.k].i)}${TASKS[t.k].t(t.n)}</li>`).join('')}</ul><div class="btns stick"><button data-act="close">Let’s go</button></div>`);
+  }
+  // Shown by itself once a day, when nothing else is going on. New players first get to know the club.
+  function offer() {
+    if ($('dlg').open || visit || behind || owed > 2000 || Ads.busy) return;
+    if (wins.length) { const l = wins.splice(0); Sound.fx('win'); return dialog(`${l.length > 1 ? `<div class="won">${l.map(pic).join('')}</div>` : pic(l[0])}<h2>You won ${l.length > 1 ? l.length + ' prizes' : `the ${ITEMS[l[0]].name.toLowerCase()}`}</h2><p class="mid">${l.length > 1 ? l.map(id => ITEMS[id].name).join(', ') + '. They are' : 'It is'} yours for good, in every city.</p><div class="btns stick"><button class="alt" data-act="close">Later</button><button data-act="prize" data-v="${l[0]}">Place ${l.length > 1 ? 'the first' : 'it'} now</button></div>`); }
+    if (home.giftReady && asked !== home.daily.day && !menu && !ghost && (home.goal > 3 || home.daily.days > 1)) { asked = home.daily.day; giftBox(); }
+  }
+
   // What can be changed about a piece, and how each choice is called
   const tabsOf = o => { const it = ITEMS[o.id], k = Models.options(o.id); return [it.designs && ['v', 'Design'], it.words && ['t', 'Words'], it.tint && ['c', 'Colour'], it.tint && k.glow && ['g', 'Glow'], k.cloth && ['f', 'Fabric'], k.metal && ['m', 'Metal']].filter(Boolean); };
   // The panel of one piece: its level, what the next one gives, and what else you can do with it
@@ -178,7 +232,7 @@
     return `<header><span class="pc t${it.tier}">${shot(id, L, o)}</span><div><h2>${it.name}</h2>${tierStars(it.tier)}<p class="rank r${k}"><b>${RANKS[k][1]}</b>${nx ? `<small>${nx[1]} at level ${nx[0]}</small>` : ''}</p>${nx ? `<i><b style="width:${(L - RANKS[k][0]) / (nx[0] - RANKS[k][0]) * 100}%"></b></i>` : ''}</div>${CLOSE}</header>
       <div class="stats">${now.map(([t, v], i) => `<div><small>${t}</small><p class="gain">${v}${then[i][1] === v ? '' : `<b><span class="sr"> then </span>${then[i][1]}</b>`}</p></div>`).join('')}</div>
       <div class="main">${go}${n > 1 ? `<p class="dim">All ${n} of these get better together.</p>` : ''}</div>
-      <div class="acts">${SWAPS.includes(it.kind) ? '<button class="alt" data-act="change">Change</button>' : ''}${it.kind === 'dj' ? '<button class="alt" data-act="open" data-v="music">Music</button>' : ''}${tabsOf(o).length ? '<button class="alt" data-act="dress">Style</button>' : ''}<button class="alt" data-act="moveitem">Move</button><button class="alt ${sure === sel ? 'sure' : ''}" data-act="sell">${sure === sel ? 'Sure?' : 'Sell'}</button></div>`;
+      <div class="acts">${SWAPS.includes(it.kind) ? '<button class="alt" data-act="change">Change</button>' : ''}${it.kind === 'dj' ? '<button class="alt" data-act="open" data-v="music">Music</button>' : ''}${tabsOf(o).length ? '<button class="alt" data-act="dress">Style</button>' : ''}<button class="alt" data-act="moveitem">Move</button>${it.prize ? '<button class="alt" data-act="sell">Put away</button>' : `<button class="alt ${sure === sel ? 'sure' : ''}" data-act="sell">${sure === sel ? 'Sure?' : 'Sell'}</button>`}</div>`;
   }
   // What a piece does for the club, in a few words
   const isNew = i => i.lvl > 1 && i.lvl === home.level;
@@ -199,9 +253,9 @@
       default: return `Luxury +${Math.round(i.decor * 10)}`;
     }
   }
-  const canBuy = (id, i = ITEMS[id]) => home.level >= i.lvl && !(i.max && home.items.some(o => o.id === id)) && home.cash >= (i.kind ? priceOf(id) : home.price(i.cost));
+  const canBuy = (id, i = ITEMS[id]) => home.store[id] > 0 || !i.prize && home.level >= i.lvl && !(i.max && home.items.some(o => o.id === id)) && home.cash >= (i.kind ? priceOf(id) : home.price(i.cost));
   // What the shop shows now: one kind of piece, or all that the last level brought. Cheapest first.
-  const wares = () => Object.keys(ITEMS).filter(id => (cat === 'New' ? isNew(ITEMS[id]) : ITEMS[id].cat === cat) && (only === 'all' || (only === 'can' ? canBuy(id) : home.items.some(o => o.id === id)))).sort((a, b) => ITEMS[a].cost - ITEMS[b].cost);
+  const wares = () => Object.keys(ITEMS).filter(id => (cat === 'New' ? isNew(ITEMS[id]) : ITEMS[id].cat === cat || cat === 'Prizes' && home.store[id] > 0) && (only === 'all' || (only === 'can' ? canBuy(id) : home.items.some(o => o.id === id)))).sort((a, b) => cat === 'Prizes' && !!home.store[b] - !!home.store[a] || ITEMS[a].cost - ITEMS[b].cost);
   function shop() {
     const s = home, card = (attr, on, art, name, note, foot, t = 0) => `<button ${attr} class="${on ? 'on' : ''} t${t}">${art}<span>${name}${note ? `<small>${note}</small>` : ''}</span><em>${foot}</em></button>`;
     if (menu === 'style' && cat === 'Looks') {
@@ -219,7 +273,7 @@
       const own = Models.dressed({ id: o.id, c: tab === 'g' ? o.c : 0 }, view.light); return `<div class="pal">${dots(D.hexOf(o[tab] || 0), `linear-gradient(135deg,${own.A} 50%,${own.B} 50%)`)}</div>`;
     }
     const list = wares(); if (!list.length) return `<p class="none dim">${only === 'mine' ? 'You have none of these yet.' : 'Nothing here you can buy right now. Sell a few more drinks.'}</p>`;
-    return list.map(id => { const i = ITEMS[id], lock = s.level < i.lvl, have = s.items.filter(o => o.id === id).length, off = lock || i.max && have, c = s.price(i.cost), old = i.kind && oldFor(id), L = old ? s.headStart(old.id, id) : s.lvOf(id); return card(`data-act="pick" data-v="${id}" ${off ? 'disabled' : `data-cost="${i.kind && !lock ? priceOf(id) : c}"`}`, ghost ? ghost.id === id : have && i.kind, `${tierStars(i.tier)}${shot(id, L > 1 ? L : 0)}`, i.name, [i.good && `<b>${i.good}</b>`, perk(D.atLevel(id, L))].filter(Boolean).join(''), lock ? 'Level ' + i.lvl : i.max && have ? 'In your club' : money(c), i.tier); }).join('');
+    return list.map(id => { const i = ITEMS[id], free = s.store[id]; if (i.prize && !free) { const on = s.items.some(o => o.id === id); return card(on ? `data-act="piece" data-v="${id}"` : `data-act="rewards" data-v="${SHELF.some(k => k[1] === id) ? 'medals' : 'today'}"`, false, `${tierStars(i.tier)}${shot(id, 0)}`, i.name, perk(i), on ? 'In your club' : Daily.howTo(id), i.tier).replace('class="', on ? 'class="' : 'class="win '); } const lock = !free && s.level < i.lvl, have = s.items.filter(o => o.id === id).length, off = lock || i.max && have, c = s.tag(id), old = i.kind && oldFor(id), L = old ? s.headStart(old.id, id) : s.lvOf(id); return card(`data-act="pick" data-v="${id}" ${off ? 'disabled' : `data-cost="${i.kind && !lock ? priceOf(id) : c}"`}`, ghost ? ghost.id === id : have && i.kind, `${tierStars(i.tier)}${shot(id, L > 1 ? L : 0)}`, i.name, [i.good && `<b>${i.good}</b>`, perk(D.atLevel(id, L))].filter(Boolean).join(''), free ? free > 1 ? `Yours, ${free}x` : 'Yours, free' : lock ? 'Level ' + i.lvl : i.max && have ? 'In your club' : money(c), i.tier); }).join('');
   }
   const wearing = style => home.lookParts(style).every(k => { const d = home.design(k), [id, a = '', b = ''] = style[k]; return d.id === id && (k === 'light' ? id !== 'own' || d.a === a && d.b === b : d.c === a && (d.r || '') === b); });
   // The row under the designs: colours, settings, and the button that keeps what you are trying on
@@ -236,8 +290,9 @@
   // The piece a new model would replace: your only DJ booth, or your simplest bar or floor below its class.
   // If you tapped a piece and chose Change, it is that piece.
   function oldFor(id) { const i = ITEMS[id], T = target && home.byUid(target); if (T && i.kind && ITEMS[T.id].kind === i.kind) return T.id === id ? null : T; if (!SETS.includes(i.kind)) return null; const l = home.kind(i.kind).filter(o => o.id !== id && (i.max || ITEMS[o.id].cost < i.cost)); return l.sort((a, b) => ITEMS[a.id].cost - ITEMS[b.id].cost)[0] || null; }
-  const priceOf = id => { const o = oldFor(id); return o ? home.swapCost(o.uid, id) : home.price(ITEMS[id].cost); };
+  const priceOf = id => { const o = !home.store[id] && oldFor(id); return o ? home.swapCost(o.uid, id) : home.tag(id); };
 
+  const goalArt = g => g.go[0] === 'pick' ? g.go[1] : g.go[0] === 'shop' ? { Bars: 'bar_cocktail', 'DJ booths': 'dj_club', 'Dance floors': 'dance_led', 'VIP lounges': 'vip_booth', 'Wall decor': 'w_neon', Ceiling: 'c_ufo', Games: 'g_arcade', Prizes: 'p_cup' }[g.go[1]] || 'gem' : { tips: 'cash', restock: 'drink', promo: 'promo', music: 'vinyl', up: 'up', bar: 'up', staff: 'staffIcon', crew: 'staffIcon', style: 'style', expand: 'expand', build: 'sofaIcon', stars: 'star', today: 'today', medals: 'medal' }[g.go[1] || g.go[0]];
   // A builder is free and there is money for something to upgrade
   const idleUp = () => home.works.length < home.crew && home.items.some(o => !home.upOf(o.id) && home.cash >= home.upCost(o.id));
   // The one thing worth doing now: an urgent problem, or the next goal.
@@ -253,11 +308,14 @@
     else if (s.goal > 7 && s.tickets.length > 5) a = warn('line', 'Guests are waiting for drinks', 'Hire or train a bartender', 'Staff', ['open', 'crew'], 'r_bartender');
     else if (s.goal > 7 && s.guests.filter(q => q.bladder > 75).length > 5) a = warn('wc', 'Long line for the restroom', 'Add another one', 'Build', ['pick', 'wc'], 'wc');
     if (a && (a.k === 'stock' || alarm.k === a.k && ++alarm.n > 8)) return a; if (!a) alarm = { k: '', n: 0 }; else if (alarm.k !== a.k) alarm = { k: a.k, n: 0 };
+    const won = s.daily.tasks.findIndex(t => t.v >= t.n && !t.paid); if (won >= 0) return { k: 't' + won, t: TASKS[s.daily.tasks[won].k].t(s.daily.tasks[won].n), s: 'Target finished', b: '+' + money(s.taskPay(won)), go: ['task', won], i: 'today', p: 1, done: 1 };
+    if (s.all3 && !s.daily.bonus) return { k: 't3', t: 'All three targets done', s: 'Here is something extra', b: '+' + money(s.worth(Daily.ALL)), go: ['all3'], i: 'today', p: 1, done: 1 };
     if (s.viral) return { k: 'viral', t: 'You went viral', s: 'A new city is waiting', b: 'Move', go: ['nextcity'], i: 'goal', p: 1, done: 1 };
     if (!s.stats.ups && s.goal > 3) return { k: 'levels', t: 'New: upgrade your bar', s: 'Every piece has levels now', b: 'Go', go: ['piece', 'bar'], i: 'up', p: 0 };
-    if (g) return { k: 'g' + s.goal, t: g.t, s: g.s, b: 'Go', go: g.go, i: g.go[0] === 'pick' ? g.go[1] : g.go[0] === 'shop' ? { Bars: 'bar_cocktail', 'Dance floors': 'dance_led', 'VIP lounges': 'vip_booth', 'Wall decor': 'w_neon', Decor: 'gem' }[g.go[1]] || 'sofaIcon' : { tips: 'cash', restock: 'drink', promo: 'promo', music: 'vinyl', up: 'up', bar: 'up', staff: 'staffIcon', crew: 'staffIcon', style: 'style', expand: 'expand', build: 'sofaIcon', stars: 'star' }[g.go[1] || g.go[0]], p: g.p(s) };
+    if (g) return { k: 'g' + s.goal, t: g.t, s: g.s, b: 'Go', go: g.go, i: goalArt(g), p: g.p(s) };
     if (empty && s.cash >= s.bossCost) return { k: 'boss', t: `You have no ${JOBS[empty].title.toLowerCase()}`, s: JOBS[empty].text, b: 'Assign', go: ['who', empty], i: 'staffIcon', p: 0 };
     if (idleUp()) return { k: 'idle', t: 'A builder is free', s: 'Pick your next upgrade', b: 'Go', go: ['open', 'up'], i: 'builder', p: 0 };
+    const due = s.daily.tasks.map((t, i) => [t, i]).filter(([t]) => t.v < t.n).sort(([a], [b]) => b.v / b.n - a.v / a.n)[0]; if (due) { const T = TASKS[due[0].k]; return { k: 'd' + due[1], t: T.t(due[0].n), s: 'Target for tonight', b: 'Go', go: ['taskgo', due[1]], i: T.i, p: due[0].v / due[0].n }; }
     return nx ? { k: 'nx', t: `Become a ${nx.name.toLowerCase()}`, s: `Room for ${nx.cap} guests`, b: 'Go', go: ['open', 'expand'], i: 'expand', p: s.cash / s.price(nx.cost) } : { k: 'fame', t: `Go viral in ${s.cityInfo.name}`, s: `${num(s.fame)} of ${num(s.cityInfo.goal)} popularity`, b: 'Stars', go: ['open', 'stars'], i: 'star', p: s.fame / s.cityInfo.goal };
   }
   let todo = { go: [] };
@@ -273,6 +331,7 @@
     todo = next(); set('todot', todo.t); set('todos', todo.s); set('todog', todo.b); $('todob').style.width = pct(todo.p * 100); src($('todoi'), todo.i); $('todo').classList.toggle('warn', !!todo.warn); $('todo').classList.toggle('done', !!todo.done);
     const tip = h.tipTotal; set('tipn', money(tip)); $('tips').classList.toggle('none', tip < 1); $('tips').classList.toggle('full', h.tips >= h.jarMax);
     $('tankb').style.height = pct(h.stock / h.maxStock * 100); set('tankn', h.stock); set('tankc', h.stock < h.maxStock ? money(Math.min(h.restockCost, Math.max(2, h.cash))) : 'Full'); $('tank').classList.toggle('low', h.stock <= h.maxStock * .3); $('tank').setAttribute('aria-label', `Drinks ${h.stock} of ${h.maxStock}. Tap to refill for ${money(h.restockCost)}`);
+    const D3 = h.daily.tasks, call = waits() + h.ready; $('day').hidden = !D3.length || h.goal < 3 && h.daily.days < 2; set('dayn', `${D3.filter(t => t.v >= t.n).length}/${D3.length}`); $('dayu').hidden = !call; set('dayu', call); $('day').setAttribute('aria-label', `Goals and rewards. ${D3.filter(t => t.v >= t.n).length} of ${D3.length} targets done${call ? `, ${call} to collect` : ''}`);
     // badges: something here is affordable right now
     const nx = SIZES[h.room + 1], better = SETS.filter(k => Object.keys(ITEMS).some(id => ITEMS[id].kind === k && ITEMS[id].tier > h.best(k) && h.level >= ITEMS[id].lvl && h.cash >= priceOf(id))).length;
     const can = { build: better, up: nx && h.cash >= h.price(nx.cost) || idleUp(), staff: h.goal > 7 && h.cash >= h.bossCost && Object.keys(JOBS).some(j => !h.boss(j)), stars: !h.guests.some(g => g.star) && STARS.filter(x => h.level >= x.lvl && !(h.cool[x.id] > 0) && h.cash >= h.starCost(x)).length };
@@ -306,7 +365,7 @@
   const onWall = id => ITEMS[id].layer === 'wall', size = g => { const it = ITEMS[g.id]; return g.r % 2 ? [it.d, it.w] : [it.w, it.d]; };
   function spot() {
     const c = $('spot'); c.hidden = !ghost || !!visit; if (c.hidden) { fill(c, ''); return; }
-    const old = ghost.swap && home.byUid(ghost.swap), cost = old ? home.swapCost(ghost.swap, ghost.id) : home.price(ITEMS[ghost.id].cost), head = old ? home.headStart(old.id, ghost.id) : 1; fill(c, `<p class="${ghost.why ? 'no' : ''}">${ghost.why ? esc(ghost.why) : old ? `Replaces your ${ITEMS[old.id].name}${head > 1 ? `<small>Starts at level ${head}</small>` : ''}${ITEMS[ghost.id].max ? '' : '<small>Drag it away to keep both</small>'}` : onWall(ghost.id) ? 'Drag it along the walls' : 'Drag to move'}</p><div><button class="alt" data-act="cancel">Cancel</button><button class="alt" data-act="rotate">${onWall(ghost.id) ? 'Other wall' : 'Turn'}</button><button data-act="put" ${ghost.why ? 'disabled' : `data-cost="${ghost.uid ? 0 : cost}"`}>${ghost.uid ? 'Place' : cost < 0 ? 'Get ' + money(-cost) : (old ? 'Swap ' : '') + money(cost)}</button></div>`);
+    const old = ghost.swap && home.byUid(ghost.swap), cost = old ? home.swapCost(ghost.swap, ghost.id) : home.tag(ghost.id), head = old ? home.headStart(old.id, ghost.id) : 1; fill(c, `<p class="${ghost.why ? 'no' : ''}">${ghost.why ? esc(ghost.why) : old ? `Replaces your ${ITEMS[old.id].name}${head > 1 ? `<small>Starts at level ${head}</small>` : ''}${ITEMS[ghost.id].max ? '' : '<small>Drag it away to keep both</small>'}` : onWall(ghost.id) ? 'Drag it along the walls' : 'Drag to move'}</p><div><button class="alt" data-act="cancel">Cancel</button><button class="alt" data-act="rotate">${onWall(ghost.id) ? 'Other wall' : 'Turn'}</button><button data-act="put" ${ghost.why ? 'disabled' : `data-cost="${ghost.uid ? 0 : cost}"`}>${ghost.uid || !cost ? 'Place' : cost < 0 ? 'Get ' + money(-cost) : (old ? 'Swap ' : '') + money(cost)}</button></div>`);
     const g = ghost, [w, d] = size(g), [px, py] = view.project(g.x + w / 2, g.y + d / 2), [, by] = view.project(g.x + w, g.y + d), W = c.offsetWidth, H = c.offsetHeight, want = view.want, lo = view.want.top + 4, hi = innerHeight - view.want.bottom - H + 6;
     c.style.transform = `translate(${Math.max(8, Math.min(innerWidth - W - 8, px - W / 2))}px,${Math.max(lo, Math.min(hi, by + 14 > hi ? py - 90 - H : by + 14))}px)`;
   }
@@ -364,8 +423,11 @@
     const extra = [R.fame > 0 && `+${num(R.fame)} popularity`, R.levels > 0 && `you reached level ${s.level}`].filter(Boolean).join(' and '), sums = many(q(L.drinks), 'drink', 'drinks') + ' sold'; gift = Math.max(0, R.cash);
     dialog(`<h2>While you were away</h2><p class="big">+${money(gift)}</p><p class="mid">${span(Math.floor(R.hours * 60 + .5))} away, ${sums}${extra ? `, ${extra}` : ''}.</p>${team}${news}${miss}${s.tips >= 1 ? line(pic('cash'), `${money(s.tips)} is in the tip jar`, 'Yours to collect') : ''}<div class="btns stick"><button data-act="welcome">Back to work</button>${gift ? `<button class="ad" data-act="double">${PLAY}<span><small>Watch ad</small>Double it: +${money(gift)}</span></button>` : ''}</div>`);
   }
-  function go(data, key) { cancel(); menu = ''; visitAt = Date.now(); const sim = new Sim(data, { visiting: true }); sim.player.look = home.avatar; for (let i = 0; i < 900; i++) { sim.stock = sim.maxStock; sim.step(.05); } sim.events = []; visit = { sim, key }; view.zoom = 1; view.pan = [0, 0]; render(true); }
+  function go(data, key) { cancel(); menu = ''; visitAt = Date.now(); const sim = new Sim(data, { visiting: true }); sim.player.look = home.avatar; for (let i = 0; i < 900; i++) { sim.stock = sim.maxStock; sim.step(.05); } sim.events = []; visit = { sim, key }; home.visited(); view.zoom = 1; view.pan = [0, 0]; render(true); }
   function look() { have.me = view.personThumb(home.avatar); $('me').querySelector('img').src = thumbs.me; }
+
+  // Money from a reward: it flies from the middle of the list to the counter
+  function paid(n) { Sound.fx('cash'); toast(`+${money(n)}`, 'cash'); const x = innerWidth / 2, y = innerHeight * .6; fly([[x - 30, y], [x + 10, y - 20], [x + 40, y + 10]]); save(); }
 
   const acts = {
     open(v) { const room = v === 'expand'; if (room) v = 'up'; if (v === 'crew' || v === 'staff') teamTab = v === 'crew' ? v : 'boss'; if (v === 'crew') { v = 'staff'; menu = ''; } cancel(); target = 0; menu = menu === v || menu === 'who' && v === 'staff' ? '' : v; if (room) requestAnimationFrame(() => { const e = $('body').querySelector('.rooms'); e && e.scrollIntoView({ block: 'center' }); }); if (strip() && !CATS[menu].includes(cat)) cat = CATS[menu][0]; $('body').scrollTop = 0; }, shut() { if (menu === 'dress') { menu = 'piece'; return; } if (menu === 'who') { menu = 'staff'; return; } if (home.trial) toast('You kept your own look'); cancel(); target = 0; menu = ''; }, cat(v) { if (menu === 'dress') { tab = v; return; } cat = v; target = 0; if (ghost) cancel(); },
@@ -383,8 +445,15 @@
     hireboss(v) { if (home.hireBoss(v, job)) { menu = 'staff'; $('body').scrollTop = 0; save(); } }, assign(v) { const m = v || (home.boss(job) || {}).id; if (m) home.assign(m, v ? job : ''); menu = 'staff'; $('body').scrollTop = 0; save(); }, course(v) { if (home.startCourse(v)) save(); },
     pick(v) { const c = priceOf(v); if (home.cash < c) { menu = 'build'; cat = ITEMS[v].cat; return toast(`You need ${money(c - home.cash)} more for this`); } menu = 'build'; if (cat !== 'New' || !isNew(ITEMS[v])) cat = ITEMS[v].cat; if (!wares().includes(v)) only = 'all'; sel = 0; const [x, y, r] = startSpot(v); ghost = { id: v, x, y, r }; view.zoom = Math.min(view.zoom, 1.4); aim(); requestAnimationFrame(() => { const e = $('goods').querySelector('.on'); e && e.scrollIntoView({ block: 'nearest', inline: 'center' }); }); },
     put, cancel, rotate() { if (!ghost) return; if (onWall(ghost.id)) aim(ghost.y, ghost.x, ghost.r ? 0 : 3); else aim(ghost.x, ghost.y, (ghost.r + 1) % 4); },
-    moveitem() { const o = home.byUid(sel); if (o) { ghost = { id: o.id, x: o.x, y: o.y, r: o.r, uid: o.uid, c: o.c, g: o.g, f: o.f, m: o.m, v: o.v, t: o.t }; sel = 0; aim(); } }, sell() { if (sure !== sel) { sure = sel; return toast(`Tap again to sell for ${money(home.sellValue(home.byUid(sel)))}`); } home.sell(sel); Sound.fx('cash'); cancel(); save(); },
-    todo() { const [a, v] = todo.go; if (a === 'open') { menu = ''; } acts[a](v); }, claim() { const r = $('todo').getBoundingClientRect(); if (home.claimGoal()) fly([[r.right - 40, r.top + 30], [r.right - 60, r.top + 20], [r.right - 30, r.top + 40]]); save(); },
+    moveitem() { const o = home.byUid(sel); if (o) { ghost = { id: o.id, x: o.x, y: o.y, r: o.r, uid: o.uid, c: o.c, g: o.g, f: o.f, m: o.m, v: o.v, t: o.t }; sel = 0; aim(); } }, sell() { const o = home.byUid(sel); if (ITEMS[o.id].prize) { home.sell(sel); toast(`${ITEMS[o.id].name} waits in the shop, under Prizes`, o.id); cancel(); return save(); } if (sure !== sel) { sure = sel; return toast(`Tap again to sell for ${money(home.sellValue(home.byUid(sel)))}`); } home.sell(sel); Sound.fx('cash'); cancel(); save(); },
+    // Goals and rewards
+    rewards(v) { cancel(); target = 0; menu = 'rewards'; book = v in books ? v : 'today'; swapping = false; $('body').scrollTop = 0; }, book(v) { book = v; swapping = false; $('body').scrollTop = 0; },
+    task(v) { const n = home.claimTask(+v); if (n) paid(n); }, all3() { const n = home.claimAll3(); if (n) paid(n); }, feat(v) { const n = home.claimFeat(v); if (n) paid(n); }, feats() { const n = home.claimFeats(); if (n) paid(n); },
+    taskgo(v) { const T = TASKS[home.daily.tasks[+v].k], [a, x] = T.go; if (a === 'shut') { acts.shut(); toast(T.s); } else { if (a !== 'open') menu = ''; acts[a](x); } },
+    goalgo() { const [a, v] = GOALS[home.goal].go; if (a === 'open') menu = ''; acts[a](v); },
+    swapmode() { swapping = !swapping; }, swaptask(v) { if (home.swapTask(+v)) { swapping = false; save(); } }, swapad() { watch('target', 'Change a target', () => { home.daily.swap = false; swapping = true; }); },
+    step() { const R = home.claimStep(); if (!R) return; if (R.cash) paid(R.cash); else if (R.hours) { Sound.fx('win'); toast(`Your builders are ${R.hours} h ahead`, 'builder'); } save(); }, gift() { giftBox(); }, opengift() { const R = home.openGift(); if (!R) return acts.close(); Sound.fx('win'); giftBox(R); save(); }, prize(v) { acts.close(); acts.shop('Prizes'); acts.pick(v); },
+    todo() { const [a, v] = todo.go; if (a === 'open') { menu = ''; } acts[a](v); }, claim() { const r = $('todo').getBoundingClientRect(), x = r.width ? r.right - 40 : innerWidth / 2, y = r.width ? r.top + 30 : innerHeight * .6; if (home.claimGoal()) fly([[x, y], [x - 20, y - 10], [x + 10, y + 10]]); save(); },
     tips() { const b = $('tips').getBoundingClientRect(), pts = home.coins.map(c => view.project(c.x, c.y, .2)); if (home.tips) pts.unshift([b.left + 30, b.top + 26]); const n = home.collectAll(); if (n) { fly(pts); Sound.fx('cash'); } else toast('No tips yet. Happy guests leave cash'); },
     welcome() { $('dlg').close(); gift = 0; if (home.tips >= 1) acts.tips(); done.splice(0).forEach(u => party(u.id)); save(); }, double() { watch('welcome', `Double it: +${money(gift)}`, () => { home.cash += gift; Sound.fx('cash'); acts.welcome(); }); },
     promo() {
@@ -400,7 +469,7 @@
     sample(v) { go(SAMPLES[v], SAMPLES[v].name); }, old(v) { go(home.archive[v], ''); }, home() { visit = null; owed += Date.now() - visitAt; view.zoom = 1; view.pan = [0, 0]; },
     cheer() { const h = store.get(VISITS) || {}, d = today(); if (h[visit.key] === d) return; for (const k in h) if (h[k] !== d) delete h[k]; h[visit.key] = d; store.set(VISITS, h); home.cash += 100; Sound.fx('win'); toast('They felt the love. You earned $100'); save(); },
     nextcity() { $('dlg').close(); if (home.nextCity()) { cancel(); view.zoom = 1; menu = ''; toast(`Welcome to ${home.cityInfo.name}`); save(); } }, close() { $('dlg').close(); },
-    askreset() { dialog(`<h2>Start over?</h2><p>This erases ${esc(home.name)}, your cash, your trophies and your old clubs. It cannot be undone.</p><div class="btns"><button class="alt" data-act="reset">Erase everything</button><button data-act="close">Keep my club</button></div>`); },
+    askreset() { dialog(`<h2>Start over?</h2><p>This erases ${esc(home.name)}, your cash, your medals, your prizes and your old clubs. It cannot be undone.</p><div class="btns"><button class="alt" data-act="reset">Erase everything</button><button data-act="close">Keep my club</button></div>`); },
     reset() { $('dlg').close(); home.load({}); cancel(); look(); codeShown = ''; menu = ''; save(); },
     gfx(v) { view.auto = false; view.setQuality(+v); store.set(QUAL, +v); }, sound() { $('snd').setAttribute('aria-pressed', Sound.toggle()); }, zoom(v) { view.zoomBy(+v); },
   };
@@ -456,7 +525,7 @@
     if (!$('dlg').open || s.time > 1) for (let left = dt; left > 0; left -= .05) s.step(Math.min(.05, left));
     drain(s); if (sel && !home.byUid(sel)) cancel(); view.draw(s, dt); if (ghost) spot(); drawNext(); if (mixing && now - mixT > 140) { mixT = now; blend(); } if ($('marks').children.length) marks(); Sound.pump(TRACKS[s.track], s.has('dj'));
     shownCash += (home.cash - shownCash) * Math.min(1, dt * 9); if (Math.abs(home.cash - shownCash) < 1) shownCash = home.cash; set('cashn', money(shownCash));
-    if (now - uiT > 400) { uiT = now; render(); } if (now - saveT > 5000) { saveT = now; save(); }
+    if (now - uiT > 400) { uiT = now; if (!visit && owed <= 2000) home.today(); offer(); render(); } if (now - saveT > 5000) { saveT = now; save(); }
   }
   function start(d) {
     if (started++) return; const saved = store.get(KEY); home = new Sim((d && d.home) || saved || {}); shownCash = home.cash;

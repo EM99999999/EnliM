@@ -5,11 +5,13 @@ A 3D nightclub management game for the browser. Open `index.html` to play; there
 | File | What it does |
 |---|---|
 | `js/data.js` | All content and prices: furniture, decoration, room designs, ready-made looks, levels, managers, staff, drinks, look-alikes, cities, goals |
+| `js/daily.js` | Reasons to come back: the daily gift, special nights, targets, the weekly prize and medals |
 | `js/grid.js` | Tile grid, multi-tile placement, anchor points, A* pathfinding |
 | `js/sim.js` | Guest and staff state machines, ticket queue, half-second economy tick, upgrades, managers, time away, save and load |
 | `js/models.js`, `js/people.js`, `js/city.js` | 3D models of the furniture, the guests and staff, and the street with its skyline |
 | `js/decor.js` | Models of the decoration: standing pieces, wall and ceiling pieces, rugs, games |
 | `js/more.js` | The second line of models: more bars, floors, DJ booths, lounges, sofas, tables, plants, restrooms, decoration and games |
+| `js/prizes.js` | Models of the pieces that can only be won |
 | `js/style.js` | The look of the room: walls, floors, wall lights, sign, entrance, carpet, uniforms |
 | `js/view.js` | Scene, camera, picking, builders at work, pictures for the menus (three.js r128 in `vendor/`) |
 | `js/surfaces.js` | Animated dance floors and LED walls (shaders) |
@@ -63,9 +65,23 @@ Every model has its own level, and there is no highest one. An upgrade costs mon
 
 ## Ads
 
-An ad only plays when the player asks for one, and the button says what it gives. Closing it early gives nothing. There are three places: speeding up an upgrade, doubling the money made while away, and a free promotion.
+An ad only plays when the player asks for one, and the button says what it gives. Closing it early gives nothing. There are four places: speeding up an upgrade, doubling the money made while away, a free promotion, and changing another daily target.
 
 The game ships with a 5-second sample ad. For real ads the game needs its own website and an AdSense account that Google has approved for H5 Games Ads. Then put the publisher id in `CLIENT` at the top of `js/ads.js`. If an ad is blocked or none is available, the game says so and carries on. The Google adapter has only been tested against a stand-in that follows the documented call order, never with real ads.
+
+## Goals and daily play
+
+The calendar button on the right opens "Goals and rewards", with three pages: Today, Medals and Goals. The button appears after the third goal, or on the second day. A new day starts at 4 am on the player's own clock. The content is in `js/daily.js` and the score is kept in `js/sim.js` ("every day").
+
+- **Daily gift** (`GIFTS`): seven gifts in a row (cash, building time, a free look-alike, a mystery piece), then again and a little bigger. A missed day loses nothing: the next gift waits.
+- **Special nights** (`NIGHTS`): one for each day of the week, such as Happy hour or VIP night. They work while the player is there, not in the time away.
+- **Targets** (`TASKS`): three a day, one quick, one longer and one big, sized to the club. They count while the player is there. One can be changed for free each day, and more by watching an ad. A finished target nobody collected is paid out the next day.
+- **The week** (`WEEK`): finished targets bring rewards at 3, 7 and 11, and a prize piece at 15. The last one can be reached with two whole days off.
+- **Medals** (`FEATS`): 26, each in bronze, silver, gold and diamond. They stay in every city. What a club did before medals existed counts where the save knows it.
+- **Prize pieces**: 12 pieces that cannot be bought (`prize: 1` in `ITEMS`). Six come from medals (`SHELF`) and six from the week (`WEEKLY`). They are put away instead of sold, and move along to the next city.
+- **Goals** (`GOALS` in `js/data.js`): 41 in a fixed order. The first ones teach the game.
+
+Cash rewards are set in minutes of play (`worth` in `js/sim.js`), so they stay useful in a small club and small in a rich one. The targets, the bonus and the gift of one day together come to about 3 to 6 minutes of what the club earns.
 
 ## Tests
 

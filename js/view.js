@@ -254,13 +254,15 @@
         const r = this.tr = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.3;
         this.ts = new T.Scene(); this.ts.environment = environment(r, '#ff1f3d', '#2f6bff'); this.ts.add(new T.HemisphereLight('#cdd6ff', '#1a1416', .3)); for (const [c, k, x, y, z] of [['#fff1e0', 1.25, 3, 5, 7], ['#ff1f3d', 1, -7, 2, -2], ['#2f6bff', 1.1, 7, 3, -4]]) { const l = new T.DirectionalLight(c, k); l.position.set(x, y, z); this.ts.add(l); } this.tc = new T.OrthographicCamera(-1, 1, 1, -1, .1, 60);
       }
-      if (this.tr.domElement.width !== size) this.tr.setSize(size, size, false); const g = make(); this.ts.add(g); g.updateMatrixWorld(true); const s = g.userData.view || new T.Box3().setFromObject(g).getBoundingSphere(new T.Sphere()), c = s.center, k = s.radius * (g.userData.fit || .9);
+      if (this.tr.domElement.width !== size) this.tr.setSize(size, size, false); const g = make(); this.ts.add(g); g.updateMatrixWorld(true); const s = g.userData.view || g.userData.bound || new T.Box3().setFromObject(g).getBoundingSphere(new T.Sphere()), c = s.center, k = s.radius * (g.userData.fit || .9);
       this.tc.position.set(c.x + 9, c.y + (g.userData.top ? 13 : g.userData.view ? 2.5 : 7), c.z + 12); this.tc.lookAt(c); Object.assign(this.tc, { left: -k, right: k, top: k, bottom: -k }); this.tc.updateProjectionMatrix(); this.tr.toneMappingExposure = g.userData.view ? .82 : exposure; this.tr.render(this.ts, this.tc); const url = this.tr.domElement.toDataURL(); free(g); return url;
     }
     // o = the choices made for the piece. Wall pieces are shown on a stretch of wall.
     itemThumb(id, o, size) { return this.thumb(() => {
       const it = ITEMS[id], u = dressed({ ...o, id }, ['#ff1f3d', '#2f6bff']); if (it.words && !u.w) u.w = it.text || this.club || 'Club'; const g = furniture(id, u); Surfaces.dress(g, id, u); if (it.layer === 'floor') g.userData.fit = 1;
-      if (it.layer === 'wall') { const w = new T.Mesh(new T.PlaneGeometry(it.w + .3, 2.5), new T.MeshStandardMaterial({ color: '#0c0b10', roughness: .9, metalness: 0, envMapIntensity: .3 })); w.userData.own = true; w.position.set(0, 1.55, -.5); g.add(w); g.userData.fit = .82; } return g;
+      if (it.layer === 'wall') { const w = new T.Mesh(new T.PlaneGeometry(it.w + .3, 2.5), new T.MeshStandardMaterial({ color: '#0c0b10', roughness: .9, metalness: 0, envMapIntensity: .3 })); w.userData.own = true; w.position.set(0, 1.55, -.5); g.add(w); g.userData.fit = .82; }
+      if (it.prize && it.layer !== 'wall') { const b = new T.Box3(); g.updateMatrixWorld(true); g.traverse(m => { if (m.isMesh && !m.isInstancedMesh && !m.userData.keep) b.union(new T.Box3().setFromObject(m)); }); if (it.layer === 'ceil') { b.min.y -= .5; b.max.y = 2.95; } g.userData.bound = b.getBoundingSphere(new T.Sphere()); } // the glow round a prize does not count
+      return g;
     }, size); }
     // A design of the club, on a corner of the room, a patch of floor or a person
     styleThumb(k, id, A, B, name) {

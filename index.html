@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Velvet Rope</title>
-<meta name="claude:search" content="A 3D nightclub management game. The player builds and decorates a club, sells drinks, collects tips, expands the room and buys from over 160 pieces, cheap to premium: bars, DJ booths, dance floors, lounges, games, decor. Walls, floors, lights, sign and uniforms can be styled. Managers with levels run the bar, music and tips, and the club earns while the player is away (idle game). Upgrades take real time, sped up by optional sample ads. Players book celebrity look-alikes, visit friends and move to new cities. Dark, neon-lit isometric club, in the spirit of classic social tycoon games.">
+<meta name="claude:search" content="A 3D nightclub management game. The player builds and decorates a club, sells drinks, collects tips and buys from over 160 pieces, cheap to premium: bars, DJ booths, dance floors, lounges, decor. Walls, lights, sign and uniforms can be styled. Managers run the club while the player is away (idle game). Daily gifts, daily targets, special nights, a weekly prize, achievements (medals) and goals. Upgrades take real time, sped up by optional sample ads. Players book celebrity look-alikes, visit friends and move to new cities. Dark, neon-lit, in the spirit of classic social tycoon games.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira:wght@400;500;600&family=Tilt+Neon&family=Yellowtail&family=Permanent+Marker&family=Monoton&family=Limelight&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -30,7 +30,10 @@
       <button id="todo" data-act="todo"><img id="todoi" alt=""><span class="t"><strong id="todot"></strong><small id="todos"></small><i><b id="todob"></b></i></span><em id="todog"></em></button>
     </div>
     <button id="tips" data-act="tips"><img data-i="cash" alt=""><span>Tips</span><strong id="tipn"></strong><img class="mg" id="m_tips" alt="" hidden></button>
-    <button id="tank" data-act="restock"><img data-i="drink" alt=""><span class="tube"><b id="tankb"></b></span><strong id="tankn"></strong><small id="tankc"></small><img class="mg" id="m_bar" alt="" hidden></button>
+    <div id="side">
+      <button id="day" data-act="rewards" data-v="today" hidden><img data-i="today" alt=""><strong id="dayn"></strong><u id="dayu" hidden></u></button>
+      <button id="tank" data-act="restock"><img data-i="drink" alt=""><span class="tube"><b id="tankb"></b></span><strong id="tankn"></strong><small id="tankc"></small><img class="mg" id="m_bar" alt="" hidden></button>
+    </div>
     <div id="tools"><button id="snd" data-act="sound" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" class="line" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="yes" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="no" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button><button class="z" data-act="zoom" data-v="1.3" aria-label="Zoom in">+</button><button class="z" data-act="zoom" data-v="0.77" aria-label="Zoom out">−</button></div>
     <nav id="dock" aria-label="Main menu"></nav>
     <section id="sheet" hidden><header><h2 id="sheett"></h2><button class="x" data-act="shut" aria-label="Close"><svg viewBox="0 0 20 20" width="20" height="20"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></header><div id="body"></div></section>
@@ -46,6 +49,7 @@
 <dialog id="dlg" tabindex="-1"></dialog>
 <script src="vendor/three.min.js"></script>
 <script src="js/data.js"></script>
+<script src="js/daily.js"></script>
 <script src="js/grid.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/models.js"></script>
@@ -53,6 +57,7 @@
 <script src="js/surfaces.js"></script>
 <script src="js/decor.js"></script>
 <script src="js/more.js"></script>
+<script src="js/prizes.js"></script>
 <script src="js/style.js"></script>
 <script src="js/post.js"></script>
 <script src="js/city.js"></script>
