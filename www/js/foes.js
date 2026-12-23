@@ -124,6 +124,19 @@ Object.assign(LOOKS, {
   warlock: { m: [['warlock', { tone: [0, 1.15, 2.2, 1], lit: 2.6, hi: true }], { fire: [1.72, .28, .55, -.40] }], move: 'glide', y: .1, max: 24 },
   karasu: { m: [{ cast: [{ name: 'karasu', hi: true, lit: 1.7, tone: [0, 1.15, 2, 1] }], hold: () => withDetail(1, crowmask) }, ['wings', { on: 2, pin: [0, 1.40, -.13], at: [0, .05, -.13], size: 1.5, beat: 2.6, gait: [.1, -1, .3, 3], tone: [0, 1.15, 2.3, 1], lit: 1.4, hi: true }], ['wstaff', { on: 12, pin: [0, .86, 0], at: [0, 0, 0], rot: [1.571, 0, 0], size: .98, tone: [0, 1.15, 1.35, 1], lit: 1.15, hi: true }], { fire: 1, bone: 12, along: [.72], size: .62 }, { fire: [.06, -.12, .7] }, { fire: [.08, .1, .5, .16] }, { fire: [.08, .1, .5, -.16] }], max: 9 },
 });
+/* ---------- the giant snake's jungle ---------- */
+// the end of a giant tail, one unit long, straight up
+const snaketail = () => { const r = t => .175 * (1 - t) ** .62 + .004, N = 22, M = 12, P = [], I = [], shell = (k, dz, w) => { const P = [], I = []; for (let i = 0; i <= N; i++) { const t = i / N; for (let j = 0; j <= M; j++) { const a = j / M * 6.2832; P.push(Math.sin(a) * r(t) * k * w, t, Math.cos(a) * r(t) * k + dz * r(t)); } } for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * (M + 1) + j; I.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
+  return [[shell(1, 0, 1), '#0f6a68', [.42, .1, 0], null, [0, 0, 0], , , 0, 0, '#5fd0a4'], [shell(.8, .3, .9), '#c9c68a', [.5, 0, 0], null, [0, 0, 0], , , 0, 0, '#f0eec0'], ...[...Array(10)].map((_, i) => { const t = .05 + i * .088; return [G.horn(.17 - i * .011, .036 - i * .0024, .8, 5), '#0a3a42', [.4, .1, .05], null, [0, t, -r(t) * .9], [-.8, 0, 0], , 0, 0, '#7af0b0']; })]; };
+Object.assign(LOOKS, {
+  cobra: { m: [['cobra', { gait: [.13, 1.7, 0, 4], lit: 2.4, dye: ['#2f86d8', '#e8dc9c', '#ffd23a'] }]], move: 'slide' },
+  viper: { m: [['cobra', { gait: [.2, 2, 0, 4], lit: 2.6, dye: ['#8a34e8', '#e8a4ff', '#ffe23a'] }]], move: 'slide' },
+  spitcobra: { m: [['cobra', { gait: [.12, 1.7, 0, 4], lit: 2.6, dye: ['#8cc81e', '#f4f09a', '#ff4a1a'] }]], move: 'slide' },
+  coil: { m: [['asp', { gait: [.05, 1.6, 0, 4], lit: 2.4, dye: ['#2fae34', '#dff06a', '#ff5a1a'] }]], move: 'slide' },
+  scorpion: { m: [['scorp', { gait: [.24, 0, 3, 2], lit: 1.7, tone: [0, 1.15, 1.5, 1] }]], move: 'crawl' },
+  lizard: { m: [['lizard', { gait: [.5, .72, 9, 6.15], lit: 1.6, tone: [0, 1.1, 1.35, 1], hi: true }]], move: 'march', raise: 0, max: 24 },
+  orochi: { m: [['orochi', { gait: [0, .84, 0, 9], lit: 2, tone: [0, 1.1, 1.35, 1], hi: true }], { parts: snaketail, whip: 1 }], max: 9 },
+});
 const layer = (S, d, max) => {
   if (Array.isArray(d)) return new Crowd(S, null, max, { body: { name: d[0], ...d[1] } }); if (d.tails) { tails(); return new Crowd(S, null, max * d.tails, { body: d.o }); } if (d.parts) return new Crowd(S, d.parts(), max, { shadow: d.shadow !== false }); if (d.cast) return new Cast(S, d.hold?.() || null, max, d.cast); return null;
 };
@@ -133,6 +146,7 @@ export class Kind {
   put(g, x, y, z, ry, s, ph, fl, cut, gone, rx = 0, rz = 0, a, b, up, low, sy = 1, tl) {
     this.L.m.forEach((d, i) => { const c = this.c[i];
       if (d.bone) { if (cut || gone > .5) return; jointAt(d.bone, a, b, up, _v, _q2); _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')); for (const k of d.along) { _w.set(0, 0, k).applyQuaternion(_q2).add(_v).multiplyScalar(s).applyQuaternion(_q); g.fx.world.moving.push([x + _w.x, y + _w.y - .12 * s, z + _w.z, d.size * s * (1.2 - k * .35), ...(d.col || g.stage.look.fire)]); } return; }
+      if (d.whip) return;
       if (d.fire) { if (!cut) { const n = Math.sin(ry), q = Math.cos(ry), X = d.fire[3] || 0; g.fx.world.moving.push([x + (n * d.fire[1] + q * X) * s, y + d.fire[0] * s, z + (q * d.fire[1] - n * X) * s, d.fire[2] * s * (1 - gone), ...(d.col || g.stage.look.fire)]); } return; }
       if (d.tails) { if (cut) return; const n = tl?.n ?? d.tails, fan = tl?.fan ?? this.L.fan ?? .6, lift = tl?.lift ?? 0, beat = tl?.beat ?? 1; _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')); _v.set(...d.at).multiplyScalar(s).applyQuaternion(_q); for (let j = 0; j < n; j++) { const w = n > 1 ? j / (n - 1) * 2 - 1 : 0; _q2.setFromEuler(_e.set(-.5 + Math.abs(w) * .16 + lift + Math.sin(g.time * 2.1 * beat + j * 1.3) * .08, 0, -w * fan + Math.sin(g.time * 1.5 * beat + j * 2) * .07, 'ZXY')); _e.setFromQuaternion(_q2.premultiply(_q), 'YXZ'); c.add(x + _v.x + Math.cos(ry) * w * .07 * s, y + _v.y, z + _v.z - Math.sin(ry) * w * .07 * s, _e.y, s * d.size * (1 - Math.abs(w) * .1), g.time * 2.4 + ph * .2 + j * 1.3, fl, 0, gone, _e.x, _e.z); } return; }
       const o = d[1]; if (o?.on !== undefined) { if (cut) return; jointAt(o.on, a, b, up, _v, _q2); _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')); if (o.rot) _q2.multiply(_q3.setFromEuler(_e.set(...o.rot, 'XYZ'))); const k = o.size || 1; _w.set(...o.pin).multiplyScalar(-k).applyQuaternion(_q2).add(_v); _v.set(...o.at); if (o.rot) _q2.multiply(_q3.invert()); _w.add(_v.applyQuaternion(_q2)).multiplyScalar(s).applyQuaternion(_q); if (o.rot) _q2.multiply(_q3.invert()); _e.setFromQuaternion(_q.multiply(_q2), 'YXZ'); c.add(x + _w.x, y + _w.y, z + _w.z, _e.y, s * k, o.beat ? g.time * o.beat : ph, fl, 0, gone, _e.x, _e.z); return; }

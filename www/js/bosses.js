@@ -85,6 +85,21 @@ export const ACTS = {
   },
 };
 
+ACTS.serpent = {
+  // the head swings from one side to the other and sprays poison
+  spray(g, b, c) { const n = c.rage ? 13 : 9, d = Math.random() < .5 ? 1 : -1, W = .175; b.tl = .85 * c.F; b.al = n * .1 + .25; b.pose = 'spit'; b.sweep = d * W * (n - 1) / 2; for (let i = 0; i < n; i++) { const a = c.a + d * (i - (n - 1) / 2) * W; c.Z({ x: b.x, z: b.z, ang: a, len: 11.5, w: 1.95, dl: b.tl + i * .1, d: b.dmg * .8, on: () => g.poison(b.dmg), fn: () => { for (let j = 0; j < 4; j++) { const w = a + rnd(-.12, .12), v = rnd(12, 20); c.S.shoot(b.x + Math.sin(w) * 2, b.z + Math.cos(w) * 2, w, v, b.dmg * .3, 'venom', { t: 11 / v, big: rnd(.7, 1.3), top: 2.6 }); } if (i % 3 === 1) { const q = rnd(4.5, 9); c.S.field(b.x + Math.sin(a) * q, b.z + Math.cos(a) * q, 1.5, 'venom', 4, { dmg: b.dmg }); } if (i % 2 < 1) g.sfx('swing'); } }); } },
+  // the tail rises behind it and comes down
+  tail(g, b, c) { const n = c.rage ? 3 : 1, L = 13, T = .95 * c.F; b.tl = T; b.al = (n - 1) * .5 + .6; b.pose = 'tail'; const hit = a => { b.whips.push({ a, L, t: 0, d: T + .55, slam: T }); c.Z({ x: b.x, z: b.z, ang: a, len: L, w: 2.3, dl: T, fn: () => { g.shake = Math.max(g.shake, .9); g.sfx('boom'); for (let k = 1; k < 8; k++) { const x = b.x + Math.sin(a) * L * k / 7.6, z = b.z + Math.cos(a) * L * k / 7.6; g.fx.dust(x, z, 5); g.fx.burst(x, .3, z, 3, '#c8b08a', 7, .28, 7); } for (const s of [-1, 1]) for (let k = 2; k < 8; k++) { const x = b.x + Math.sin(a) * L * k / 7.6, z = b.z + Math.cos(a) * L * k / 7.6; c.S.shoot(x, z, a + s * 1.571, 8.5, b.dmg * .45, 'venom', { t: .75, big: .9 }); } } }); }; hit(c.a); for (let i = 1; i < n; i++) c.at(i * .5, () => hit(Math.atan2(c.p.x - b.x, c.p.z - b.z))); },
+  summon(g, b, c) { b.tl = .85 * c.F; b.al = .8; b.pose = 'roar'; c.Z({ x: b.x, z: b.z, r: 4.4, dl: b.tl, d: b.dmg * .8, fn: () => { g.blast(b.x, b.z, 'venom', 4.4); c.S.round(b.x, b.z, 2.7, 1); } }); b.act = () => { kids(g, b, 'viper', c.rage ? 8 : 6); kids(g, b, 'spitcobra', c.rage ? 3 : 2, 4.8); g.shake = .6; }; },
+  // it spits high up. What comes down stays as pools
+  pool(g, b, c) { const n = c.rage ? 9 : 6; b.tl = .7 * c.F; b.al = .6; b.pose = 'roar'; g.sfx('swing'); for (let i = 0; i < n; i++) { const dl = b.tl + .55 + i * .14, a = i * 2.4 + c.a, o = i ? rnd(2.6, 6.4) : 0, [px, pz] = c.lead(.5), x = i ? c.p.x + Math.sin(a) * o : px, z = i ? c.p.z + Math.cos(a) * o : pz; c.S.fall(x, z, dl, 'blob', 1.15); c.free({ x, z, r: 2.1, dl, d: b.dmg * .75, on: () => g.poison(b.dmg), fn: () => { g.blast(x, z, 'venom', 2.1); c.S.field(x, z, 2.4, 'venom', c.rage ? 8 : 6.5, { dmg: b.dmg }); } }); } },
+  // angry
+  strike(g, b, c) { b.tl = again(b, 'strike', 3) ? .42 : .8; b.pose = 'strike'; dash(g, b, c, Math.min(13, c.q + 4), { trail: 'venom', v: 44, w: 1.5, rest: .1, on: () => g.poison(b.dmg) }); },
+  clouds(g, b, c) { const n = 5; b.tl = .8; b.al = .8; b.pose = 'spit'; b.sweep = .6; for (let i = 0; i < n; i++) { const a = c.a + (i - (n - 1) / 2) * .75; c.at(b.tl + i * .1, () => { const x = b.x + Math.sin(a) * 3.4, z = b.z + Math.cos(a) * 3.4; c.S.field(x, z, 2.5, 'venom', 8, { dmg: b.dmg, v: 1.5 + i % 2 * .7, smoke: '#2c5208' }); g.blast(x, z, 'venom', 2, 1); }); } },
+  // rings of fangs close around you, from the outside in
+  coils(g, b, c) { const x = c.p.x, z = c.p.z, R = [[7.4, 5.2], [5.2, 2.7], [2.7, 0]]; b.tl = .8; b.al = 1.5; b.pose = 'tail'; R.forEach(([r, hole], i) => c.at(i * .55, () => c.Z({ x, z, r, hole, dl: b.tl, fn: () => { for (let q = hole + .7; q < r; q += 1.15) c.S.round(x, z, q, 1.1); g.shake = .6; g.sfx('boom'); g.fx.burst(x, .3, z, 10, '#a8ff2a', r, .3, 5); } }))); },
+};
+
 /* ---------- standing, walking, striking ---------- */
 // moves of a body with bones: [clip, how far it goes while it warns, where it ends]
 const CLIP = { raise: ['chop', .42, .85], sweep: ['cut1', .34, .9], stab: ['stab', .34, .8], cast: ['cast', .42, .8], slam: ['slam', .48, 1], shield: ['block', .5, .6], throw: ['shoot', .45, .8], punch: ['punch', .35, .85], roar: ['cast', .42, .5], crouch: ['leap', .16, .3] };
@@ -93,6 +108,10 @@ const POSE = {
   fighter(g, b, v) { const { up, w, st, T1, act, k } = v, K = CLIP[b.pose] || CLIP.raise, on = st < .3 && (b.dash || b.jump || up > 0 || act) ? 1 : 0, idle = at(b.body.d.idle || 'idle', T1 * .7), walk = at('walk', b.step * .1); b.o = (b.o || 0) + (on - (b.o || 0)) * Math.min(1, v.dt * 12);
     if (st >= .3) b.row = at('hit', .35); else if (b.dash) b.row = b.pose === 'shield' ? at('block', T1) : at('dash', .3 + .5 * b.dash.d / b.dash.L); else if (b.jump) b.row = at('leap', .3 + .45 * b.jump.t / b.jump.T); else if (up > 0) b.row = at(K[0], K[1] * up); else if (act) b.row = at(K[0], K[1] + (K[2] - K[1]) * Math.min(1, k * 1.6)); const q = Math.max(b.o, st), S = b.body.d.scale;
     const H = b.body.d.hover || 0, up1 = H * (1.3 + Math.sin(T1 * 1.6)) * (1 - st); if (q < .03) return { y: up1, f: b.f, rx: H ? w * .16 : 0, ph: b.step, a: idle, b: walk, u: H ? 0 : w, l: H ? 0 : w }; return { y: up1 - st * .12, f: b.f, rx: st * .1 + (b.dash ? .16 : 0), rz: st * .07 + Math.sin(T1 * 9) * st * .01, ph: b.step, a: w > .15 || b.dash ? at(b.dash ? 'sprint' : 'walk', b.step * .1) : idle, b: b.row, u: q, l: b.dash ? .25 : q * .9 }; },
+  // coiled up, with a long neck
+  snake(g, b, v) { const { up, w, st, T1, act, k } = v, P = b.pose, K = b.body.c[0].mesh.material.userData.gait.value, on = Math.max(up, act ? 1 : 0); let n = Math.sin(T1 * 1.3) * .05 + w * .12, y = Math.sin(T1 * .9) * .16;
+    if (P === 'spit') { n = act ? .24 : -.3 * up; y = (b.sweep || 0) * (act ? k * 2 - 1 : -up); } if (P === 'roar') { n = act ? .3 * pulse(k * 2) - .1 : -.36 * up; y += Math.sin(T1 * 30) * .03 * on; } if (P === 'tail') { n = act ? .3 * (1 - k) : -.16 * up; y = .5 * up; } if (P === 'strike') n = b.dash ? .74 : -.34 * up; n = n * (1 - st) + st * (.95 + Math.sin(T1 * 2) * .04);
+    const q = Math.min(1, v.dt * (b.dash || act ? 14 : 7)); K.x += (n - K.x) * q; K.z += (y * (1 - st) - K.z) * q; return { y: 0, f: b.f + Math.sin(b.step * .8) * .11 * w, rx: b.dash ? .1 : 0, rz: Math.sin(b.step * .8 + 1) * .045 * w + st * .05, ph: T1 * 1.6, sy: 1 + (P === 'strike' ? -.07 * up : P === 'roar' ? .05 * on : 0) }; },
   // on eight legs
   crawler(g, b, v) { const { up, hit, w, st, T1 } = v, P = b.pose, rear = P === 'rear' ? up : 0, low = P === 'low' ? up : 0, spit = P === 'spit' ? Math.max(up * .6, v.act ? .6 + pulse(v.k * 3 % 1) * .4 : 0) : 0, bite = P === 'rear' && v.act ? pulse(v.k * 1.8) : 0, air = b.jump ? 1 : 0;
     return { y: rear * .5 - low * .3 - st * .42 + Math.abs(Math.sin(b.step * 1.6)) * w * .06, f: b.f, rx: -rear * .62 + bite * .34 + low * .12 - spit * .2 + air * (-.3 + b.jump?.t * .7 || 0) + st * .06, rz: st * .14 + Math.sin(T1 * 1.2) * .012 + (rear > .5 ? Math.sin(T1 * 26) * .012 : 0), ph: b.step * 1.35 + (rear > .3 ? T1 * 9 : 0), sy: 1 - low * .22 - st * .16 }; },
@@ -102,6 +121,7 @@ const POSE = {
 };
 // kind: its look in foes.js. scale: how big. greet: what it does when it arrives
 export const BODY = {
+  serpent: { kind: 'orochi', stand: 'snake', scale: 2.7, tall: 5.2, greet: 'roar', ghost: 0 },
   fox: { kind: 'nine', stand: 'beast', scale: 3, tall: 5.4 }, spider: { kind: 'queen', stand: 'crawler', scale: 2.35, tall: 4.6, greet: 'rear', ghost: -.9 },
   skeleton: { kind: 'gasha', stand: 'fighter', scale: 2.55, tall: 5.6, greet: 'roar' }, shogun: { kind: 'kuro', stand: 'fighter', scale: 2.6, tall: 5.8, greet: 'raise', ghost: .7 }, tengu: { kind: 'karasu', stand: 'fighter', scale: 2.45, tall: 5.8, greet: 'cast', hover: .3, ghost: -.8 },
 };
@@ -118,5 +138,7 @@ export class Body {
     for (const q of b.whips) { q.t += dt; const k = q.t / q.d, e = k < .22 ? k / .22 : k > .6 ? 1 - (k - .6) / .4 : 1; if (k < 1) this.whip(g, b, q, Math.max(.05, e)); } b.whips = b.whips.filter(q => q.t < q.d);
   }
   // one tail, long and straight, for a moment
-  whip(g, b, q, e) { const i = this.K.L.m.findIndex(d => d.tails), s = 4.4; if (i >= 0) this.c[i].add(b.x + Math.sin(q.a) * .8, .75, b.z + Math.cos(q.a) * .8, q.a, s, g.time * 9, .1, 0, 0, 1.5, 0, q.L / s * e * .98); }
+  whip(g, b, q, e) { const i = this.K.L.m.findIndex(d => d.tails || d.whip), s = 4.4;
+    if (q.slam) { const r = Math.min(1, Math.max(0, (q.t - q.slam + .13) / .13)), o = Math.min(1, q.t / .35, (q.d - q.t) / .18), w = Math.sin(q.t * 7) * .06 * (1 - r); this.c[i].add(b.x + Math.sin(q.a) * .5, .5, b.z + Math.cos(q.a) * .5, q.a + w, s, 0, 0, 0, 0, .12 + r * r * 1.42, w, q.L / s * Math.max(.05, o)); return; }
+    if (i >= 0) this.c[i].add(b.x + Math.sin(q.a) * .8, .75, b.z + Math.cos(q.a) * .8, q.a, s, g.time * 9, .1, 0, 0, 1.5, 0, q.L / s * e * .98); }
 }
