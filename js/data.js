@@ -2,7 +2,7 @@
 (function (root) {
   // w,d = footprint in tiles. guest = anchor tiles (local coords, front is +y).
   // layer: obj blocks walking, floor, ceil and wall do not. Wall pieces hang on the back wall (r 0) or the left wall (r 3).
-  // designs = versions to choose from, words = the longest text the player can write on it.
+  // designs = versions to choose from, words = the longest text the player can write on it, good = what it is better at than others of its class.
   const ITEMS = {
     // Bars. menu = best drink sold, speed = mixing bonus, store = drinks per refill, step = extra drinks per level, tip = tips per drink
     bar:           { name: 'Pub counter', kind: 'bar', tier: 1, cat: 'Bars', w: 3, d: 2, cost: 450, lvl: 1, decor: 1, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2]], menu: 0, speed: 0, store: 20, step: 10, tip: 1, tint: 1 },
@@ -10,18 +10,33 @@
     bar_copper:    { name: 'Copper speakeasy', kind: 'bar', tier: 3, cat: 'Bars', w: 3, d: 2, cost: 2200, lvl: 4, decor: 9, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2]], menu: 2, speed: .3, store: 40, step: 20, tip: 1.6, tint: 1 },
     bar_champagne: { name: 'Champagne bar', kind: 'bar', tier: 4, cat: 'Bars', w: 4, d: 2, cost: 5200, lvl: 6, decor: 16, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2], [3, 2]], menu: 3, speed: .45, store: 55, step: 25, tip: 2, tint: 1 },
     bar_ice:       { name: 'Ice bar', kind: 'bar', tier: 5, cat: 'Bars', w: 4, d: 2, cost: 11000, lvl: 8, decor: 26, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2], [3, 2]], menu: 4, speed: .6, store: 75, step: 35, tip: 2.5, tint: 1 },
+    bar_tiki:      { name: 'Tiki hut', good: 'Fits anywhere', kind: 'bar', tier: 1, cat: 'Bars', w: 2, d: 2, cost: 380, lvl: 1, decor: 3, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2]], menu: 1, speed: .1, store: 14, step: 7, tip: 1.1, tint: 1 },
+    bar_keg:       { name: 'Beer hall', good: 'Huge tank', kind: 'bar', tier: 2, cat: 'Bars', w: 4, d: 2, cost: 1150, lvl: 3, decor: 5, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2], [3, 2]], menu: 0, speed: .3, store: 65, step: 32, tip: 1.2, tint: 1 },
+    bar_diner:     { name: 'Chrome diner', good: 'Fast service', kind: 'bar', tier: 3, cat: 'Bars', w: 3, d: 2, cost: 2700, lvl: 5, decor: 10, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2]], menu: 2, speed: .75, store: 42, step: 20, tip: 1.65, tint: 1 },
+    bar_aqua:      { name: 'Aquarium bar', good: 'Biggest tips', kind: 'bar', tier: 4, cat: 'Bars', w: 4, d: 2, cost: 6400, lvl: 7, decor: 21, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2], [3, 2]], menu: 3, speed: .35, store: 45, step: 20, tip: 2.7, tint: 1 },
+    bar_jade:      { name: 'Jade palace', good: 'Serves five', kind: 'bar', tier: 5, cat: 'Bars', w: 5, d: 2, cost: 16500, lvl: 10, decor: 36, layer: 'obj', zone: 'Bar', guest: [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2]], menu: 4, speed: .75, store: 110, step: 45, tip: 2.6, tint: 1 },
     // Dance floors. tip = how much dancers leave
     dance:         { name: 'Checker vinyl', kind: 'dance', tier: 1, cat: 'Dance floors', w: 3, d: 3, cost: 350, lvl: 1, decor: 1, layer: 'floor', zone: 'Dance floor', tip: 1, tint: 1 },
     dance_disco:   { name: 'Disco tiles', kind: 'dance', tier: 2, cat: 'Dance floors', w: 3, d: 3, cost: 850, lvl: 2, decor: 4, layer: 'floor', zone: 'Dance floor', tip: 1.5, tint: 1 },
     dance_led:     { name: 'LED wave floor', kind: 'dance', tier: 3, cat: 'Dance floors', w: 3, d: 3, cost: 2000, lvl: 4, decor: 9, layer: 'floor', zone: 'Dance floor', tip: 2.2, tint: 1 },
     dance_mirror:  { name: 'Infinity mirror', kind: 'dance', tier: 4, cat: 'Dance floors', w: 3, d: 3, cost: 4600, lvl: 6, decor: 16, layer: 'floor', zone: 'Dance floor', tip: 3.2, tint: 1 },
     dance_gold:    { name: 'Liquid gold', kind: 'dance', tier: 5, cat: 'Dance floors', w: 4, d: 4, cost: 10000, lvl: 8, decor: 28, layer: 'floor', zone: 'Dance floor', tip: 4.5, tint: 1 },
+    dance_wood:    { name: 'Ballroom parquet', good: 'Extra room', kind: 'dance', tier: 1, cat: 'Dance floors', w: 4, d: 3, cost: 460, lvl: 1, decor: 2, layer: 'floor', zone: 'Dance floor', tip: .95, tint: 1 },
+    dance_runway:  { name: 'Catwalk', good: 'Fits a narrow room', kind: 'dance', tier: 2, cat: 'Dance floors', w: 2, d: 5, cost: 1100, lvl: 3, decor: 6, layer: 'floor', zone: 'Dance floor', tip: 1.7, tint: 1 },
+    dance_record:  { name: 'Spinning record', good: 'Extra room', kind: 'dance', tier: 3, cat: 'Dance floors', w: 4, d: 4, cost: 2900, lvl: 5, decor: 12, layer: 'floor', zone: 'Dance floor', tip: 2, tint: 1 },
+    dance_water:   { name: 'Glass over water', good: 'Extra room', kind: 'dance', tier: 4, cat: 'Dance floors', w: 4, d: 4, cost: 6200, lvl: 7, decor: 22, layer: 'floor', zone: 'Dance floor', tip: 3, tint: 1 },
+    dance_galaxy:  { name: 'Galaxy floor', good: 'The biggest', kind: 'dance', tier: 5, cat: 'Dance floors', w: 5, d: 5, cost: 15500, lvl: 10, decor: 38, layer: 'floor', zone: 'Dance floor', tip: 4.4, tint: 1 },
     // DJ booths. tip = bonus on every dance floor tip, tier also drives hype
     dj:            { name: 'Laptop set', kind: 'dj', tier: 1, cat: 'DJ booths', w: 3, d: 2, cost: 400, lvl: 1, decor: 1, layer: 'obj', zone: 'DJ', max: 1, hype: 4, tip: 1, tint: 1 },
     dj_vinyl:      { name: 'Vinyl booth', kind: 'dj', tier: 2, cat: 'DJ booths', w: 3, d: 2, cost: 1000, lvl: 3, decor: 5, layer: 'obj', zone: 'DJ', max: 1, hype: 8, tip: 1.15, tint: 1 },
     dj_club:       { name: 'LED wall booth', kind: 'dj', tier: 3, cat: 'DJ booths', w: 3, d: 2, cost: 2400, lvl: 5, decor: 11, layer: 'obj', zone: 'DJ', max: 1, hype: 12, tip: 1.3, tint: 1 },
     dj_arch:       { name: 'Neon arch stage', kind: 'dj', tier: 4, cat: 'DJ booths', w: 3, d: 2, cost: 5500, lvl: 7, decor: 19, layer: 'obj', zone: 'DJ', max: 1, hype: 16, tip: 1.5, tint: 1 },
     dj_halo:       { name: 'Halo main stage', kind: 'dj', tier: 5, cat: 'DJ booths', w: 4, d: 2, cost: 12000, lvl: 9, decor: 30, layer: 'obj', zone: 'DJ', max: 1, hype: 20, tip: 1.8, tint: 1 },
+    dj_boom:       { name: 'Giant boombox', good: 'More hype', kind: 'dj', tier: 1, cat: 'DJ booths', w: 3, d: 2, cost: 560, lvl: 2, decor: 3, layer: 'obj', zone: 'DJ', max: 1, hype: 7, tip: 1, tint: 1 },
+    dj_van:        { name: 'Party van', good: 'More hype', kind: 'dj', tier: 2, cat: 'DJ booths', w: 4, d: 2, cost: 1500, lvl: 4, decor: 9, layer: 'obj', zone: 'DJ', max: 1, hype: 12, tip: 1.12, tint: 1, stand: .62 },
+    dj_container:  { name: 'Warehouse container', good: 'More hype', kind: 'dj', tier: 3, cat: 'DJ booths', w: 4, d: 2, cost: 3100, lvl: 6, decor: 13, layer: 'obj', zone: 'DJ', max: 1, hype: 17, tip: 1.3, tint: 1 },
+    dj_prism:      { name: 'Mirror prism', good: 'Bigger floor tips', kind: 'dj', tier: 4, cat: 'DJ booths', w: 3, d: 2, cost: 6600, lvl: 8, decor: 23, layer: 'obj', zone: 'DJ', max: 1, hype: 14, tip: 1.65, tint: 1 },
+    dj_phoenix:    { name: 'Phoenix stage', good: 'The best sound', kind: 'dj', tier: 5, cat: 'DJ booths', w: 5, d: 2, cost: 17500, lvl: 11, decor: 42, layer: 'obj', zone: 'DJ', max: 1, hype: 26, tip: 1.95, tint: 1, stand: .28 },
     // VIP lounges. share = how many guests are VIPs, tip = what they leave in the lounge.
     // solid = tiles filled by built-in furniture. seats = [x, y, quarter turns], one per guest tile.
     vip_rope:      { name: 'Roped corner', kind: 'vip', tier: 1, cat: 'VIP lounges', w: 3, d: 3, cost: 1400, lvl: 3, decor: 5, layer: 'floor', zone: 'VIP', share: .12, tip: 1.5, tint: 1 },
@@ -29,27 +44,53 @@
     vip_booth:     { name: 'Private booth', kind: 'vip', tier: 3, cat: 'VIP lounges', w: 4, d: 4, cost: 6800, lvl: 7, decor: 20, layer: 'floor', zone: 'VIP', share: .24, tip: 2.8, tint: 1, solid: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1]], guest: [[1, 2], [2, 2], [0, 2], [3, 2]], seats: [[1, 0], [2, 0], [0, 1, 3], [3, 1, 1]] },
     vip_sky:       { name: 'Sky deck', kind: 'vip', tier: 4, cat: 'VIP lounges', w: 4, d: 4, cost: 12000, lvl: 8, decor: 28, layer: 'floor', zone: 'VIP', share: .3, tip: 3.8, tint: 1, raise: .3, solid: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [0, 2], [3, 1], [3, 2]], guest: [[1, 1], [2, 1], [1, 1], [1, 2], [2, 1], [2, 2]], seats: [[1, 0], [2, 0], [0, 1, 3], [0, 2, 3], [3, 1, 1], [3, 2, 1]] },
     vip_royal:     { name: 'Royal suite', kind: 'vip', tier: 5, cat: 'VIP lounges', w: 4, d: 4, cost: 20000, lvl: 10, decor: 40, layer: 'floor', zone: 'VIP', share: .38, tip: 5, tint: 1, raise: .2, solid: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [0, 2], [3, 1], [3, 2]], guest: [[2, 1], [1, 1], [1, 2], [2, 1], [2, 2]], seats: [[1.5, 0], [0, 1, 3], [0, 2, 3], [3, 1, 1], [3, 2, 1]] },
+    vip_tent:      { name: 'Desert tent', good: 'Bigger tips', kind: 'vip', tier: 1, cat: 'VIP lounges', w: 3, d: 3, cost: 1900, lvl: 4, decor: 9, layer: 'floor', zone: 'VIP', share: .1, tip: 2, tint: 1, solid: [[0, 0], [1, 0], [2, 0]], guest: [[0, 1], [1, 1], [2, 1]], seats: [[0, 0], [1, 0], [2, 0]] },
+    vip_karaoke:   { name: 'Karaoke room', good: 'Bigger tips', kind: 'vip', tier: 2, cat: 'VIP lounges', w: 4, d: 3, cost: 4200, lvl: 6, decor: 15, layer: 'floor', zone: 'VIP', share: .16, tip: 2.6, tint: 1, solid: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [0, 2]], guest: [[1, 1], [2, 1], [1, 1], [1, 2]], seats: [[1, 0], [2, 0], [0, 1, 3], [0, 2, 3]] },
+    vip_igloo:     { name: 'Glass igloo', good: 'More VIPs', kind: 'vip', tier: 3, cat: 'VIP lounges', w: 4, d: 4, cost: 7600, lvl: 8, decor: 24, layer: 'floor', zone: 'VIP', share: .32, tip: 2.5, tint: 1, solid: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [3, 1]], guest: [[1, 1], [2, 1], [1, 1], [2, 1]], seats: [[1, 0], [2, 0], [.35, 1, 3], [2.65, 1, 1]] },
+    vip_library:   { name: 'Whisky library', good: 'Biggest tips', kind: 'vip', tier: 4, cat: 'VIP lounges', w: 4, d: 3, cost: 13500, lvl: 9, decor: 32, layer: 'floor', zone: 'VIP', share: .25, tip: 4.8, tint: 1, solid: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [3, 1]], guest: [[1, 1], [2, 1], [0, 2], [3, 2]], seats: [[1, 0], [2, 0], [0, 1, 3], [3, 1, 1]] },
+    vip_yacht:     { name: 'Yacht deck', good: 'Most VIPs', kind: 'vip', tier: 5, cat: 'VIP lounges', w: 5, d: 4, cost: 26000, lvl: 11, decor: 52, layer: 'floor', zone: 'VIP', share: .46, tip: 4.8, tint: 1, raise: .24, solid: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [0, 1], [0, 2], [4, 1], [4, 2]], guest: [[1, 1], [2, 1], [3, 1], [1, 1], [1, 2], [3, 1], [3, 2]], seats: [[1, 0], [2, 0], [3, 0], [0, 1, 3], [0, 2, 3], [4, 1, 1], [4, 2, 1]] },
     // Sofas. tip = what seated guests leave, better ones also calm guests faster
     sofa_pallet:   { name: 'Pallet bench', kind: 'sofa', tier: 1, cat: 'Sofas', w: 2, d: 1, cost: 70, lvl: 1, decor: 1, layer: 'obj', tip: .6, tint: 1, guest: [[0, 1], [1, 1]], seats: [[0, 0], [1, 0]] },
     sofa:          { name: 'Chesterfield', kind: 'sofa', tier: 2, cat: 'Sofas', w: 2, d: 1, cost: 160, lvl: 1, decor: 3, layer: 'obj', tip: 1, tint: 1, guest: [[0, 1], [1, 1]], seats: [[0, 0], [1, 0]] },
     sofa_low:      { name: 'Low lounge', kind: 'sofa', tier: 3, cat: 'Sofas', w: 3, d: 1, cost: 520, lvl: 3, decor: 6, layer: 'obj', tip: 1.4, tint: 1, guest: [[0, 1], [1, 1], [2, 1]], seats: [[0, 0], [1, 0], [2, 0]] },
     sofa_corner:   { name: 'Velvet corner', kind: 'sofa', tier: 4, cat: 'Sofas', w: 3, d: 2, cost: 1500, lvl: 5, decor: 12, layer: 'obj', tip: 2, tint: 1, guest: [[0, 2], [1, 2], [2, 2], [3, 1]], seats: [[0, 1, 3], [.85, 0], [1.5, 0], [2.15, 0]] },
     sofa_shell:    { name: 'Golden shell', kind: 'sofa', tier: 5, cat: 'Sofas', w: 3, d: 1, cost: 3800, lvl: 8, decor: 22, layer: 'obj', tip: 3, tint: 1, guest: [[0, 1], [1, 1], [2, 1]], seats: [[.35, 0], [1, 0], [1.65, 0]] },
+    sofa_bean:     { name: 'Bean bags', good: 'Bigger tips', kind: 'sofa', tier: 1, cat: 'Sofas', w: 2, d: 1, cost: 110, lvl: 1, decor: 2, layer: 'obj', tip: .85, tint: 1, guest: [[0, 1], [1, 1]], seats: [[0, 0], [1, 0]] },
+    sofa_swing:    { name: 'Garden swing', good: 'Bigger tips', kind: 'sofa', tier: 2, cat: 'Sofas', w: 2, d: 1, cost: 260, lvl: 2, decor: 5, layer: 'obj', tip: 1.25, tint: 1, guest: [[0, 1], [1, 1]], seats: [[.1, 0], [.9, 0]] },
+    sofa_lips:     { name: 'Red lips', good: 'Bigger tips', kind: 'sofa', tier: 3, cat: 'Sofas', w: 2, d: 1, cost: 680, lvl: 4, decor: 9, layer: 'obj', tip: 1.75, tint: 1, guest: [[0, 1], [1, 1]], seats: [[.1, 0], [.9, 0]] },
+    sofa_island:   { name: 'Palm island', good: 'For a crowd', kind: 'sofa', tier: 4, cat: 'Sofas', w: 3, d: 3, cost: 2600, lvl: 6, decor: 20, layer: 'obj', tip: 1.8, tint: 1, guest: [[0, 3], [2, 3], [3, 0], [3, 2], [0, -1], [2, -1], [-1, 0], [-1, 2]], seats: [[.45, 2], [1.55, 2], [2, .45, 3], [2, 1.55, 3], [.45, 0, 2], [1.55, 0, 2], [0, .45, 1], [0, 1.55, 1]] },
+    sofa_cloud:    { name: 'Cloud nine', good: 'One more seat', kind: 'sofa', tier: 5, cat: 'Sofas', w: 4, d: 1, cost: 5200, lvl: 9, decor: 28, layer: 'obj', tip: 2.9, tint: 1, guest: [[0, 1], [1, 1], [2, 1], [3, 1]], seats: [[.2, 0], [1.05, 0], [1.95, 0], [2.8, 0]] },
     // Tables. Guests with a drink stand around them. open = fine to box in
     table_barrel:  { name: 'Beer barrel', kind: 'table', tier: 1, cat: 'Tables', w: 1, d: 1, cost: 30, lvl: 1, decor: 1, layer: 'obj', tip: .6, open: 1, guest: [[0, 1], [1, 0], [0, -1], [-1, 0]] },
     table:         { name: 'Cocktail table', kind: 'table', tier: 2, cat: 'Tables', w: 1, d: 1, cost: 60, lvl: 1, decor: 2, layer: 'obj', tip: 1, open: 1, guest: [[0, 1], [1, 0], [0, -1], [-1, 0]] },
     table_led:     { name: 'Glow cube', kind: 'table', tier: 3, cat: 'Tables', w: 1, d: 1, cost: 280, lvl: 3, decor: 5, layer: 'obj', tip: 1.5, open: 1, tint: 1, guest: [[0, 1], [1, 0], [0, -1], [-1, 0]] },
     table_fire:    { name: 'Fire table', kind: 'table', tier: 4, cat: 'Tables', w: 1, d: 1, cost: 900, lvl: 5, decor: 10, layer: 'obj', tip: 2.2, open: 1, tint: 1, guest: [[0, 1], [1, 0], [0, -1], [-1, 0]] },
     table_crystal: { name: 'Crystal table', kind: 'table', tier: 5, cat: 'Tables', w: 1, d: 1, cost: 2400, lvl: 7, decor: 18, layer: 'obj', tip: 3.2, open: 1, tint: 1, guest: [[0, 1], [1, 0], [0, -1], [-1, 0]] },
+    table_reel:    { name: 'Cable reel', good: 'Bigger tips', kind: 'table', tier: 1, cat: 'Tables', w: 1, d: 1, cost: 45, lvl: 1, decor: 2, layer: 'obj', tip: .75, open: 1, tint: 1, guest: [[0, 1], [1, 0], [0, -1], [-1, 0]] },
+    table_long:    { name: 'Long high table', good: 'For a crowd', kind: 'table', tier: 2, cat: 'Tables', w: 3, d: 1, cost: 190, lvl: 2, decor: 4, layer: 'obj', tip: 1, open: 1, tint: 1, guest: [[0, 1], [1, 1], [2, 1], [3, 0], [0, -1], [1, -1], [2, -1], [-1, 0]] },
+    table_record:  { name: 'Record table', good: 'Bigger tips', kind: 'table', tier: 3, cat: 'Tables', w: 1, d: 1, cost: 380, lvl: 4, decor: 7, layer: 'obj', tip: 1.75, open: 1, tint: 1, guest: [[0, 1], [1, 0], [0, -1], [-1, 0]] },
+    table_fish:    { name: 'Goldfish table', good: 'Bigger tips', kind: 'table', tier: 4, cat: 'Tables', w: 1, d: 1, cost: 1200, lvl: 6, decor: 14, layer: 'obj', tip: 2.6, open: 1, tint: 1, guest: [[0, 1], [1, 0], [0, -1], [-1, 0]] },
+    table_fizz:    { name: 'Champagne fountain', good: 'For a crowd', kind: 'table', tier: 5, cat: 'Tables', w: 2, d: 2, cost: 5400, lvl: 9, decor: 34, layer: 'obj', tip: 3.4, open: 1, tint: 1, guest: [[0, 2], [1, 2], [2, 0], [2, 1], [0, -1], [1, -1], [-1, 0], [-1, 1]] },
     // Plants. calm = patience given back to guests standing nearby
     plant_fern:    { name: 'Potted fern', kind: 'plant', tier: 1, cat: 'Plants', w: 1, d: 1, cost: 35, lvl: 1, decor: 1, layer: 'obj', calm: 1, tint: 1 },
     plant:         { name: 'Uplit palm', kind: 'plant', tier: 2, cat: 'Plants', w: 1, d: 1, cost: 80, lvl: 1, decor: 2, layer: 'obj', calm: 2, tint: 1 },
     plant_monstera:{ name: 'Giant monstera', kind: 'plant', tier: 3, cat: 'Plants', w: 1, d: 1, cost: 300, lvl: 3, decor: 6, layer: 'obj', calm: 3, tint: 1 },
     plant_cactus:  { name: 'Neon cactus', kind: 'plant', tier: 4, cat: 'Plants', w: 1, d: 1, cost: 900, lvl: 5, decor: 12, layer: 'obj', calm: 4, tint: 1 },
     plant_blossom: { name: 'Blossom tree', kind: 'plant', tier: 5, cat: 'Plants', w: 1, d: 1, cost: 2600, lvl: 7, decor: 22, layer: 'obj', calm: 5, tint: 1 },
-    wc:       { name: 'Restroom', tier: 1, cat: 'Restrooms', w: 2, d: 2, cost: 300, lvl: 1, decor: 0, layer: 'obj', zone: 'Restroom', visit: 4, fee: 1, guest: [[0, 2], [1, 2]] },
+    plant_snake:   { name: 'Snake plant', good: 'Calms more', kind: 'plant', tier: 1, cat: 'Plants', w: 1, d: 1, cost: 55, lvl: 1, decor: 1, layer: 'obj', calm: 1.5, tint: 1 },
+    plant_bamboo:  { name: 'Bamboo screen', good: 'Divides the room', kind: 'plant', tier: 2, cat: 'Plants', w: 2, d: 1, cost: 190, lvl: 2, decor: 5, layer: 'obj', calm: 2.5, tint: 1 },
+    plant_bonsai:  { name: 'Old bonsai', good: 'Calms more', kind: 'plant', tier: 3, cat: 'Plants', w: 1, d: 1, cost: 440, lvl: 4, decor: 9, layer: 'obj', calm: 3.5, tint: 1 },
+    plant_lotus:   { name: 'Lotus pond', good: 'More luxury', kind: 'plant', tier: 4, cat: 'Plants', w: 2, d: 2, cost: 1500, lvl: 6, decor: 20, layer: 'obj', calm: 4.5, tint: 1 },
+    plant_willow:  { name: 'Willow of light', good: 'Calms most', kind: 'plant', tier: 5, cat: 'Plants', w: 2, d: 2, cost: 5200, lvl: 9, decor: 38, layer: 'obj', calm: 7, tint: 1 },
+    // Restrooms. visit = seconds a guest needs, fee = what the attendant earns. One stall per guest tile.
+    wc:       { name: 'Restroom', kind: 'wc', tier: 1, cat: 'Restrooms', w: 2, d: 2, cost: 300, lvl: 1, decor: 0, layer: 'obj', zone: 'Restroom', visit: 4, fee: 1, guest: [[0, 2], [1, 2]] },
+    wc_row:   { name: 'Festival cabins', good: 'Most stalls', kind: 'wc', tier: 2, cat: 'Restrooms', w: 4, d: 1, cost: 750, lvl: 3, decor: 1, layer: 'obj', zone: 'Restroom', visit: 4.5, fee: 1, tint: 1, guest: [[0, 1], [1, 1], [2, 1], [3, 1]] },
+    wc_neon:  { name: 'Selfie washroom', good: 'Short waits', kind: 'wc', tier: 3, cat: 'Restrooms', w: 3, d: 2, cost: 2000, lvl: 5, decor: 10, layer: 'obj', zone: 'Restroom', visit: 3, fee: 3, tint: 1, guest: [[0, 2], [1, 2], [2, 2]] },
+    wc_gold:  { name: 'Golden powder room', good: 'Earns the most', kind: 'wc', tier: 5, cat: 'Restrooms', w: 3, d: 2, cost: 7000, lvl: 9, decor: 28, layer: 'obj', zone: 'Restroom', visit: 2.5, fee: 9, tint: 1, guest: [[0, 2], [1, 2], [2, 2]] },
     speaker:  { name: 'Speaker stack', kind: 'speaker', tier: 1, cat: 'Decor', w: 1, d: 1, cost: 180, lvl: 2, decor: 3, layer: 'obj', hype: 2, tip: 1.02, step: .02, tint: 1 },
     speaker_line: { name: 'Line array', kind: 'speaker', tier: 2, cat: 'Decor', w: 1, d: 1, cost: 1300, lvl: 5, decor: 10, layer: 'obj', hype: 5, tip: 1.05, step: .03, tint: 1 },
+    speaker_horn: { name: 'Wooden horns', kind: 'speaker', tier: 3, cat: 'Decor', w: 1, d: 1, cost: 2600, lvl: 7, decor: 17, layer: 'obj', hype: 6, tip: 1.08, step: .03, tint: 1 },
+    speaker_wall: { name: 'Wall of bass', kind: 'speaker', tier: 4, cat: 'Decor', w: 3, d: 1, cost: 5600, lvl: 9, decor: 26, layer: 'obj', hype: 11, tip: 1.11, step: .04, tint: 1 },
     // Standing decor
     d_rope:   { name: 'Rope posts', tier: 1, cat: 'Decor', w: 2, d: 1, cost: 60, lvl: 1, decor: 2, layer: 'obj', tint: 1 },
     d_hedge:  { name: 'Box hedge', tier: 1, cat: 'Decor', w: 2, d: 1, cost: 110, lvl: 1, decor: 2, layer: 'obj', tint: 1, designs: ['Fairy lights', 'Roses', 'Plain'] },
@@ -74,6 +115,14 @@
     statue:   { name: 'Black marble bust', tier: 5, cat: 'Decor', w: 2, d: 2, cost: 3000, lvl: 10, decor: 30, layer: 'obj' },
     d_gem:    { name: 'Floating diamond', tier: 5, cat: 'Decor', w: 1, d: 1, cost: 5000, lvl: 8, decor: 36, layer: 'obj', tint: 1 },
     d_car:    { name: 'Show car', tier: 5, cat: 'Decor', w: 4, d: 2, cost: 9000, lvl: 9, decor: 54, layer: 'obj', tint: 1 },
+    d_surf:   { name: 'Surfboards', tier: 1, cat: 'Decor', w: 1, d: 1, cost: 170, lvl: 1, decor: 3, layer: 'obj', tint: 1 },
+    d_vend:   { name: 'Vending machine', tier: 2, cat: 'Decor', w: 1, d: 1, cost: 460, lvl: 3, decor: 7, layer: 'obj', tint: 1 },
+    d_ledtree:{ name: 'Tree of lights', tier: 2, cat: 'Decor', w: 1, d: 1, cost: 640, lvl: 3, decor: 9, layer: 'obj', tint: 1 },
+    d_moon:   { name: 'Selfie moon', tier: 3, cat: 'Decor', w: 2, d: 1, cost: 1250, lvl: 4, decor: 14, layer: 'obj', tint: 1 },
+    d_robot:  { name: 'Tin robot', tier: 3, cat: 'Decor', w: 1, d: 1, cost: 1400, lvl: 5, decor: 15, layer: 'obj', tint: 1 },
+    d_bottle: { name: 'Giant champagne', tier: 4, cat: 'Decor', w: 1, d: 1, cost: 2300, lvl: 7, decor: 22, layer: 'obj', tint: 1 },
+    d_moto:   { name: 'Café racer', tier: 4, cat: 'Decor', w: 3, d: 1, cost: 3400, lvl: 8, decor: 29, layer: 'obj', tint: 1 },
+    d_helix:  { name: 'Helix of light', tier: 5, cat: 'Decor', w: 1, d: 1, cost: 6400, lvl: 9, decor: 42, layer: 'obj', tint: 1 },
     // On the wall
     w_sconce: { name: 'Wall lamps', tier: 1, cat: 'Wall decor', w: 1, d: 1, cost: 90, lvl: 1, decor: 2, layer: 'wall', tint: 1, designs: ['Up and down', 'Globe', 'Candles'] },
     w_art:    { name: 'Framed art', tier: 1, cat: 'Wall decor', w: 2, d: 1, cost: 160, lvl: 1, decor: 3, layer: 'wall', tint: 1, designs: ['Sunset', 'Waves', 'Blocks', 'Splash', 'Skyline', 'Portrait', 'Rings', 'Jungle'] },
@@ -90,6 +139,11 @@
     w_fire:   { name: 'Glass fireplace', tier: 4, cat: 'Wall decor', w: 3, d: 1, cost: 2800, lvl: 7, decor: 25, layer: 'wall', tint: 1 },
     w_screen: { name: 'Video wall', tier: 5, cat: 'Wall decor', w: 4, d: 1, cost: 4400, lvl: 7, decor: 32, layer: 'wall', tint: 1, designs: ['Waves', 'Bars', 'Plasma', 'Tunnel', 'Equaliser'] },
     w_portal: { name: 'Infinity portal', tier: 5, cat: 'Wall decor', w: 2, d: 1, cost: 5600, lvl: 8, decor: 38, layer: 'wall', tint: 1 },
+    w_poster: { name: 'Gig posters', tier: 1, cat: 'Wall decor', w: 2, d: 1, cost: 120, lvl: 1, decor: 3, layer: 'wall', tint: 1, designs: ['Three in a row', 'Pasted up'] },
+    w_clock:  { name: 'Neon clock', tier: 2, cat: 'Wall decor', w: 2, d: 1, cost: 520, lvl: 3, decor: 8, layer: 'wall', tint: 1 },
+    w_guitar: { name: 'Guitar wall', tier: 3, cat: 'Wall decor', w: 3, d: 1, cost: 1100, lvl: 4, decor: 13, layer: 'wall', tint: 1 },
+    w_dragon: { name: 'Neon dragon', tier: 4, cat: 'Wall decor', w: 4, d: 1, cost: 3200, lvl: 7, decor: 28, layer: 'wall', tint: 1 },
+    w_water:  { name: 'Waterfall', tier: 5, cat: 'Wall decor', w: 3, d: 1, cost: 5000, lvl: 8, decor: 36, layer: 'wall', tint: 1 },
     // From the ceiling
     c_balloons:{ name: 'Party balloons', tier: 1, cat: 'Ceiling', w: 2, d: 2, cost: 80, lvl: 1, decor: 2, layer: 'ceil', tint: 1 },
     c_lantern:{ name: 'Paper lanterns', tier: 1, cat: 'Ceiling', w: 2, d: 2, cost: 200, lvl: 1, decor: 4, layer: 'ceil', tint: 1 },
@@ -100,6 +154,11 @@
     c_balls:  { name: 'Mirror ball cluster', tier: 3, cat: 'Ceiling', w: 2, d: 2, cost: 1600, lvl: 5, decor: 16, layer: 'ceil', tint: 1 },
     c_crystal:{ name: 'Crystal chandelier', tier: 4, cat: 'Ceiling', w: 2, d: 2, cost: 3200, lvl: 7, decor: 27, layer: 'ceil', tint: 1 },
     c_orbs:   { name: 'Dancing orbs', tier: 5, cat: 'Ceiling', w: 4, d: 4, cost: 6800, lvl: 9, decor: 42, layer: 'ceil', tint: 1 },
+    c_vinyl:  { name: 'Record mobile', tier: 1, cat: 'Ceiling', w: 2, d: 2, cost: 160, lvl: 1, decor: 3, layer: 'ceil', tint: 1 },
+    c_brolly: { name: 'Upside-down umbrellas', tier: 2, cat: 'Ceiling', w: 3, d: 2, cost: 560, lvl: 2, decor: 8, layer: 'ceil', tint: 1 },
+    c_grid:   { name: 'Neon ceiling', tier: 3, cat: 'Ceiling', w: 4, d: 4, cost: 1900, lvl: 5, decor: 18, layer: 'ceil', tint: 1 },
+    c_meteor: { name: 'Meteor shower', tier: 4, cat: 'Ceiling', w: 3, d: 3, cost: 3600, lvl: 7, decor: 29, layer: 'ceil', tint: 1 },
+    c_ufo:    { name: 'Flying saucer', tier: 5, cat: 'Ceiling', w: 3, d: 3, cost: 7800, lvl: 10, decor: 46, layer: 'ceil', tint: 1 },
     // Rugs and floor lights. raise = how high they sit
     r_round:  { name: 'Round rug', tier: 1, cat: 'Rugs', w: 2, d: 2, cost: 70, lvl: 1, decor: 2, layer: 'floor', raise: .02, tint: 1, designs: ['Rings', 'Flower', 'Plain'] },
     r_runner: { name: 'Runner', tier: 1, cat: 'Rugs', w: 1, d: 3, cost: 90, lvl: 1, decor: 2, layer: 'floor', raise: .02, tint: 1, designs: ['Gold trim', 'Stripes', 'Checks'] },
@@ -108,19 +167,28 @@
     r_lights: { name: 'Light path', tier: 3, cat: 'Rugs', w: 1, d: 3, cost: 800, lvl: 4, decor: 10, layer: 'floor', raise: .02, tint: 1 },
     r_name:   { name: 'Name in lights', tier: 3, cat: 'Rugs', w: 4, d: 2, cost: 1400, lvl: 5, decor: 16, layer: 'floor', raise: .01, tint: 1, words: 16, text: '' },
     r_pond:   { name: 'Glass koi pond', tier: 5, cat: 'Rugs', w: 3, d: 3, cost: 5400, lvl: 8, decor: 38, layer: 'floor', raise: .06, tint: 1 },
+    r_shape:  { name: 'Shaped rug', tier: 2, cat: 'Rugs', w: 2, d: 2, cost: 300, lvl: 2, decor: 5, layer: 'floor', raise: .02, tint: 1, designs: ['Heart', 'Star', 'Cloud', 'Flame'] },
+    r_piano:  { name: 'Floor piano', tier: 3, cat: 'Rugs', w: 4, d: 1, cost: 1600, lvl: 5, decor: 17, layer: 'floor', raise: .03, tint: 1 },
+    r_lava:   { name: 'Lava glass', tier: 4, cat: 'Rugs', w: 3, d: 2, cost: 3000, lvl: 7, decor: 27, layer: 'floor', raise: .04, tint: 1 },
     // Games. fee = what one turn costs a guest, visit = seconds it takes
     g_juke:   { name: 'Jukebox', kind: 'game', tier: 1, cat: 'Games', w: 1, d: 1, cost: 240, lvl: 1, decor: 3, layer: 'obj', fee: 3, visit: 6, tint: 1, guest: [[0, 1]] },
     g_arcade: { name: 'Arcade machine', kind: 'game', tier: 2, cat: 'Games', w: 1, d: 1, cost: 520, lvl: 2, decor: 5, layer: 'obj', fee: 6, visit: 9, tint: 1, guest: [[0, 1]] },
     g_pool:   { name: 'Pool table', kind: 'game', tier: 3, cat: 'Games', w: 3, d: 2, cost: 1300, lvl: 4, decor: 9, layer: 'obj', fee: 7, visit: 13, tint: 1, open: 1, guest: [[0, 2], [2, 2], [-1, 1], [3, 0], [1, -1]] },
     g_photo:  { name: 'Photo booth', kind: 'game', tier: 4, cat: 'Games', w: 2, d: 1, cost: 2800, lvl: 6, decor: 14, layer: 'obj', fee: 12, visit: 7, tint: 1, guest: [[0, 1], [1, 1]] },
     g_dance:  { name: 'Dance machine', kind: 'game', tier: 5, cat: 'Games', w: 2, d: 2, cost: 6200, lvl: 8, decor: 22, layer: 'obj', fee: 20, visit: 12, tint: 1, moves: 1, guest: [[0, 2], [1, 2]] },
+    g_darts:  { name: 'Darts', kind: 'game', tier: 1, cat: 'Games', w: 1, d: 1, cost: 210, lvl: 1, decor: 2, layer: 'obj', fee: 4, visit: 9, tint: 1, guest: [[0, 1]] },
+    g_pinball:{ name: 'Pinball', kind: 'game', tier: 2, cat: 'Games', w: 1, d: 1, cost: 680, lvl: 3, decor: 6, layer: 'obj', fee: 7, visit: 9, tint: 1, guest: [[0, 1]] },
+    g_foos:   { name: 'Table football', good: 'For four', kind: 'game', tier: 2, cat: 'Games', w: 2, d: 1, cost: 900, lvl: 3, decor: 6, layer: 'obj', fee: 5, visit: 11, tint: 1, open: 1, guest: [[0, 1], [1, 1], [0, -1], [1, -1]] },
+    g_claw:   { name: 'Claw machine', kind: 'game', tier: 3, cat: 'Games', w: 1, d: 1, cost: 1500, lvl: 5, decor: 10, layer: 'obj', fee: 11, visit: 8, tint: 1, guest: [[0, 1]] },
+    g_hockey: { name: 'Air hockey', good: 'For four', kind: 'game', tier: 4, cat: 'Games', w: 3, d: 2, cost: 3600, lvl: 7, decor: 16, layer: 'obj', fee: 12, visit: 11, tint: 1, open: 1, guest: [[-1, 0], [-1, 1], [3, 0], [3, 1]] },
+    g_karaoke:{ name: 'Karaoke stage', good: 'For three', kind: 'game', tier: 5, cat: 'Games', w: 3, d: 2, cost: 8200, lvl: 10, decor: 30, layer: 'obj', fee: 24, visit: 14, tint: 1, moves: 1, guest: [[0, 2], [1, 2], [2, 2]] },
   };
   // ---------- upgrade levels ----------
   // Every model has its own level, shared by all pieces of that model. There is no top level:
   // each one takes longer and costs more than the one before.
   // Minutes for the first upgrade of the simplest model. Better models take longer.
   const UP = { bar: 30, dj: 30, dance: 30, vip: 40, sofa: 20, table: 10, plant: 10, speaker: 20, wc: 20, game: 20, act: 15, decor: 10 };
-  const groupOf = id => ITEMS[id].kind || (id === 'wc' ? 'wc' : 'decor');
+  const groupOf = id => ITEMS[id].kind || 'decor';
   const upTime = (id, L) => UP[groupOf(id)] * (1 + (ITEMS[id].tier - 1) * .5) * L;
   const upCost = (id, L) => Math.max(10, ITEMS[id].cost * .4 * Math.pow(L, 1.5));
   // Minutes one ad takes off: half an hour, or a fifth of a long upgrade, so five ads always finish it.
@@ -138,7 +206,7 @@
     else if (g === 'speaker') { o.hype = i.hype + n; o.tip = r2(i.tip + i.step * n); }
     else if (g === 'act') o.hype = i.hype + n * .5;
     else if (g === 'game') { o.fee = i.fee + Math.max(1, Math.round(i.fee * .2)) * n; o.visit = Math.round(i.visit * 10 / (1 + .04 * n)) / 10; }
-    else if (g === 'wc') { o.visit = Math.round(40 / (1 + .12 * n)) / 10; o.fee = i.fee + n; }
+    else if (g === 'wc') { o.visit = Math.round(i.visit * 10 / (1 + .12 * n)) / 10; o.fee = i.fee + Math.max(1, Math.round(i.fee * .3)) * n; }
     return o;
   }
   // The same as lines of text for the upgrade panel: [label, value]

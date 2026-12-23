@@ -3,7 +3,7 @@
   const T = THREE, lin = (c, k = 1) => new T.Color(c).convertSRGBToLinear().multiplyScalar(k);
   const NOISE = '\n#ifndef NOISE\n#define NOISE\nfloat hash(vec2 q){ vec3 p = fract(vec3(q.xyx) * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\n' +
     'float noise(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }\n#endif\n';
-  const HEAD = 'uniform float t, on, S, uRef; uniform vec3 A, B; uniform sampler2D tRef; varying vec2 p; varying vec4 vRef; varying vec3 vV;\n' + NOISE;
+  const HEAD = 'uniform float t, on, S, Z, uRef; uniform vec3 A, B; uniform sampler2D tRef; varying vec2 p; varying vec4 vRef; varying vec3 vV;\n' + NOISE;
   const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; };
   const radial = canvas(128, 128, x => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.3, '#8f8f8f'); g.addColorStop(.65, '#2e2e2e'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
   // Adds code to a standard material just before it is lit. vW is the world position. In the second part, tRef at vRef is the mirrored room.
@@ -35,13 +35,13 @@
       float s1 = pow(max(dot(R, normalize(vec3(-.5, .75, .35))), 0.), 14.), s2 = pow(max(dot(R, normalize(vec3(.75, .5, -.45))), 0.), 9.), fr = pow(1. - max(dot(n, V), 0.), 3.);
       c = A * (.05 + .16 * h * h) + mix(A, vec3(1.), .35) * s1 * 1.5 + B * s2 * .55 + A * fr * .5; k = .42;`,
   };
-  const VS = 'uniform mat4 uTex; uniform float S; varying vec2 p; varying vec4 vRef; varying vec3 vV; void main(){ p = uv * S; vec4 w = modelMatrix * vec4(position, 1.); vRef = uTex * w; vec3 v = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); vV = v * mat3(modelMatrix); gl_Position = projectionMatrix * viewMatrix * w; }';
+  const VS = 'uniform mat4 uTex; uniform float S, Z; varying vec2 p; varying vec4 vRef; varying vec3 vV; void main(){ p = uv * vec2(S, Z); vec4 w = modelMatrix * vec4(position, 1.); vRef = uTex * w; vec3 v = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); vV = v * mat3(modelMatrix); gl_Position = projectionMatrix * viewMatrix * w; }';
   const own = m => { m.userData.own = true; return m; };
-  function floor(id, size, A, B, ref) {
-    const S = size - .12, un = { t: { value: 3.2 }, on: { value: ref ? 1 : 1.7 }, S: { value: S }, A: { value: lin(A) }, B: { value: lin(B) }, ...(ref || { tRef: { value: null }, uTex: { value: new T.Matrix4() }, uRef: { value: 0 } }) };
+  function floor(id, size, A, B, ref, deep = size) {
+    const S = size - .12, Z = deep - .12, un = { t: { value: 3.2 }, on: { value: ref ? 1 : 1.7 }, S: { value: S }, Z: { value: Z }, A: { value: lin(A) }, B: { value: lin(B) }, ...(ref || { tRef: { value: null }, uTex: { value: new T.Matrix4() }, uRef: { value: 0 } }) };
     const m = new T.ShaderMaterial({ toneMapped: false, uniforms: un, vertexShader: VS, fragmentShader: HEAD + `void main(){ vec3 c = vec3(0.); float k = 0.; ${FLOOR[id]}\n c *= .35 + .65 * on; if (uRef > .5) c += min(texture2D(tRef, vRef.xy / vRef.w).rgb, vec3(1.6)) * k; gl_FragColor = vec4(c, 1.);\n#include <encodings_fragment>\n}` });
     // uv runs with local x and z, so patterns and view direction share one set of axes
-    const g = new T.PlaneGeometry(S, S).rotateX(-Math.PI / 2), uv = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < 4; i++) uv.setXY(i, P.getX(i) / S + .5, P.getZ(i) / S + .5);
+    const g = new T.PlaneGeometry(S, Z).rotateX(-Math.PI / 2), uv = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < 4; i++) uv.setXY(i, P.getX(i) / S + .5, P.getZ(i) / Z + .5);
     const q = own(new T.Mesh(g, m)); q.position.y = .068; return q;
   }
   // What LED walls show. q = position 0..1, c0 = position from the middle, r and a = distance and angle, v = a slow blend of the two colours
@@ -62,7 +62,7 @@
   // Adds the animated parts of an item to its group and returns them.
   function dress(g, id, u, ref) {
     const it = D.ITEMS[id], out = {};
-    if (FLOOR[id]) g.add(out.floor = floor(id, it.w, u.A, u.B, ref));
+    if (FLOOR[id]) g.add(out.floor = floor(id, it.w, u.A, u.B, ref, it.d));
     if (id === 'dj_club') { g.add(out.screen = screen(2.86, 1.9, u.A, u.B)); out.screen.position.set(0, 1.2, -.89); }
     if (id === 'dj_halo') { g.add(out.screen = screen(3.5, 1.9, u.A, u.B, 1)); out.screen.position.set(0, 1.35, -.86); }
     if (id === 'table_fire') { // two nested flames, their own mesh so they can flicker
@@ -72,5 +72,5 @@
     out.move = []; if (root.Decor && Decor.LIVE[id]) Decor.LIVE[id](g, u, out, ref);
     return out;
   }
-  root.Surfaces = { dress, lin, canvas, radial, mirror, floor, screen, own, NOISE };
+  root.Surfaces = { FLOOR, SHOWS, dress, lin, canvas, radial, mirror, floor, screen, own, NOISE };
 })(this);

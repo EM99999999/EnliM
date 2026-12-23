@@ -119,7 +119,7 @@
       for (const o of sim.items) {
         const it = ITEMS[o.id], u = this.looks(o), g = furniture(o.id, u), extra = Surfaces.dress(g, o.id, u, this.uRef), [x, z] = this.mid(o); g.position.set(x, it.layer === 'obj' && this.level(sim, o.x, o.y, [o.x, o.y]) || 0, z); g.rotation.y = -o.r * Math.PI / 2; g.userData.uid = o.uid; g.visible = !(this.ghost && this.ghost.hide === o.uid);
         if (it.kind === 'dance') this.floors.push({ g, m: extra.floor });
-        if (it.kind === 'dj') { const p = person({ skin: 1, hair: '#0c0a0c', hs: 'short', fit: 'shirt', top: '#121116', bot: '#121116', acc: 'phones' }); p.position.set(0, it.tier > 4 ? .28 : 0, -.42); g.add(p); this.djs.push({ p, g, u, tier: it.tier, screen: extra.screen }); }
+        if (it.kind === 'dj') { const p = person({ skin: 1, hair: '#0c0a0c', hs: 'short', fit: 'shirt', top: '#121116', bot: '#121116', acc: 'phones' }); p.position.set(0, it.stand !== undefined ? it.stand : it.tier > 4 ? .28 : 0, -.42); g.add(p); this.djs.push({ p, g, u, tier: it.tier, screen: extra.screen }); }
         this.moves.push(...extra.move); for (const p of extra.act || []) this.acts.push({ p, id: o.uid }); if (it.layer === 'ceil' || it.layer === 'wall') g.children[0].castShadow = false;
         if (o.id === 'ball') { this.balls.push(g); this.moves.push(t => { g.children[0].rotation.y = t * .25; }); } if (o.id === 'c_balls') this.balls.push(g); if (o.id === 'flamingo') this.flames.push(g.children[0]); if (extra.flame) this.flames.push(extra.flame);
         const rank = D.rankOf(sim.lvOf(o.id)); if (rank && it.kind) { const r = Models.trim(it.w, it.d, rank); if (it.raise) r.position.y = .001; g.add(r); }

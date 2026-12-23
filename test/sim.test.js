@@ -259,3 +259,26 @@ test('several designs can be tried together', () => {
 test('the avatar takes any colour, but never anything else', () => {
   const s = new Sim({ v: 4, avatar: { hair: '#2ec4b6', top: 'red', bot: '#ABCDEF' } }); assert.equal(s.avatar.hair, '#2ec4b6'); assert.equal(s.avatar.top, '#7d1022'); assert.equal(s.avatar.bot, '#abcdef');
 });
+
+// ---------- the bigger shop ----------
+test('every kind of piece comes in many models, and a dearer one is always better at something', () => {
+  const by = {}; for (const id in D.ITEMS) { const i = D.ITEMS[id]; (by[i.kind || i.cat] = by[i.kind || i.cat] || []).push([id, i]); }
+  for (const k of ['bar', 'dance', 'dj', 'vip', 'sofa', 'table', 'plant', 'game']) assert.ok(by[k].length >= 10, k); assert.ok(by.wc.length >= 4); assert.ok(by.speaker.length >= 4); assert.ok(Object.keys(D.ITEMS).length >= 160);
+  const good = i => [i.menu, i.speed, i.store, i.tip, i.hype, i.share, i.calm, i.fee, i.decor, i.guest && i.guest.length, i.kind === 'dance' && i.w * i.d, i.visit && -i.visit, -i.w * i.d].map(v => v || 0);
+  for (const k of ['bar', 'dance', 'dj', 'vip', 'sofa', 'table', 'plant', 'wc', 'game', 'speaker']) for (const [a, A] of by[k]) { const five = by[k].filter(([, i]) => i.tier === A.tier).length; assert.ok(five >= 1); for (const [b, B] of by[k]) if (B.cost > A.cost) { const x = good(A), y = good(B); assert.ok(y.some((v, i) => v > x[i]), `${b} costs more than ${a} but is better at nothing`); assert.ok(B.lvl >= A.lvl, `${b} comes before the cheaper ${a}`); } }
+});
+test('guests can reach every place at a piece, whichever way it is turned', () => {
+  for (const id in D.ITEMS) { const i = D.ITEMS[id]; if (!i.guest) continue; for (let r = 0; r < 4; r++) { const g = new Grid(), o = { uid: 1, id, x: 7, y: 7, r }; g.rebuild([o], 20); for (const [x, y] of anchors(o)) assert.ok(g.walk(x, y) && g.path(1, 19, x, y), `${id} turned ${r}: ${x},${y}`); } if (i.seats) assert.equal(i.seats.length, i.guest.length, id); }
+});
+const USED = { bar: g => g.state === 'waitDrink' || g.drink, sofa: g => g.sit, table: g => g.state === 'table', wc: g => g.state === 'wc', game: g => g.state === 'game', vip: g => g.sit };
+for (const kind of Object.keys(USED)) test(`every model works with guests: ${kind}`, () => {
+  for (const id in D.ITEMS) { if (D.ITEMS[id].kind !== kind || kind === 'vip' && !D.ITEMS[id].seats) continue;
+    const base = [['bar', 0, 0, 0], ['dj', 7, 0, 0], ['dance', 8, 4, 0]].filter(b => D.ITEMS[b[0]].kind !== kind), s = new Sim({ v: 2, cash: 1e5, level: 20, room: 3, goal: 99, staff: [{ role: 'bartender', skillLevel: 5 }], items: base.concat([[id, kind === 'bar' ? 0 : 10, kind === 'bar' ? 0 : 11, 0]]).map(([itemID, gridX, gridY, rotation]) => ({ itemID, gridX, gridY, rotation })) }, { rng: seeded(5) });
+    const o = s.items.find(k => k.id === id); assert.ok(o, id + ' is placed'); let used = 0, bad = 0;
+    for (let i = 0; i < 20 * 400 && !used; i++) { s.step(.05); s.events.length = 0; s.stock = s.maxStock; for (const g of s.guests) { if (g.claimUid === o.uid || kind === 'bar' && g.ticket) { if (USED[kind](g)) used++; } if (g.state !== 'queue' && g.y < s.grid.size - .01 && !g.sit && !s.grid.walk(Math.floor(g.x), Math.floor(g.y))) bad++; if (kind === 'wc' && i > 900 && g.state === 'idle') g.bladder = Math.max(g.bladder, 80); } }
+    assert.ok(used, `nobody used ${id}`); assert.equal(bad, 0, `walked through ${id}`); }
+});
+test('restrooms earn what their model says, and the one from old saves still works', () => {
+  const s = new Sim({ v: 2, cash: 1e5, level: 20, room: 2, goal: 99, items: [{ itemID: 'wc', gridX: 3, gridY: 3, rotation: 0 }, { itemID: 'wc_gold', gridX: 9, gridY: 3, rotation: 0 }] }); assert.ok(s.has('wc')); assert.equal(s.kind('wc').length, 2); assert.equal(s.freeAnchors('wc').length, 5);
+  assert.equal(D.atLevel('wc', 1).visit, 4); assert.equal(D.atLevel('wc', 1).fee, 1); assert.equal(D.atLevel('wc', 3).fee, 3); assert.equal(D.atLevel('wc_gold', 1).fee, 9); assert.ok(D.atLevel('wc_gold', 4).visit < 2.5); assert.equal(D.groupOf ? D.groupOf('wc_neon') : 'wc', 'wc');
+});

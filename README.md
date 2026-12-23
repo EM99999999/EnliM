@@ -9,6 +9,7 @@ A 3D nightclub management game for the browser. Open `index.html` to play; there
 | `js/sim.js` | Guest and staff state machines, ticket queue, half-second economy tick, upgrades, managers, time away, save and load |
 | `js/models.js`, `js/people.js`, `js/city.js` | 3D models of the furniture, the guests and staff, and the street with its skyline |
 | `js/decor.js` | Models of the decoration: standing pieces, wall and ceiling pieces, rugs, games |
+| `js/more.js` | The second line of models: more bars, floors, DJ booths, lounges, sofas, tables, plants, restrooms, decoration and games |
 | `js/style.js` | The look of the room: walls, floors, wall lights, sign, entrance, carpet, uniforms |
 | `js/view.js` | Scene, camera, picking, builders at work, pictures for the menus (three.js r128 in `vendor/`) |
 | `js/surfaces.js` | Animated dance floors and LED walls (shaders) |
@@ -21,11 +22,15 @@ The screen: full-screen club, status and "next step" cards at the top, tips butt
 
 ## Furniture
 
-Bars, DJ booths, dance floors, VIP lounges, sofas, tables and plants are models you buy, from cheap to premium. Each is an entry in `ITEMS` with its own look, price, unlock level and earnings (`tip`, `menu`, `speed`, `store`). To add one, add an entry there and a model of the same name in `js/models.js`. `TINTS` are the ready colours; any other colour can be mixed. A piece with `designs` comes in several versions, and one with `words` shows a text of the player's own.
+Bars, DJ booths, dance floors, VIP lounges, sofas, tables and plants are models you buy, from cheap to premium. Each is an entry in `ITEMS` with its own look, price, unlock level and earnings (`tip`, `menu`, `speed`, `store`). To add one, add an entry there and a model of the same name in `js/models.js` or `js/more.js`. `TINTS` are the ready colours; any other colour can be mixed. A piece with `designs` comes in several versions, and one with `words` shows a text of the player's own.
 
-Decoration works the same way, with the model in `js/decor.js`. `layer` says where a piece goes: `obj` stands on the floor, `floor` lies on it, `wall` hangs on one of the two back walls, `ceil` hangs above the room.
+There are ten or more models of each of these, usually two in each class of stars. The second one is good at something else than the first, such as a big tank, fast service, more seats or a small footprint. `good` holds that strength in a few words for the shop card. A dearer model must always be better at something; a test checks this. Restrooms are models too (`kind: 'wc'`).
 
-Extras in `ITEMS`: `seats` (`[x, y, quarter turns]` for each seat), `solid` (tiles of a lounge that hold built-in furniture and block walking), `raise` (platform height), `share` (how many arrivals are VIPs), `open` (tables, usable from any side), `calm` (how much a plant helps the patience of guests nearby), `fee` (what the restroom attendant earns per visit), `visit` (seconds a guest spends in there) and `step` (what one level adds: drinks per refill for a bar, tips for speakers).
+The shop lists each category from cheap to dear. "New" shows what the last level unlocked, and the filter below the cards shows only what the player can buy now or already has.
+
+Decoration works the same way, with the models in `js/decor.js` and `js/more.js`. `layer` says where a piece goes: `obj` stands on the floor, `floor` lies on it, `wall` hangs on one of the two back walls, `ceil` hangs above the room.
+
+Extras in `ITEMS`: `seats` (`[x, y, quarter turns]` for each seat), `solid` (tiles of a lounge that hold built-in furniture and block walking), `raise` (platform height), `share` (how many arrivals are VIPs), `open` (tables, usable from any side), `calm` (how much a plant helps the patience of guests nearby), `stand` (how high the DJ stands), `fee` (what a restroom or a game earns per visit), `visit` (seconds a guest spends there) and `step` (what one level adds: drinks per refill for a bar, tips for speakers).
 
 ## Style
 

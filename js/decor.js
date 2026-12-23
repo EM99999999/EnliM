@@ -357,5 +357,5 @@
       const m = lit(new T.PlaneGeometry(1.8, 1.06).rotateX(-PI / 2), u.A, u.B, 'vec2 q = vec2(u.x * 2., u.y); float side = floor(q.x); q.x = fract(q.x); vec2 g = q * 3., i = floor(g), f = fract(g) - .5; float ar = step(.5, abs(i.x - 1.) + abs(i.y - 1.)) * step(abs(i.x - 1.) + abs(i.y - 1.), 1.5); vec2 d = i - 1., p = vec2(dot(f, vec2(-d.y, d.x)), dot(f, d)); float sh = max(step(abs(p.x), .32 - (p.y + .02) * .85) * step(-.02, p.y) * step(p.y, .36), step(abs(p.x), .12) * step(-.32, p.y) * step(p.y, 0.)); float k = floor(mod(t * 1., 4.)), id = d.x > .5 ? 0. : d.y > .5 ? 1. : d.x < -.5 ? 2. : 3., hit = step(abs(mod(id + side * 2., 4.) - k), .5) * pow(1. - fract(t), 1.2); vec3 q1 = mix(A, B, side); c = q1 * (.12 + .5 * hit) * ar + q1 * sh * ar * (.7 + 1.3 * hit) + vec3(.035) * (1. - ar); c *= smoothstep(.5, .46, abs(f.x)) * smoothstep(.5, .46, abs(f.y));'); m.position.set(0, .146, .38); g.add(m); beat(out, m);
     },
   });
-  root.Decor = { LIVE, lit, time, beat, aura, flames, writing, picture, font, FONTS, rod, tube, poly, slab, shape, facets, own, mix, dim, R, FIN, NEON, outline, glyph, circle, star, V };
+  root.Decor = { LIVE, water, wash, mirrored, rug, banner, wire, lit, time, beat, aura, flames, writing, picture, font, FONTS, rod, tube, poly, slab, shape, facets, own, mix, dim, R, FIN, NEON, outline, glyph, circle, star, V };
 })(this);

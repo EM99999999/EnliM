@@ -377,5 +377,5 @@
     s.background = new T.Color('#050508'); put('#ffffff', 5, 3, 1, 2, 8, 3); put(A, 9, 1.2, 9, 8, 2, -3); put(B, 9, 1.2, 9, -3, 2, 8); put('#ffb066', 5, 4, 1, -8, 2, -2); put('#ffffff', 2.5, 1, 4, 6, 3, 6);
     const p = new T.PMREMGenerator(renderer), t = p.fromScene(s, .02).texture; p.dispose(); s.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); return t;
   }
-  root.Models = { Builder, furniture, trim, accent, dressed, options, kit: { M, OWN, loft, dye, bottles, glass, bucket, BLK, BR, MAR, WOOD, SOLID }, material, environment, car, iconModel, ICONS: Object.keys(ICONS), RIM, SOLID };
+  root.Models = { Builder, furniture, trim, accent, dressed, options, kit: { M, OWN, loft, dye, bottles, glass, bucket, decks, stack, BLK, BR, MAR, WOOD, SOLID }, material, environment, car, iconModel, ICONS: Object.keys(ICONS), RIM, SOLID };
 })(this);

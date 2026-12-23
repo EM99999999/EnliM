@@ -520,7 +520,7 @@
       else if (g.state === 'toGame' && o) { const [w, d] = o.r % 2 ? [ITEMS[o.id].d, ITEMS[o.id].w] : [ITEMS[o.id].w, ITEMS[o.id].d]; g.state = 'game'; g.moves = ITEMS[o.id].moves; if (ITEMS[o.id].open) g.face = Math.atan2(o.x + w / 2 - g.x, o.y + d / 2 - g.y); else lookAtItem(); }
       else if (g.state === 'toDance') g.state = 'dance';
       else if (g.state === 'toSeat' && o) { const it = ITEMS[o.id], [x, y, q = 0] = it.seats[g.claimIdx], [a, b] = rot(x, y, it.w, it.d, o.r); g.state = 'sit'; g.face = -(o.r + q) * Math.PI / 2; g.sit = [o.x + a + .5 + Math.sin(g.face) * .22, o.y + b + .5 + Math.cos(g.face) * .22]; } // near the front edge, so the legs hang free
-      else if (g.state === 'toTable' && o) { g.state = 'table'; g.face = Math.atan2(o.x + .5 - g.x, o.y + .5 - g.y); }
+      else if (g.state === 'toTable' && o) { const [w, d] = o.r % 2 ? [ITEMS[o.id].d, ITEMS[o.id].w] : [ITEMS[o.id].w, ITEMS[o.id].d]; g.state = 'table'; g.face = Math.atan2(clamp(g.x, o.x + .5, o.x + w - .5) - g.x, clamp(g.y, o.y + .5, o.y + d - .5) - g.y); }
       else if (g.state === 'leave') g.gone = true;
       else g.state = 'pause';
     }
@@ -538,7 +538,7 @@
         case 'idle': this.decide(g); break;
         case 'pause': if (g.t > 1.5) g.state = 'idle'; break;
         case 'waitDrink': g.wait += TICK; g.patience -= this.stock ? 1.8 : 3; if (g.patience <= 0) this.leave(g, 'angry'); break;
-        case 'wc': if (g.t > this.stat('wc').visit) { this.fillJar(this.stat('wc').fee); g.bladder = 0; g.patience = Math.min(100, g.patience + 10); this.release(g); g.state = 'idle'; } break;
+        case 'wc': { const wc = this.stat((this.byUid(g.claimUid) || { id: 'wc' }).id); if (g.t > wc.visit) { this.fillJar(wc.fee); g.bladder = 0; g.patience = Math.min(100, g.patience + 10); this.release(g); g.state = 'idle'; } break; }
         case 'game': { // one turn, then they pay
           const o = this.byUid(g.claimUid), st = o && this.stat(o.id); g.patience = Math.min(100, g.patience + .6); if (!st || g.t > st.visit) { if (st) { this.earn(st.fee * (g.vip ? 1.5 : 1), g.x, g.y); g.hype = Math.min(100, g.hype + 15); } this.release(g); g.state = 'idle'; } break;
         }
