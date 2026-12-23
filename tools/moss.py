@@ -76,5 +76,12 @@ def leaves(N=512, S=4):
     for im, al in out:
         im = cv2.resize(im * al[..., None], (N // 2, N // 2), interpolation=cv2.INTER_AREA); al = np.clip(cv2.resize(al, (N // 2, N // 2), interpolation=cv2.INTER_AREA), 0, 1); w = cv2.GaussianBlur(al, (0, 0), 5) + 1e-4; soft = cv2.GaussianBlur(im, (0, 0), 5) / w[..., None]; im = np.where(al[..., None] > .02, im / np.maximum(al, .02)[..., None], soft); done.append(np.dstack([im, al]))
     im = np.vstack([np.hstack(done[:2]), np.hstack(done[2:])]); cv2.imwrite(O + 'leaves.webp', np.uint8(np.clip(im, 0, 1) * 255), [cv2.IMWRITE_WEBP_QUALITY, 84]); print('leaves', os.path.getsize(O + 'leaves.webp') // 1024, 'KB')
-A = dict(moss=moss, plants=plants, leaves=leaves)
+# snow: soft drifts blown one way, small lumps, a few grains that catch the light
+def snow(N=512):
+    f = np.fft.fftfreq(N) * N; kx, ky = np.meshgrid(f, f); r = np.hypot(kx, ky); g = np.fft.fft2(R.standard_normal((N, N)))
+    def band(lo, hi, p, sx=1.): q = np.hypot(kx * sx, ky); w = np.where((q > lo) & (q < hi), np.maximum(q, 1) ** p, 0); c = np.fft.ifft2(g * w).real; return (c / c.std()).astype(np.float32)
+    big = band(1.5, 7, -1.3, 1.7); drift = 1 - np.abs(np.tanh(band(3, 20, -1.2, 2.2) * .9)); lump = np.maximum(0, band(14, 60, -.7)) ** 1.3; h = big * .55 + drift * .85 + lump * .22 + band(60, 200, 0) * .018; h = tile(h.astype(np.float32), .8)
+    nx = (np.roll(h, 1, 1) - np.roll(h, -1, 1)) * 2.2; ny = (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * 2.2; l = np.sqrt(nx ** 2 + ny ** 2 + 1); A = .50 + .085 * big + .16 * (drift - .5) + .05 * lump + .16 * (ny / l) + .10 * (nx / l); spark = R.random((N, N)) > .9965; A = np.clip(A, .1, .86); A = np.maximum(A, tile(spark.astype(np.float32), .55) * 2.2 * .9)
+    im = np.stack([ny / l * .5 + .5, nx / l * .5 + .5, np.clip(A, 0, 1)], 2); cv2.imwrite(O + 'snow.webp', np.uint8(np.clip(im, 0, 1) * 255), [cv2.IMWRITE_WEBP_QUALITY, 82]); print('snow', os.path.getsize(O + 'snow.webp') // 1024, 'KB', A.mean().round(3), A.std().round(3))
+A = dict(moss=moss, plants=plants, leaves=leaves, snow=snow)
 for k in sys.argv[1:] or A: A[k]()

@@ -86,7 +86,7 @@ float tw = 0., tp = 0., lf = vFx.x > 99. ? vFx.x - (vFx.x > 199. ? 200. : 100.) 
 #ifdef TEX
 float up1 = max(0., position.y); P.x += sin(vFx.x+position.z*.7)*up1*up1*uLimb; P.z += cos(vFx.x*.8+position.x*.9)*up1*up1*uLimb*.7; float limb = 0., pivot = uGait.y;
 if (uGait.w > 5.5) { // walks on two legs and swings its arms. gait: [how far, hips, where the arms begin, 6 + shoulders / 10]. A phase over 100 lifts both arms, over 200 the right one
-float sh = (uGait.w-6.)*10., sd = position.x > 0. ? 1. : -1., ax = smoothstep(uGait.z-.05, uGait.z+.05, abs(position.x))*smoothstep(sh+.16, sh-.02, position.y), lg = smoothstep(uGait.y+.06, uGait.y-.1, position.y)*smoothstep(0., .05, abs(position.x))*(1.-ax), s0 = vFx.x > 99. ? 0. : sin(vFx.x)*uGait.x;
+float sh = (uGait.w-6.)*10., sd = position.x > 0. ? 1. : -1., x0 = uGait.z+max(0., sh-position.y)*.18, ax = smoothstep(x0-.05, x0+.05, abs(position.x))*smoothstep(sh+.16, sh-.02, position.y), lg = smoothstep(uGait.y+.06, uGait.y-.1, position.y)*smoothstep(0., .05, abs(position.x))*(1.-ax), s0 = vFx.x > 99. ? 0. : sin(vFx.x)*uGait.x;
 tw = lg*s0*sd - ax*(s0*sd*.8 + lf*2.6*(vFx.x > 199. && sd > 0. ? .2 : 1.)); tp = lg > ax ? uGait.y : sh; }
 else if (uGait.w > 4.5) { if (uv.x < .44) P.z += (sin(vFx.x+position.y*2.6+position.x*1.7)*.6+sin(vFx.x*1.7+position.y*4.1)*.4)*uGait.x*(.3+position.x)*smoothstep(4.3,2.2,position.y); } // cloth on a pole
 else if (uGait.w > 3.5) { float sy = position.y*uGait.y; P.x += sin(vFx.x+sy)*uGait.x*min(1., position.y); P.z += cos(vFx.x*.7+sy)*uGait.x*.6*min(1., position.y); } // a snake sways
@@ -154,7 +154,7 @@ const patch = (m, skin, fx, depth, tex) => {
       .replace('#include <opaque_fragment>', `float rim = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 3.), softRim = 1., leafRim = 1.;\n#ifdef LEAFY\nleafRim = .12;\n#endif\n#ifdef KEEP\nsoftRim = mix(.3, 1., smoothstep(0., .1, dot(diffuseColor.rgb, vec3(.33))));\n#endif\noutgoingLight += rim*uRim*(.35+.65*saturate(normal.y*.6+.5))${tex ? '*(gl_FrontFacing ? .55 : 0.)*softRim*leafRim' : ''}; outgoingLight += max(vFx.y,0.)*rim*vec3(1.4,.5,.3); if (uPop > 0.) { float pr = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 2.4)${tex ? '*(gl_FrontFacing ? 1. : .2)' : ''}; vec3 pc = max(vec3(0.), mix(vec3(dot(diffuseColor.rgb, vec3(.33))), diffuseColor.rgb, 1.5)); float pk = 1.-smoothstep(.05, .34, max(pc.r, max(pc.g, pc.b))); outgoingLight += uPop*(pc*1.35*pk + pr*(pc*3.*pk + vec3(.12,.085,.055)*(.3+pk))); }\n#include <opaque_fragment>`)
       .replace('void main() {', 'uniform vec3 uRim; uniform vec4 uGlow; uniform vec4 uTone; uniform vec3 uDye[3]; uniform float uLit; uniform vec3 uEdge; uniform float uPop;\nvoid main() {'); s.uniforms.uRim = uRim;
   };
-  m.customProgramCacheKey = () => 'ink18' + !!skin + !!depth + !!tex + !!m.alphaTest; return m;
+  m.customProgramCacheKey = () => 'ink19' + !!skin + !!depth + !!tex + !!m.alphaTest; return m;
 };
 export const uRim = { value: new T.Color('#6a7890') };
 export const solid = (skin, fx) => patch(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, shadowSide: T.DoubleSide }), skin, fx);
@@ -164,7 +164,7 @@ export const shadowMat = (skin, tex, u) => { const m = new T.MeshDepthMaterial({
 export const MODELS = {}; const loader = new T.TextureLoader(), F0 = T.ClampToEdgeWrapping;
 export const picture = (n, srgb, aniso) => new Promise(ok => loader.load(new URL(`../models/${n}.webp`, import.meta.url).href, t => { t.flipY = false; t.wrapS = t.wrapT = F0; if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; ok(t); }, undefined, () => ok(null)));
 // painted textures: floor, moss, slab and cloud repeat; the plants have see-through edges
-export const PAINT = {}; export const loadPaint = names => Promise.all(names.map(async n => { const flat = /floor|slab|cloud|moss/.test(n), t = await new Promise(ok => loader.load(new URL(`../models/${n}.webp`, import.meta.url).href, ok, undefined, () => ok(new T.Texture()))); if (flat) t.wrapS = t.wrapT = T.RepeatWrapping; else t.colorSpace = T.SRGBColorSpace; t.anisotropy = flat ? 8 : 4; PAINT[n] = t; }));
+export const PAINT = {}; export const loadPaint = names => Promise.all(names.map(async n => { const flat = /floor|slab|cloud|moss|snow/.test(n), t = await new Promise(ok => loader.load(new URL(`../models/${n}.webp`, import.meta.url).href, ok, undefined, () => ok(new T.Texture()))); if (flat) t.wrapS = t.wrapT = T.RepeatWrapping; else t.colorSpace = T.SRGBColorSpace; t.anisotropy = flat ? 8 : 4; PAINT[n] = t; }));
 // foliage made of painted cards around a few round clumps. blobs: [x, y, z, radius, flatness]
 export function foliage(name, paint, n, blobs, size, droop = 0) {
   const P = [], N = [], U = [], I = [], K = [], d = new T.Vector3(), u = new T.Vector3(), v = new T.Vector3(), r = (a, b) => a + Math.random() * (b - a);

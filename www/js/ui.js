@@ -1,6 +1,6 @@
 // Menus, saved progress, input and the in-battle display.
 import { Game } from './game.js';
-import { loadModels, loadPaint, loadPics, MODELS } from './actors.js';
+import { loadModels, loadPaint, loadPics, MODELS, PAINT } from './actors.js';
 import { needs, canWear, fetchLook } from './hero.js';
 import { WEAR, SLOTS, weekly, wearOf } from './wardrobe.js';
 import { sfx, wake, sleep, setSound } from './audio.js';
@@ -94,7 +94,7 @@ function tale(lines, then) { $('modal').classList.add('ink'); open(`<div class="
 let tab = 'skill', hunting = false, sel = S.sword; const use = new Set(); // power-ups picked for the next fight
 const blade = (s, lv = 1) => `<img class="bl" src="models/sword-${s.id === 'rusty' && lv >= D.SWORD_MAX ? 'awake' : s.id}.webp" alt="">`;
 // a map is loaded the first time you look at it
-const packs = i => STAGES[i].models || [], ready = i => signs[STAGES[i].look.sign] && packs(i).every(n => MODELS[n]), pack = i => Promise.all([loadModels(packs(i)), loadSign(STAGES[i].look.sign)]);
+const packs = i => STAGES[i].models || [], ready = i => signs[STAGES[i].look.sign] && PAINT[STAGES[i].look.floor] && packs(i).every(n => MODELS[n]), pack = i => Promise.all([loadModels(packs(i)), loadSign(STAGES[i].look.sign), PAINT[STAGES[i].look.floor] || loadPaint([STAGES[i].look.floor])]);
 function visit(i) { if (ready(i)) return G.look(i); toast(`On the road to ${STAGES[i].name}`); pack(i).then(() => { if (S.stage === i && G.mode === 'home') G.look(i); }).catch(() => toast('Could not load this map. Check your connection')); }
 function home() { const at = ready(S.stage) ? S.stage : Math.max(0, STAGES.indexOf(G.stage)); G.home(at); if (at !== S.stage) visit(S.stage); $('hud').hidden = true; $('cine').hidden = true; $('home').hidden = false; view = 'main'; eye = S.hero; sel = S.sword; if (!diffOpen(S.stage, S.diff)) S.diff = 0; render(); }
 const pick = h => { hunting = !!h; home(); view = 'pick'; render(); };

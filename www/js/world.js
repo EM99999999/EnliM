@@ -7,6 +7,7 @@ import { ARENA } from './data.js';
 import { groundMat, bakeMap, bakeGround, WHERE } from './ground.js';
 import { masonry, Flames, lotus, web } from './kit.js';
 import { plan } from './maps.js';
+import { SPIKE } from './spells.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), col = c => ({ value: new T.Color(c) }), _c = new T.Color(), _o = new T.Object3D();
 export const canvas = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
@@ -21,6 +22,11 @@ export const KIND = {
   gems: { m: [['gemrock', { tone: [.45, 1.35, 1.3, 0], glow: [1.5, .16, 1.55, .13], size: 1.25 }]], glow: ['#c83cff', .7, 4], solid: .7, shade: 1.4 }, idol: { cut: 'plinth', m: [['brood', { tone: [0, .35, 1.3, 1], tint: '#a596d8', rough: 1.6, lit: 1.3, up: .8, size: 1.5 }]], glow: ['#ff2a3c', 1.4, 2.6], solid: 1.35, shade: 2.4 },
   eggs: { m: [['sac', { lit: .5 }]], solid: .55, shade: 1.1 }, deadwood: { m: [['dead', { tone: [0, .2, .62, 1], tint: '#a99be0' }]], tall: 1, solid: .5, shade: 1.4 },
   web1: { more: () => [net({ n: 9, rings: 5, r: 1.35 }, 5, [0, 1.15, 0], [-.42, 0, 0])] }, web2: { more: () => [net({ n: 7, rings: 4, r: 1.7, half: 1 }, 8, [0, .06, 0], [-.55, 0, 0])] }, webfloor: { more: () => [net({ n: 10, rings: 6, r: 1.6, flat: true }, 11)], flat: 1 },
+  // the ice pass
+  pillar: { cut: 'pillar', fire: [1.62, 1.35], solid: .82, shade: 1.8 }, gate: { cut: 'gate', tall: 1, solids: [[1.95, 0, .85], [-1.95, 0, .85], [3, 0, .75], [-3, 0, .75], [4.1, 0, .75], [-4.1, 0, .75], [5.2, 0, .75], [-5.2, 0, .75], [0, -1.7, 1.6]], shades: [[1.95, 0, 1.7], [-1.95, 0, 1.7], [3.6, 0, 1.5], [-3.6, 0, 1.5], [5, 0, 1.4], [-5, 0, 1.4]] },
+  fir: { m: [['fir', { limb: .004 }]], tall: 1, solid: .6, shade: 2.6 }, wall: { cut: 'wall', solids: [[-1, 0, .6], [0, 0, .6], [1, 0, .6]], shades: [[-.9, 0, 1.2], [.9, 0, 1.2]] }, column: { cut: 'column', tall: 1, solid: .8, shade: 1.6 }, broken: { cut: 'broken', solid: 1, shade: 1.9 },
+  icegems: { m: [['gemrock', { tone: [-.95, 1.25, 1.7, 0], glow: [.1, .8, 1.5, .13], size: 1.25 }]], glow: ['#3fa4ff', .7, 4], solid: .7, shade: 1.4 }, icespike: { more: () => SPIKE.ice(), solid: .35, shade: .9 },
+  frozen: { cut: 'plinth', m: [['iknight', { tone: [0, .3, .8, 1], tint: '#a4b8e6', rough: 1.2, lit: 1.2, up: .84, size: 1.3 }]], tall: 1, solid: 1.35, shade: 2.4 },
   torii: { m: [['torii', { tone: [0, 1.05, 1.05, 1] }]], tall: 1, solids: both(2.55).map(p => [...p, .55]), shades: both(2.55).map(p => [...p, 1.1]) },
   sakura: { m: [['dead', { tone: [0, .9, .34, 1], tint: '#c9a08c' }], ['blossom', { limb: .007, tint: '#ff9ad2', tone: [0, 1.12, 1.32, 1], glow: [.05, .012, .035, -1] }]], tall: 1, solid: .5, shade: 1.6 },
   maple: { m: [['dead', { tone: [0, .8, .3, 1] }], ['mapleleaf', { limb: .007, tint: '#e0301a', tone: [0, 1.1, .85, 1] }]], tall: 1, solid: .5, shade: 1.5 },

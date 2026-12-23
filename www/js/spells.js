@@ -13,7 +13,7 @@ const gem = (l, r, c, s, rx = 1.571, p = [0, 0, 0]) => [[new T.CylinderGeometry(
 export const SHOT = {
   fire: { parts: f => [[G.ball(.15, 10, 8), f[1], [.5, 0, 4]]], flame: [-.3, .72] },
   spirit: { parts: () => foxfire(), flame: [-.18, 1], y: .7, r: .75, size: 1.15 },
-  ice: { parts: () => gem(1.25, .17, '#bfe9ff', ICE).concat(gem(.6, .1, '#ffffff', [.2, 0, .8], 1.571, [.17, .05, -.35]), gem(.6, .1, '#ffffff', [.2, 0, .8], 1.571, [-.17, -.05, -.35])), chill: 1.4 },
+  ice: { parts: () => gem(1.25, .17, '#5cb4f4', ICE).concat(gem(.6, .1, '#e4f6ff', [.2, 0, .8], 1.571, [.17, .05, -.35]), gem(.6, .1, '#e4f6ff', [.2, 0, .8], 1.571, [-.17, -.05, -.35])), chill: 1.4 },
   web: { parts: () => [[G.ball(.26, 12, 9), '#f4f2ff', [.7, 0, .5]], ...[0, 1, 2].map(i => [G.ring(.29, .02, 6.28, 14), '#cfc6ff', SOFT, null, , [i * 1.05, i * 2, 0]]), ...[0, 1, 2, 3].map(i => [G.horn(.7, .03, .5, 4), '#ffffff', [.7, 0, .5], null, [0, 0, -.1], [-1.9, 0, i * 1.571]])], chill: 1.8, spin: 5 },
   venom: { parts: () => [[G.ball(.23, 10, 8), '#8cff2a', [.2, 0, 1.5], null, , , [1, 1, 1.25]], [G.ball(.15, 8, 6), '#c8ff5a', [.2, 0, 1.9], null, [.05, .08, -.3]], [G.ball(.1, 8, 6), '#8cff2a', [.2, 0, 1.5], null, [-.05, .02, -.55]]], poison: 1 },
   acid: { parts: () => [[G.ball(.23, 10, 8), '#c04cff', [.2, 0, 1.5], null, , , [1, 1, 1.25]], [G.ball(.15, 8, 6), '#f08cff', [.2, 0, 1.9], null, [.05, .08, -.3]], [G.ball(.1, 8, 6), '#c04cff', [.2, 0, 1.5], null, [-.05, .02, -.55]]], poison: 1 },
@@ -24,7 +24,7 @@ export const SHOT = {
 };
 /* what grows out of the ground for a moment. Tip up, about one unit tall */
 export const SPIKE = {
-  ice: () => [[0, 0, 0, 1, .17], [.2, .08, -.3, .68, .12], [-.19, .06, .32, .74, .13], [.03, -.17, .1, .55, .11]].flatMap(([x, z, t, h, r]) => [[new T.CylinderGeometry(0, r, h * .4, 5), '#eafaff', [.12, .1, .7], null, [x + Math.sin(-t) * -h * .8 * -1, h * .8, z], [0, 0, t]], [new T.CylinderGeometry(r, r * .8, h * .62, 5), '#7cc8f4', ICE, null, [x + Math.sin(-t) * h * .3, h * .3, z], [0, 0, t]]]),
+  ice: () => [[0, 0, 0, 1, .17], [.2, .08, -.3, .68, .12], [-.19, .06, .32, .74, .13], [.03, -.17, .1, .55, .11]].flatMap(([x, z, t, h, r]) => [[new T.CylinderGeometry(0, r, h * .4, 5), '#a6dcfa', [.14, .1, .28], null, [x + Math.sin(-t) * -h * .8 * -1, h * .8, z], [0, 0, t]], [new T.CylinderGeometry(r, r * .8, h * .62, 5), '#3b92e0', [.14, .1, .18], null, [x + Math.sin(-t) * h * .3, h * .3, z], [0, 0, t]]]),
   fang: () => [[0, 0, 0, 1.05, .2], [.22, .1, -.35, .7, .13], [-.2, -.05, .35, .8, .14]].map(([x, z, t, h, r]) => [G.horn(h, r, .5, 7), '#4a2468', [.35, .1, .12], null, [x, -.05, z], [0, 0, t], , 0, 0, '#d05cff']),
   lava: () => [[0, 0, 0, 1, .24], [.24, .08, -.35, .66, .16], [-.22, 0, .35, .74, .17]].flatMap(([x, z, t, h, r]) => [[G.cone(r, h, 5), '#241614', [.8, 0, 0], null, [x - Math.sin(t) * h * .45, h * .45, z], [0, 0, t]], [G.cone(r * .55, h * .5, 5), '#ff6a1a', HOT, null, [x - Math.sin(t) * h * .78, h * .8, z], [0, 0, t], [1, 1.02, 1]]]),
   claw: () => [[0, 0, 0, 1.15, .17], [.27, .02, -.18, .95, .14], [-.27, .02, .18, .95, .14]].map(([x, z, t, h, r]) => [G.horn(h, r, 1.1, 7), '#2a1838', [.25, .2, .08], null, [x, -.05, z], [0, 0, t], , 0, 0, '#ff5ab0']),
@@ -33,7 +33,7 @@ export const SPIKE = {
 /* what comes down from the sky, tip down */
 export const FALL = {
   meteor: { parts: f => [[new T.IcosahedronGeometry(.5, 1), '#2a1512', [.85, 0, 0]], [new T.IcosahedronGeometry(.43, 0), f[0], [.6, 0, 2.2], null, [0, -.12, 0]]], flame: [-.35, 2.1], spin: 5 },
-  icicle: { parts: () => gem(2.1, .27, '#a9defa', ICE, Math.PI).concat(gem(1.2, .16, '#eafaff', [.12, .1, .7], Math.PI, [.24, .5, .05]), gem(1.1, .15, '#eafaff', [.12, .1, .7], Math.PI, [-.22, .55, -.06])) },
+  icicle: { parts: () => gem(2.1, .27, '#4fa8ee', [.14, .1, .3], Math.PI).concat(gem(1.2, .16, '#a8dcfa', [.12, .1, .35], Math.PI, [.24, .5, .05]), gem(1.1, .15, '#a8dcfa', [.12, .1, .35], Math.PI, [-.22, .55, -.06])) },
   spirit: { parts: () => foxfire(), flame: [-.1, 1.5], size: 1.5 },
   blob: { parts: () => [[G.ball(.36, 12, 9), '#8cff2a', [.2, 0, 1.2], null, , , [1, 1.2, 1]], [G.ball(.2, 8, 6), '#c8ff5a', [.2, 0, 1.7], null, [.1, .5, 0]], [G.ball(.12, 8, 6), '#8cff2a', [.2, 0, 1.2], null, [-.06, .8, 0]]] },
   goo: { parts: () => [[G.ball(.36, 12, 9), '#b43cff', [.2, 0, 1.2], null, , , [1, 1.2, 1]], [G.ball(.2, 8, 6), '#ee8cff', [.2, 0, 1.7], null, [.1, .5, 0]], [G.ball(.12, 8, 6), '#b43cff', [.2, 0, 1.2], null, [-.06, .8, 0]]] },
@@ -44,7 +44,7 @@ const PRE = { transparent: true, depthWrite: false, blending: T.CustomBlending, 
 /* marks that stay on the ground. slow: how much they hold you back. hurt: damage each half second, as a part of the caster's */
 export const FIELD = {
   web: { n: 0, a: '#ffffff', b: '#b8a4ff', slow: .55 }, curse: { n: 1, a: '#ff4cd8', b: '#7a2cff', slow: .3, hurt: .3 }, venom: { n: 2, a: '#8cff2a', b: '#1c5a12', slow: .2, hurt: .25 }, acid: { n: 2, a: '#d85cff', b: '#3a0c5a', slow: .2, hurt: .25 },
-  frost: { n: 3, a: '#e8fbff', b: '#4aa8f0', slow: .45 }, fire: { n: 4, a: '#ffb040', b: '#ff3a0a', hurt: .3 }, foxfire: { n: 4, a: '#a8e4ff', b: '#1f5cff', hurt: .3 }, void: { n: 5, a: '#ff5ad0', b: '#5a1cff', slow: .35, hurt: .3 },
+  frost: { n: 3, a: '#b4dcf4', b: '#2f86dc', slow: .45 }, fire: { n: 4, a: '#ffb040', b: '#ff3a0a', hurt: .3 }, foxfire: { n: 4, a: '#a8e4ff', b: '#1f5cff', hurt: .3 }, void: { n: 5, a: '#ff5ad0', b: '#5a1cff', slow: .35, hurt: .3 },
 };
 const fieldMat = () => new T.ShaderMaterial({ ...PRE, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uA: { value: 0 }, uS: { value: 0 }, c1: { value: new T.Color() }, c2: { value: new T.Color() } }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: NOISE + `varying vec2 vU; uniform float uT,uK,uA,uS; uniform vec3 c1,c2;

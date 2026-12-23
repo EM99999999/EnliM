@@ -166,17 +166,15 @@ def igolem(s):
 def gasha(s):  # the ice warrior: steel gone blue, a cloak of frost, a star on the shield
     red = np.clip((s.r - np.maximum(s.gr, s.b)) * 5 - .15, 0, 1) * (s.l < .42); bone = np.clip((np.minimum(s.r, s.gr) - s.b) * 5 - .3, 0, 1) * (s.l > .28); eye = np.clip((s.b - s.r) * 2.6 - .3, 0, 1) * (s.y > 1.6); q = level(s, 2, 97); ramp(s, .10 + q * .72 + s.ny * .06, *ICE); s.metal[:] = .72; s.rough[:] = .30
     s.mix([.70, .84, .95], bone * .85); s.metal *= 1 - bone; cloth = np.array([.045, .13, .40])[None] * (.65 + .8 * q)[:, None]; k = red[:, None]; s.c = s.c * (1 - k) + cloth * k; s.metal *= 1 - red; s.rough = np.where(red > .4, .86, s.rough); n = s.noise(7, 4); s.mix([.80, .92, 1.], red * ss(.95, .25, s.y + (n - .5) * .5) * .8); frost(s, -.2, .22, 9, .45)
-    c, nn, R, u, v = shield_of(s); a, b = s.sp @ u, s.sp @ v; r = np.hypot(a, b) / R; on = s.on * (np.abs(s.sp @ nn) < .14) * (r < 1.06); th = np.arctan2(a, b); w = np.abs(((th / (np.pi / 4)) % 1) - .5) * 2; star = ss(.0, .05, .86 * (w ** 1.9) + .20 - r) * ss(.0, .02, r); thin = np.abs(((th / (np.pi / 4) + .5) % 1) - .5) * 2; s.mix([.045, .085, .20], on); s.mix([.09, .19, .42], on * ss(.35, .8, s.noise(16, 2)) * .6); s.mix([.62, .84, 1.], on * star); s.mix([.93, .98, 1.], on * ss(.03, .0, np.abs(r - .20)) * 1.); s.mix([.55, .72, .90], on * np.maximum(ss(.86, .90, r), ss(.2, .15, r))); s.glow = np.maximum(s.glow, on * star * .55 * ss(.86, .8, r)); s.metal = np.where(on > .5, .5, s.metal); s.rough = np.where(on > .5, .4, s.rough); s.mix([.5, .97, 1.], eye); s.glow = np.maximum(s.glow, eye)
-SH = [np.array([.50, 1.03, .17]), np.array([.83, .34, .42])]
-def shield_mask(p): n = SH[1] / np.linalg.norm(SH[1]); d = p - SH[0]; h = d @ n; r = np.linalg.norm(d - h[:, None] * n, axis=1); return (np.abs(h) < .085) & (r < .36) & (p[:, 0] > .30), n
-def shield_of(s): n = SH[1] / np.linalg.norm(SH[1]); u = np.cross([0, 1, 0], n); u /= np.linalg.norm(u); v = np.cross(n, u); P = np.stack([s.x, s.y, s.z], 1); s.sp = P - SH[0]; m, _ = shield_mask(P); s.on = m.astype(float); return SH[0], n, .33, u, v
-def gasha_shape(p):  # a bigger shield, wider shoulders
-    p[:, 1] -= p[:, 1].min(); m, n = shield_mask(p); q = p.copy(); d = p[m] - SH[0]; h = (d @ n)[:, None] * n; q[m] = SH[0] + (d - h) * 1.42 + h * 1.2 + n * .03 + [0, .02, 0]; return q
+    s.mix([.5, .97, 1.], eye); s.glow = eye
+def gasha_shape(p): p[:, 1] -= p[:, 1].min(); return p
+def fir(s):
+    n = s.noise(4, 3) * .6 + s.noise(11, 6) * .4; up = ss(-.25, .45, s.ny + (n - .5) * .7); q = level(s); ramp(s, .3 + q * .45 + (n - .5) * .35, [.035, .11, .20], [.07, .21, .33], [.13, .33, .46]); s.mix([.80, .90, 1.], up * .96); wood = ((np.abs(s.x) < .1) & (np.abs(s.z) < .1) & (s.y < .22)).astype(float); s.mix([.10, .07, .07], wood); s.rough[:] = .9; s.metal[:] = 0
 # name: [statue, paint, new shape]
 RECIPES = {
   'kit': ['kit-fox', kit, kit_shape], 'nine': ['swift-fox', nine, nine_shape],
   'tara': ['brown-tarantula', tara, tara_shape], 'widow': ['black-widow-spider', widow, widow_shape], 'brood': ['giant-spider-monster', brood], 'jump': ['jumping-spider', jump], 'sac': ['alien-egg-pod', sac],
-  'isam': ['low-poly-samurai', isam, isam_shape], 'iknight': ['stylized-knight-character', iknight, iknight_shape], 'igolem': ['stone-golem', igolem], 'gasha': ['armored-skeleton-knight', gasha, gasha_shape],
+  'isam': ['low-poly-samurai', isam, isam_shape], 'iknight': ['stylized-knight-character', iknight, iknight_shape], 'igolem': ['stone-golem', igolem], 'gasha': ['armored-skeleton-knight', gasha, gasha_shape], 'fir': ['snow-covered-spruce-tree', fir],
 }
 if __name__ == '__main__':
     D = sys.argv[1]

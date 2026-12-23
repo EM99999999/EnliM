@@ -10,7 +10,7 @@ export const tools = (g, b) => {
   const p = g.p, dx = p.x - b.x, dz = p.z - b.z, rage = b.ph > 1;
   return { p, a: Math.atan2(dx, dz), q: Math.hypot(dx, dz), F: rage ? .82 : 1, rage, S: g.sp, Z: o => g.zone({ d: b.dmg, b: 1, ...o }), free: o => g.zone({ d: b.dmg, ...o }), at: (t, fn) => g.later.push([t, () => { if (b.hp > 0 && b.s !== 'stun' && g.state === 'play') fn(); }]), lead: k => [p.x + p.vx * k, p.z + p.vz * k] };
 };
-const dash = (g, b, c, L, o = {}) => { b.act = () => { b.dash = { a: b.f, L, v: o.v || 36, d: 0, ...o }; g.sfx('dash'); }; b.al = L / (o.v || 36) + (o.rest ?? .15); c.Z({ x: b.x, z: b.z, ang: b.f, len: L, w: b.r * (o.w || 1.8), dl: b.tl }); };
+const dash = (g, b, c, L, o = {}) => { b.act = () => { b.dash = { a: b.f, L, v: o.v || 36, d: 0, ...o }; g.sfx('dash'); }; b.al = L / (o.v || 36) + (o.rest ?? .15); c.Z({ x: b.x, z: b.z, ang: b.f, len: L, w: b.r * (o.w || 1.8), dl: b.tl, on: o.on }); };
 // the same move several times in a row: returns how many are already done
 const again = (b, name, n) => { const left = b.chain > 0 ? b.chain : n; b.chain = left - 1; b.next = b.chain ? name : null; return n - left; };
 // jumps to a place and does something where it lands
@@ -42,10 +42,29 @@ export const ACTS = {
     // a ring of webs closes around you, with one way out. Then the middle bursts
     prison(g, b, c) { const n = 9, R = 4.3, x = c.p.x, z = c.p.z, gap = Math.random() * n | 0; b.tl = .8; b.al = 1.5; b.pose = 'rear'; for (let i = 0; i < n; i++) { if (i === gap) continue; const a = i / n * TAU, X = x + Math.sin(a) * R, Z = z + Math.cos(a) * R, dl = b.tl + i * .03; c.S.fall(X, Z, dl, 'net', 1); c.free({ x: X, z: Z, r: 1.6, dl, d: b.dmg * .4, on: () => g.trap(.7, 'Caught in the web'), fn: () => c.S.field(X, Z, 1.9, 'web', 5) }); } c.at(b.tl + .1, () => { c.Z({ x, z, r: 4.1, dl: 1.5, fn: () => { g.blast(x, z, 'acid', 4.1); for (const r of [1, 2.2, 3.4]) c.S.round(x, z, r, 1.1); g.shake = 1; } }); }); },
   },
+  skeleton: {
+    // icicles rain down: most of them around you, every third one where you are going
+    storm(g, b, c) { const n = c.rage ? 18 : 12; b.tl = .8 * c.F; b.al = 1.3; b.pose = 'cast'; g.sfx('evolve'); for (let i = 0; i < n; i++) c.at(.2 + i * .15, () => { const a = Math.random() * TAU, o = rnd(1.8, 5.8), [px, pz] = c.lead(.55), x = i % 3 ? c.p.x + Math.sin(a) * o : px, z = i % 3 ? c.p.z + Math.cos(a) * o : pz, dl = .95; c.free({ x, z, r: 1.6, dl, on: () => g.chill(1.2), fn: () => { c.S.round(x, z, .8, .8); g.blast(x, z, 'ice', 1.6); c.S.field(x, z, 1.6, 'frost', 3.5); } }); c.S.fall(x, z, dl, 'icicle', 1.15); }); },
+    // behind the shield, straight at you. The ice breaks open where he stops
+    bash(g, b, c) { b.tl = .75 * c.F; b.pose = 'shield'; dash(g, b, c, Math.min(12, c.q + 3.4), { w: 2.4, v: 30, rest: .3, on: () => g.trap(.6, 'Stunned', '#bfe6ff'), end: () => { const x = b.x + Math.sin(b.f) * 1.2, z = b.z + Math.cos(b.f) * 1.2; g.blast(x, z, 'ice', 3.4); c.S.round(x, z, 2, 1.1); g.shake = .7; } }); },
+    // rings of ice, one after the other, going out from him
+    nova(g, b, c) { const x = b.x, z = b.z, R = [3, 5.9, 8.8, 11.6].slice(0, c.rage ? 4 : 3), st = .46; b.tl = .9 * c.F; b.al = R.length * st; b.pose = 'slam'; R.forEach((r, i) => c.Z({ x, z, r, hole: i ? R[i - 1] : 0, dl: b.tl + i * st, on: () => g.chill(1.6), fn: () => { c.S.round(x, z, r - 1.4, 1.2 + i * .1); if (!i) c.S.round(x, z, .9, .9); g.blast(x, z, 'ice', r); g.shake = Math.max(g.shake, .5); } })); },
+    guards(g, b, c) { b.tl = .8 * c.F; b.al = .8; b.pose = 'cast'; b.act = () => { c.S.round(b.x, b.z, 3.4, 1); kids(g, b, 'iceguard', c.rage ? 5 : 3, 3.4); kids(g, b, 'icespear', c.rage ? 3 : 2, 5.2); g.shake = .5; }; },
+    // angry
+    shards(g, b, c) { b.tl = .6; b.al = 1.6; b.pose = 'throw'; b.track = 5; for (let j = 0; j < 4; j++) c.at(b.tl + j * .38, () => { const a = Math.atan2(c.p.x - b.x, c.p.z - b.z), n = j % 2 ? 8 : 7; b.f = a; for (let i = 0; i < n; i++) { const w = a + (i - (n - 1) / 2) * .21; c.S.shoot(b.x + Math.sin(w) * 1.7, b.z + Math.cos(w) * 1.7, w, 11.5, b.dmg * .6, 'ice', { big: 1.2 }); } g.sfx('swing'); }); },
+    blizzard(g, b, c) { b.tl = .9; b.al = .8; b.pose = 'cast'; b.act = () => { for (let i = 0; i < 3; i++) { const a = c.a + i * TAU / 3; c.S.wind(b.x + Math.sin(a) * 2.4, b.z + Math.cos(a) * 2.4, { v: 3.2 + i * .6, d: 8, s: 1.15, dmg: b.dmg * .75, c: ['#8fd0ff', '#ffffff'] }); } c.S.field(c.p.x, c.p.z, 5, 'frost', 8, { v: 1.7 }); g.sfx('evolve'); }; },
+    slam(g, b, c) { const i = again(b, 'slam', 3), [x, z] = c.lead(.4), T = .55, R = 3.1; b.tl = i ? .45 : .75; b.pose = 'crouch'; c.Z({ x, z, r: R, dl: b.tl + T, on: () => g.chill(1.4), fn: () => { g.blast(x, z, 'ice', R); c.S.round(x, z, 1.9, 1.2); g.shake = .8; for (let k = 0; k < 6; k++) { const a = c.a + k * TAU / 6; c.free({ x, z, ang: a, len: 9, w: 1.2, dl: .55, on: () => g.chill(1), fn: () => c.S.row(x, z, a, 9, 1.05) }); } } }); leap(g, b, c, x, z, T, 5); },
+  },
 };
 
 /* ---------- standing, walking, striking ---------- */
+// moves of a body with bones: [clip, how far it goes while it warns, where it ends]
+const CLIP = { raise: ['chop', .42, .85], sweep: ['cut1', .34, .9], stab: ['stab', .34, .8], cast: ['cast', .42, .8], slam: ['slam', .48, 1], shield: ['block', .5, .6], throw: ['shoot', .45, .8], punch: ['punch', .35, .85], roar: ['cast', .42, .5], crouch: ['leap', .16, .3] };
 const POSE = {
+  // on two legs, with a weapon
+  fighter(g, b, v) { const { up, w, st, T1, act, k } = v, K = CLIP[b.pose] || CLIP.raise, on = st < .3 && (b.dash || b.jump || up > 0 || act) ? 1 : 0, idle = at(b.body.d.idle || 'idle', T1 * .7), walk = at('walk', b.step * .1); b.o = (b.o || 0) + (on - (b.o || 0)) * Math.min(1, v.dt * 12);
+    if (st >= .3) b.row = at('hit', .35); else if (b.dash) b.row = b.pose === 'shield' ? at('block', T1) : at('dash', .3 + .5 * b.dash.d / b.dash.L); else if (b.jump) b.row = at('leap', .3 + .45 * b.jump.t / b.jump.T); else if (up > 0) b.row = at(K[0], K[1] * up); else if (act) b.row = at(K[0], K[1] + (K[2] - K[1]) * Math.min(1, k * 1.6)); const q = Math.max(b.o, st), S = b.body.d.scale;
+    if (q < .03) return { y: 0, f: b.f, ph: b.step, a: idle, b: walk, u: w, l: w }; return { y: (b.body.d.hover || 0) * Math.sin(T1 * 1.6) - st * .12, f: b.f, rx: st * .1 + (b.dash ? .16 : 0), rz: st * .07 + Math.sin(T1 * 9) * st * .01, ph: b.step, a: w > .15 || b.dash ? at(b.dash ? 'sprint' : 'walk', b.step * .1) : idle, b: b.row, u: q, l: b.dash ? .25 : q * .9 }; },
   // on eight legs
   crawler(g, b, v) { const { up, hit, w, st, T1 } = v, P = b.pose, rear = P === 'rear' ? up : 0, low = P === 'low' ? up : 0, spit = P === 'spit' ? Math.max(up * .6, v.act ? .6 + pulse(v.k * 3 % 1) * .4 : 0) : 0, bite = P === 'rear' && v.act ? pulse(v.k * 1.8) : 0, air = b.jump ? 1 : 0;
     return { y: rear * .5 - low * .3 - st * .42 + Math.abs(Math.sin(b.step * 1.6)) * w * .06, f: b.f, rx: -rear * .62 + bite * .34 + low * .12 - spit * .2 + air * (-.3 + b.jump?.t * .7 || 0) + st * .06, rz: st * .14 + Math.sin(T1 * 1.2) * .012 + (rear > .5 ? Math.sin(T1 * 26) * .012 : 0), ph: b.step * 1.35 + (rear > .3 ? T1 * 9 : 0), sy: 1 - low * .22 - st * .16 }; },
@@ -56,6 +75,7 @@ const POSE = {
 // kind: its look in foes.js. scale: how big. greet: what it does when it arrives
 export const BODY = {
   fox: { kind: 'nine', stand: 'beast', scale: 3, tall: 5.4 }, spider: { kind: 'queen', stand: 'crawler', scale: 2.35, tall: 4.6, greet: 'rear', ghost: -.9 },
+  skeleton: { kind: 'gasha', stand: 'fighter', scale: 2.55, tall: 5.6, greet: 'roar' },
 };
 export class Body {
   constructor(g, id, d) { this.K = new Kind(g.scene, d.kind); this.c = this.K.c; this.d = d; this.pose = POSE[d.stand]; }
