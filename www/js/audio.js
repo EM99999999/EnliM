@@ -1,0 +1,59 @@
+// Every sound is synthesised: taiko, plucked strings, steel.
+let ac, out, noise, on = true, mode = 'home', step = 0, nextT = 0, walk = 3;
+export const setSound = v => { on = v; if (out) out.gain.value = v ? .8 : 0; };
+export const setMusic = m => { mode = m; };
+export function wake() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try {
+    ac = new AudioContext(); const c = ac.createDynamicsCompressor(); out = ac.createGain();
+    out.gain.value = on ? .8 : 0; out.connect(c).connect(ac.destination);
+    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    nextT = ac.currentTime + .1; setInterval(music, 60);
+  } catch { ac = null; }
+}
+export const sleep = () => ac?.suspend();
+const env = (v, t, d) => { const g = ac.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); g.connect(out); return g; };
+function osc(f, to, d, v, type = 'sine', t = ac.currentTime) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d); o.connect(env(v, t, d)); o.start(t); o.stop(t + d); }
+function hiss(f, to, d, v, q = 1, t = ac.currentTime) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = noise; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + d); s.connect(b).connect(env(v, t, d)); s.start(t, Math.random() * .5); s.stop(t + d); }
+const drum = (f, v, t) => { osc(f * 1.9, f, .32, v, 'sine', t); hiss(900, 200, .05, v * .5, .7, t); };
+const pluck = (f, v, t) => { osc(f, f * .998, 1.3, v, 'triangle', t); osc(f * 2.01, f * 2, .5, v * .4, 'sine', t); hiss(f * 4, f * 3, .03, v * .6, 2, t); };
+const last = {};
+const gate = (k, ms) => { const n = performance.now(); if (n - (last[k] || 0) < ms) return false; last[k] = n; return true; };
+const S = {
+  swing: () => gate('w', 70) && hiss(1100 + Math.random() * 700, 3600, .11, .13, 1.2),
+  hit: () => gate('h', 45) && (hiss(2600, 500, .07, .16, .8), osc(190, 70, .08, .16, 'triangle')),
+  crit: () => gate('c', 70) && (hiss(5200, 900, .13, .2, 1.4), osc(260, 60, .12, .2, 'triangle')),
+  aim: () => { osc(90, 45, .8, .25); hiss(300, 90, .9, .1, 3); },
+  draw: () => { hiss(6500, 9000, .35, .2, 9); osc(2900, 3100, .5, .05); },
+  cut: () => { drum(52, .8, ac.currentTime); hiss(7000, 300, .5, .4, .7); osc(1500, 90, .3, .12, 'sawtooth'); },
+  hurt: () => gate('u', 150) && (osc(150, 48, .25, .4, 'square'), hiss(500, 120, .2, .2)),
+  gem: n => gate('g', 28) && osc(660 * 2 ** (Math.min(n, 14) / 12), 990 * 2 ** (Math.min(n, 14) / 12), .07, .05),
+  level: () => [0, 5, 7, 12].forEach((s, i) => pluck(440 * 2 ** (s / 12), .16, ac.currentTime + i * .07)),
+  evolve: () => { drum(60, .7, ac.currentTime); [0, 5, 7, 12, 17, 19, 24].forEach((s, i) => pluck(330 * 2 ** (s / 12), .16, ac.currentTime + i * .06)); },
+  zap: () => gate('z', 70) && (hiss(4200, 700, .16, .22, .6), osc(900, 60, .12, .08, 'sawtooth')),
+  boom: () => gate('b', 80) && (drum(46, .55, ac.currentTime), hiss(700, 80, .35, .3, .6)),
+  roar: () => { osc(120, 42, 1.3, .35, 'sawtooth'); osc(87, 38, 1.4, .3, 'square'); hiss(420, 110, 1.3, .35, .8); drum(40, .8, ac.currentTime); },
+  dash: () => hiss(500, 3800, .22, .22, .9),
+  bell: () => { osc(520, 518, 2, .2); osc(1390, 1385, 1.4, .08); },
+  ui: () => { osc(210, 130, .06, .18, 'triangle'); hiss(1800, 900, .03, .08); },
+  buy: () => { hiss(6000, 7500, .18, .12, 8); [0, 7].forEach((s, i) => pluck(523 * 2 ** (s / 12), .14, ac.currentTime + i * .09)); },
+  die: () => { osc(220, 36, 1.6, .35, 'triangle'); drum(38, .8, ac.currentTime); },
+  win: () => { [0, 4, 7, 11].forEach(i => drum(55, .6, ac.currentTime + i * .09)); [0, 5, 7, 12, 17].forEach((s, i) => pluck(392 * 2 ** (s / 12), .17, ac.currentTime + .4 + i * .12)); },
+};
+export const sfx = (k, a) => { if (ac && on && ac.state === 'running') S[k]?.(a); };
+const SCALE = [0, 1, 5, 7, 8, 12, 13, 17, 19, 20, 24];
+const TAIKO = { battle: 'X..x..X.x.X..xx.', boss: 'X.xxX.x.XxX.xXxx' };
+function music() {                                  // looks a little ahead so timing never stutters
+  if (!on || ac.state !== 'running') { nextT = ac.currentTime + .1; return; }
+  if (nextT < ac.currentTime - .5) nextT = ac.currentTime + .05;
+  const len = mode === 'boss' ? .118 : mode === 'battle' ? .142 : .27;
+  while (nextT < ac.currentTime + .15) {
+    const s = step % 16, bar = step >> 4, k = TAIKO[mode]?.[s];
+    if (k && k !== '.' ) drum(k === 'X' ? 58 : 92, k === 'X' ? .3 : .12, nextT);
+    if (TAIKO[mode] && s % 4 === 2) hiss(7000, 6000, .03, .04, 1, nextT);
+    const chance = mode === 'home' ? (s % 2 ? .1 : .42) : s % 2 ? .12 : .4;
+    if (Math.random() < chance) { walk = Math.max(0, Math.min(SCALE.length - 1, walk + Math.floor(Math.random() * 5) - 2)); pluck((mode === 'boss' ? 196 : 220) * 2 ** (SCALE[walk] / 12), mode === 'home' ? .09 : .065, nextT); }
+    if (s === 0) { const f = (mode === 'boss' ? 49 : 55) * (bar % 4 === 3 ? 1.0595 : 1); osc(f, f, len * 16, .13, 'triangle', nextT); if (mode === 'boss') osc(f * 1.5, f * 1.5, len * 16, .05, 'sawtooth', nextT); }
+    step++; nextT += len;
+  }
+}
