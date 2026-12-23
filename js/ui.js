@@ -109,7 +109,7 @@
       ${s.archive.length ? '<h3>Your old clubs</h3>' : ''}${s.archive.map((c, i) => `<div class="row"><div><h3>${esc(c.name)}</h3><small>Went viral in ${CITIES[(c.city | 0) % CITIES.length].name}</small></div><button data-act="old" data-v="${i}">Revisit</button></div>`).join('')}`;
     },
     me() {
-      const s = home, a = s.avatar, sw = (list, f) => `<div class="sw">${list.map((v, i) => f(v, i)).join('')}</div>`, dot = (k, v, c, n) => `<button class="c ${a[k] === v ? 'on' : ''}" style="background:${c}" data-act="look" data-k="${k}" data-v="${v}" aria-label="${n}"></button>`, word = (k, v) => `<button class="${a[k] === v ? 'on' : ''}" data-act="look" data-k="${k}" data-v="${v}">${v ? v[0].toUpperCase() + v.slice(1) : 'None'}</button>`;
+      const s = home, a = s.avatar, sw = (list, f) => `<div class="sw">${list.map((v, i) => f(v, i)).join('')}</div>`, dot = (k, v, c, n) => `<button class="c ${a[k] === v ? 'on' : ''}" style="background:${c}" data-act="look" data-k="${k}" data-v="${v}" aria-label="${n}"></button>`, word = (k, v) => `<button class="${a[k] === v ? 'on' : ''}" data-act="look" data-k="${k}" data-v="${v}">${{ '': 'None', phones: 'Headphones', stache: 'Moustache', crop: 'Crop top', pony: 'Ponytail', leather: 'Leather jacket', vest: 'Waistcoat' }[v] || v[0].toUpperCase() + v.slice(1)}</button>`;
       return `<div class="me"><img src="${thumbs.me}" alt="Your avatar"><div><label for="cname">Club name</label><input id="cname" maxlength="24" value="${esc(s.name)}" autocomplete="off"></div></div>
       <label>Skin</label>${sw(SKINS, (c, i) => dot('skin', i, c, 'Skin ' + (i + 1)))}<label>Hair</label>${sw(HAIRS, v => word('hs', v))}${sw(HAIRC, (c, i) => dot('hair', c, c, 'Hair colour ' + (i + 1)))}<label>Outfit</label>${sw(FITS, v => word('fit', v))}${sw(COLORS, (c, i) => dot('top', c, c, 'Outfit colour ' + (i + 1)))}<label>Trousers</label>${sw(COLORS, (c, i) => dot('bot', c, c, 'Trouser colour ' + (i + 1)))}<label>Accessory</label>${sw(ACCS, v => word('acc', v))}
       <h3>World tour</h3><div class="row pic"><img src="${thumbs.goal}" alt=""><div><h3>${s.cityInfo.name}</h3><small>${s.viral ? 'You went viral here' : `Go viral with a mega club and ${num(s.cityInfo.goal)} popularity`}</small><i><b style="width:${Math.min(100, s.fame / s.cityInfo.goal * 100)}%"></b></i></div>${s.viral ? `<button data-act="nextcity">Go to ${CITIES[(s.city + 1) % CITIES.length].name}</button>` : ''}</div>
@@ -315,7 +315,8 @@
 
   // ---------- loop ----------
   function loop(now) {
-    requestAnimationFrame(loop); const dt = Math.min(.1, (now - lastT) / 1000 || 0); lastT = now; if (Ads.busy) return; const s = cur(); // everything stands still during an ad if (visit) s.stock = s.maxStock;
+    requestAnimationFrame(loop); const dt = Math.min(.1, (now - lastT) / 1000 || 0); lastT = now; if (Ads.busy) return; // everything stands still during an ad
+    const s = cur(); if (visit) s.stock = s.maxStock;
     if (!$('dlg').open) for (let left = dt; left > 0; left -= .05) s.step(Math.min(.05, left));
     drain(s); if (sel && !home.byUid(sel)) cancel(); view.draw(s, dt); if (ghost || dyeing) spot(); if ($('marks').children.length) marks(); Sound.pump(TRACKS[s.track], s.has('dj'));
     shownCash += (home.cash - shownCash) * Math.min(1, dt * 9); if (Math.abs(home.cash - shownCash) < 1) shownCash = home.cash; set('cashn', money(shownCash));
@@ -332,7 +333,8 @@
     make.staffIcon = () => view.personThumb({ skin: 1, hair: '#0c0a0c', hs: 'quiff', fit: 'jacket', top: '#1b1a20', bot: '#121116', acc: '' }); make.sofaIcon = () => thumbs.sofa; look();
     document.querySelectorAll('[data-i]').forEach(i => { i.src = thumbs[i.dataset.i]; }); $('cash').querySelector('img').src = thumbs.cash;
     home.step(.001); pointers(); render(true); Object.assign(view.inset, view.want); view.stale = true; requestAnimationFrame(loop);
-    document.fonts && document.fonts.load('40px "Tilt Neon"').then(() => { view.key = ''; }, () => {}); window.game = { get sim() { return home; }, view };
+    requestAnimationFrame(() => requestAnimationFrame(() => { $('boot').classList.add('off'); setTimeout(() => $('boot').remove(), 700); }));
+    document.fonts && document.fonts.load('40px "Tilt Neon"').then(() => { view.key = ''; }, () => {}); window.game = { get sim() { return home; }, get shown() { return cur(); }, view };
     if (!saved && !(d && d.home)) dialog(`<img src="${thumbs.friends}" alt=""><h2>Your club is open</h2><p>Follow the gold card at the top. It always shows your next step, takes you there, and pays you when it is done.</p><div class="btns"><button data-act="close">Open the doors</button></div>`); else if (!(d && d.home)) away();
   }
   addEventListener('resize', () => home && view && render()); addEventListener('pagehide', () => home && save()); document.addEventListener('visibilitychange', () => { if (home && document.hidden) save(); });
