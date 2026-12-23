@@ -4,7 +4,7 @@ A 3D nightclub management game for the browser. Open `index.html` to play; there
 
 | File | What it does |
 |---|---|
-| `js/data.js` | All content and prices: furniture, drinks, upgrades, staff, look-alikes, cities |
+| `js/data.js` | All content and prices: furniture, drinks, colours, light schemes, staff, look-alikes, cities |
 | `js/grid.js` | Tile grid, multi-tile placement, anchor points, A* pathfinding |
 | `js/sim.js` | Guest and staff state machines, ticket queue, half-second economy tick, save and load |
 | `js/models.js`, `js/view.js` | 3D models, camera, picking (three.js r128 in `vendor/`) |
