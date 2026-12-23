@@ -100,6 +100,22 @@ ACTS.serpent = {
   coils(g, b, c) { const x = c.p.x, z = c.p.z, R = [[7.4, 5.2], [5.2, 2.7], [2.7, 0]]; b.tl = .8; b.al = 1.5; b.pose = 'tail'; R.forEach(([r, hole], i) => c.at(i * .55, () => c.Z({ x, z, r, hole, dl: b.tl, fn: () => { for (let q = hole + .7; q < r; q += 1.15) c.S.round(x, z, q, 1.1); g.shake = .6; g.sfx('boom'); g.fx.burst(x, .3, z, 10, '#a8ff2a', r, .3, 5); } }))); },
 };
 
+const blink = (g, b, x, z) => { const G = g.ring || { x: 0, z: 0, R: 60 }, q = Math.hypot(x - G.x, z - G.z), m = G.R - 1.8; if (q > m) { x = G.x + (x - G.x) * m / q; z = G.z + (z - G.z) * m / q; } g.blast(b.x, b.z, 'dark', 2.4); b.x = x; b.z = z; b.f = Math.atan2(g.p.x - x, g.p.z - z); g.blast(x, z, 'dark', 2.4, 1); };
+ACTS.dragon = {
+  // three claws tear the ground open, then the other hand
+  swipe(g, b, c) { const n = c.rage ? 3 : 2, L = 12.5; b.tl = .75 * c.F; b.al = (n - 1) * .5 + .4; b.pose = 'sweep'; for (let j = 0; j < n; j++) c.at(j * .5, () => { const a = Math.atan2(c.p.x - b.x, c.p.z - b.z) + (j % 2 ? .22 : -.22); for (const s of [-1, 0, 1]) { const x = b.x + Math.cos(a) * s * 1.75, z = b.z - Math.sin(a) * s * 1.75; c.Z({ x, z, ang: a + s * .07, len: L, w: 1.15, dl: b.tl, fn: () => { c.S.row(x, z, a + s * .07, L, 1.05); g.fx.line(x, z, a + s * .07, L, .8, { d: .3, col: '#ff5ad0' }); if (!s) { b.f = a; b.pose = j % 2 ? 'punch' : 'sweep'; g.shake = Math.max(g.shake, .6); g.sfx('swing'); g.sfx('boom'); } } }); } }); },
+  // gone, and behind you
+  shadow(g, b, c) { b.tl = again(b, 'shadow', c.rage ? 4 : 3) ? .46 : .62; b.pose = 'sweep'; const f = Math.atan2(c.p.vx, c.p.vz), a = Math.hypot(c.p.vx, c.p.vz) > .5 ? f + Math.PI : Math.random() * TAU; blink(g, b, c.p.x + Math.sin(a) * 5, c.p.z + Math.cos(a) * 5); dash(g, b, c, 9.5, { v: 42, w: 1.6, rest: .08 }); },
+  shock(g, b, c) { const x = b.x, z = b.z, R = [[3.4, 0], [6.4, 3.4], [9.6, 6.4]]; b.tl = .8 * c.F; b.al = 1.3; b.pose = 'slam'; const T = b.tl; R.forEach(([r, hole], i) => c.at(i * .42, () => c.Z({ x, z, r, hole, dl: T, fn: () => { g.blast(x, z, 'dark', r, i > 0); for (let q = hole + 1; q < r; q += 1.6) c.S.round(x, z, q, .9); g.shake = .7; g.sfx('boom'); if (i === 2 && c.rage) for (let k = 0; k < 14; k++) c.S.shoot(x, z, k / 14 * TAU, 9, b.dmg * .6, 'dark', { t: 1.6 }); } }))); },
+  minions(g, b, c) { b.tl = .8 * c.F; b.al = .8; b.pose = 'roar'; b.act = () => { kids(g, b, 'clawimp', c.rage ? 7 : 5); kids(g, b, 'purplebat', c.rage ? 6 : 4, 4.8); if (c.rage) kids(g, b, 'mauler', 1, 5); g.shake = .6; }; },
+  // angry: blades that fly out and come back
+  blades(g, b, c) { const n = 5; b.tl = .7; b.al = 1.2; b.pose = 'throw'; b.track = 4; for (let j = 0; j < 2; j++) c.at(b.tl + j * .6, () => { const a = Math.atan2(c.p.x - b.x, c.p.z - b.z); for (let i = 0; i < n; i++) { const w = a + (i - (n - 1) / 2) * (j ? .42 : .3); c.S.shoot(b.x + Math.sin(w) * 1.6, b.z + Math.cos(w) * 1.6, w, 16, b.dmg * .75, 'blade', { back: 13, t: 2.5, big: 1.15, pierce: 1 }); } g.sfx('swing'); }); },
+  // the air itself cracks, and the cracks burst
+  rift(g, b, c) { const n = 8; b.tl = .7; b.al = 1.2; b.pose = 'cast'; for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI, o = i ? rnd(-4.5, 4.5) : 0, x = c.p.x + Math.cos(a) * o - Math.sin(a) * 9, z = c.p.z - Math.sin(a) * o - Math.cos(a) * 9; c.at(i * .16, () => c.free({ x, z, ang: a, len: 18, w: 1.1, dl: .85, d: b.dmg * .8, fn: () => { for (const k of [-.1, .1]) g.fx.line(x + Math.cos(a) * k, z - Math.sin(a) * k, a, 18, .5, { d: .45, y: .6, col: '#d06aff' }); for (let k = 1; k < 6; k++) g.blast(x + Math.sin(a) * 3 * k, z + Math.cos(a) * 3 * k, 'dark', 1.1, 1); g.sfx('zap'); } })); } c.at(1.6, () => c.S.field(c.p.x, c.p.z, 2.6, 'void', 5, { dmg: b.dmg, v: 1.2 })); },
+  // everything near it is gone. Run
+  annihilate(g, b, c) { const x = b.x, z = b.z, R = 8.8; b.tl = 1.75; b.al = .9; b.pose = 'raise'; c.S.field(x, z, 3, 'void', 2, {}); c.Z({ x, z, r: R, dl: b.tl, d: b.dmg * 1.5, fn: () => { g.blast(x, z, 'dark', R); for (let q = 1.5; q < R; q += 1.7) c.S.round(x, z, q, 1.25); g.shake = 1.4; g.sfx('boom'); g.sfx('roar'); } }); },
+};
+
 /* ---------- standing, walking, striking ---------- */
 // moves of a body with bones: [clip, how far it goes while it warns, where it ends]
 const CLIP = { raise: ['chop', .42, .85], sweep: ['cut1', .34, .9], stab: ['stab', .34, .8], cast: ['cast', .42, .8], slam: ['slam', .48, 1], shield: ['block', .5, .6], throw: ['shoot', .45, .8], punch: ['punch', .35, .85], roar: ['cast', .42, .5], crouch: ['leap', .16, .3] };
@@ -121,6 +137,7 @@ const POSE = {
 };
 // kind: its look in foes.js. scale: how big. greet: what it does when it arrives
 export const BODY = {
+  dragon: { kind: 'raiga', stand: 'fighter', scale: 2.75, tall: 6, greet: 'roar', ghost: -.2 },
   serpent: { kind: 'orochi', stand: 'snake', scale: 2.7, tall: 5.2, greet: 'roar', ghost: 0 },
   fox: { kind: 'nine', stand: 'beast', scale: 3, tall: 5.4 }, spider: { kind: 'queen', stand: 'crawler', scale: 2.35, tall: 4.6, greet: 'rear', ghost: -.9 },
   skeleton: { kind: 'gasha', stand: 'fighter', scale: 2.55, tall: 5.6, greet: 'roar' }, shogun: { kind: 'kuro', stand: 'fighter', scale: 2.6, tall: 5.8, greet: 'raise', ghost: .7 }, tengu: { kind: 'karasu', stand: 'fighter', scale: 2.45, tall: 5.8, greet: 'cast', hover: .3, ghost: -.8 },

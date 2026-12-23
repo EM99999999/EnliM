@@ -137,6 +137,19 @@ Object.assign(LOOKS, {
   lizard: { m: [['lizard', { gait: [.5, .72, 9, 6.15], lit: 1.6, tone: [0, 1.1, 1.35, 1], hi: true }]], move: 'march', raise: 0, max: 24 },
   orochi: { m: [['orochi', { gait: [0, .84, 0, 9], lit: 2, tone: [0, 1.1, 1.35, 1], hi: true }], { parts: snaketail, whip: 1 }], max: 9 },
 });
+/* ---------- the peak of the demon claws ---------- */
+const DEMON = [-1.15, 1.2, 1.3, 1];
+const talons = (s, k) => { const x = .85 * s, z = .02, C = '#5a1238', T1 = '#ff8a9c', M = [.25, .15, .12]; return [[G.ball(.085, 12, 9), '#2a1c52', [.55, .1, 0], 'hand' + k, [x, 1.465, z], , [1.2, .8, 1.25]], ...[-1.5, -.5, .5, 1.5].map(q => [G.horn(.56 - Math.abs(q) * .05, .05, 1.15, 7), C, M, 'hand' + k, [x + .05 * s, 1.475, z + q * .052], [q * .16, 0, -1.2 * s], , 0, 0, T1]), [G.horn(.36, .045, 1, 7), C, M, 'hand' + k, [x - .01 * s, 1.45, z + .1], [1.1, 0, -1 * s], , 0, 0, T1]]; };
+const fiendgear = () => [...talons(1, 'L'), ...talons(-1, 'R'), ...mir((s, k) => [[.27, 1.53, .0, .30, .055, -.7], [.36, 1.52, .0, .24, .046, -1]].map(([x, y, z, l, r, rz]) => [G.horn(l, r, .7, 7), '#2a2050', [.4, .3, 0], 'arm' + k, [x * s, y, z], [0, 1.571 * -s, rz * s], , 0, 0, '#c07cff']))];
+Object.assign(LOOKS, {
+  purplebat: { m: [['fbat', { gait: [.15, -1, .75, 3], tone: DEMON, lit: 1.5 }]], move: 'fly', y: 1.05, beat: 15 },
+  redbat: { m: [['fbat', { gait: [.15, -1, .75, 3], tone: [-.28, 1.2, 1.3, 1], lit: 1.7 }]], move: 'fly', y: 1.1, beat: 13 },
+  clawimp: { m: [['imp', { gait: [.2, .78, .7, 3], tone: DEMON, lit: 1.5 }]], move: 'hop', flap: 9 },
+  wingimp: { m: [['imp', { gait: [.2, .78, .85, 3], tone: [-.55, 1.25, 1.2, 1], lit: 1.8 }]], move: 'fly', y: .75, beat: 12 },
+  mauler: { m: [['mauler', { gait: [.55, .34, .46, 6.115], tone: [0, 1.2, 1.7, 1], lit: 1.7 }]], move: 'march', raise: .5 },
+  gargoyle: { m: [['gargo', { gait: [.42, .55, .1, 1], tone: [0, 1.15, 1.35, 1], lit: 1.6, hi: true }]], move: 'hop', max: 24 },
+  raiga: { m: [{ cast: [{ name: 'raiga', hi: true, lit: 1.8, tone: [0, 1.15, 1.6, 1] }], hold: () => withDetail(1, fiendgear) }, ['dwings', { on: 2, pin: [0, 1.30, -.06], at: [0, .02, -.1], size: 1.75, beat: 3, gait: [.12, -1, .32, 3], tone: [0, 1.15, 1.5, 1], lit: 1.3, hi: true }], { fire: [.05, -.1, .6, .2] }, { fire: [.05, .05, .5, -.22] }], max: 9 },
+});
 const layer = (S, d, max) => {
   if (Array.isArray(d)) return new Crowd(S, null, max, { body: { name: d[0], ...d[1] } }); if (d.tails) { tails(); return new Crowd(S, null, max * d.tails, { body: d.o }); } if (d.parts) return new Crowd(S, d.parts(), max, { shadow: d.shadow !== false }); if (d.cast) return new Cast(S, d.hold?.() || null, max, d.cast); return null;
 };

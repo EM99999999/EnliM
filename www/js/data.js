@@ -50,9 +50,10 @@ export const STAGES = [
     foes: { cobra: [8, 0], viper: [6, 0], spitcobra: [4, 10], coil: [4.5, 30], scorpion: [2.6, 50], lizard: [1.2, 90] }, minion: 'viper', chief: ['lizard', 'A lizard lord hunts you'], uses: { shot: ['venom'], spike: 'tooth', fall: ['blob'] },
     story: ['Every warrior who ever lost at the gate was thrown into this water.', 'They have been feeding something down there. It has grown very long.'],
     after: 'Inside the snake you find a crown. It was not made for a human head.' },
-  { id: 'peak', name: 'Thunder Peak', big: 'Giant map', bad: 'Savage enemies', col: '#a07cff', mult: 17, hit: 3.5, size: 70, pay: 14, cost: { coins: 240000, usd: 13.99, ads: 65 }, boss: 'dragon', hazard: 'bolt', models: ['dragon', 'pagoda', 'crystal', 'drake', 'skel'],
-    look: { sky: '#7a6ab0', sky2: '#120f2a', fog: '#2c2848', thick: .018, amb: '#3c3a66', light: '#c4c0ff', sunI: 2.5, hemi: ['#9f9cf0', '#2c2a4a', 1.5], rim: '#b09cff', g1: '#25233a', g2: '#3a3850', stone: '#5a5876', crack: '#8a5cff', paved: .22, wet: .7, glow: .55, grass: [900, '#1f2440', '#7a78b8', .5], shaft: .04, sun: '#e8dcff', sunK: 2.4, hill: '#1f1b3c', tint: '#d6d0ff', lamp: 9, weather: 'rain', wcol: '#c9c4ff' },
-    foes: { guard: [6, 0], drake: [4, 0], hound: [5, 0], skel: [4, 30], captain: [1.5, 50], reaper: [4, 60], were: [1.6, 90], lich: [1.4, 120] },
+  { id: 'peak', name: 'Thunder Peak', big: 'Giant map', bad: 'Savage enemies', col: '#a07cff', mult: 17, hit: 3.5, size: 70, pay: 14, cost: { coins: 240000, usd: 13.99, ads: 65 }, boss: 'dragon', hazard: 'bolt', models: ['raiga', 'dwings', 'mauler', 'gargo', 'fbat', 'imp', 'gemrock', 'castle'],
+    look: { sky: '#6a5ab8', sky2: '#0c0a24', fog: '#221c44', thick: .018, amb: '#3c3a68', light: '#dcd4ff', sunI: 2.4, hemi: ['#a49ce0', '#262040', 1.1], rim: '#b48cff', g1: '#17152c', g2: '#302c50', stone: '#4a4668', crack: '#6a2cff', paved: .34, wet: .35, glow: .3, shaft: .05, sun: '#e0c0ff', sunK: 1.9, hill: '#1a1440', tint: '#eceaff', lamp: 0, weather: 'ember', wcol: '#c85cff',
+      floor: 'floor', sign: 'claw', plain: 1, court: '#5c567c', inlay: '#b46aff', signR: 3.3, signLight: .75, slab: .085, flat: .4, creep: .2, cut: '#3a3652', cap: '#5c5880', pool: ['poison', '#6a1cff', '#14053c', '#d08cff'], fire: ['#7a2cff', '#ff9cf0'], far: ['castle', 0, -46, 1] },
+    foes: { purplebat: [7, 0], clawimp: [7, 0], redbat: [4, 20], wingimp: [2.8, 35], mauler: [3, 50], gargoyle: [1.2, 85] }, minion: 'clawimp', chief: ['gargoyle', 'A stone fiend hunts you'], uses: { shot: ['dark', 'blade'], spike: 'claw' },
     story: ['The storm above this mountain is older than your clan.', 'A black dragon lives in it. It guarded the gate before people did, and it does not think much of the change.'],
     after: 'The dragon bows its head before it falls. Behind it the sky is torn open, and red light runs out.' },
   { id: 'other', name: 'The Other Side', big: 'Endless map', bad: 'Demon lords', col: '#ff3a5e', mult: 24, hit: 4, size: 76, pay: 20, cost: { coins: 400000, usd: 16.99, ads: 80 }, boss: 'enma', hazard: 'fire', models: ['shuten', 'skull', 'crystal', 'skel', 'spiderling', 'drake'],
@@ -93,6 +94,13 @@ export const FOES = {
   flameling:  { do: 'bomb', cast: 'fire', hp: 22, spd: 3.8, dmg: 19, r: .5, xp: 2, size: 1.05 },
   hellknight: { do: 'charge', hp: 72, spd: 2.5, dmg: 17, r: .7, xp: 4, size: 1.18, kb: .3 },
   firegolem:  { do: 'slam', cast: 'fire', split: 'flameling', hp: 150, spd: 2.1, dmg: 22, r: 1.1, xp: 9, size: 1.55, kb: .2 },
+  // the peak of the demon claws
+  purplebat: { do: 'bat', hp: 27, spd: 4.4, dmg: 13, r: .45, xp: 1, size: .95 },
+  redbat:    { do: 'dive', hp: 34, spd: 4.2, dmg: 17, r: .5, xp: 2, size: 1.15 },
+  clawimp:   { do: 'leap', hp: 38, spd: 3.2, dmg: 15, r: .5, xp: 1, size: .85 },
+  wingimp:   { do: 'shoot', shot: 'dark', bolts: 2, far: 10, v: 8.5, hp: 48, spd: 2.8, dmg: 15, r: .5, xp: 3, size: 1 },
+  mauler:    { do: 'charge', hp: 125, spd: 2.9, dmg: 21, r: .85, xp: 4, size: 1.05, kb: .4 },
+  gargoyle:  { do: ['leap', 'slam'], cast: 'dark', hp: 185, spd: 3, dmg: 24, r: 1, xp: 9, size: 1.45, kb: .2 },
   // the giant snake's jungle
   cobra:     { do: 'run', hp: 40, spd: 3, dmg: 14, r: .5, xp: 1, size: .95 },
   viper:     { do: 'weave', hp: 25, spd: 4.5, dmg: 12, r: .4, xp: 1, size: .66 },
@@ -135,7 +143,7 @@ export const BOSSES = {
   shogun:   { name: 'Master Kuro', title: 'The Hell Knight', hp: 27000, r: 1.7, spd: 3.9, part: 'armour', acts: { slash: 'Fire Slash', meteor: 'Meteor Strike', aura: 'Flame Aura', knights: 'Summon Knights' }, rage: { hellfire: 'Hellfire Balls', charge: 'Demon Charge', inferno: 'Infernal Ring' } },
   tengu:    { name: 'Karasu', title: 'The Shadow Wizard', hp: 28000, r: 1.6, spd: 3.6, part: 'pride', acts: { blast: 'Dark Blast', clone: 'Shadow Clone', curse: 'Curse Field', spirits: 'Summon Spirits' }, rage: { wave: 'Death Wave', chains: 'Soul Chains', graves: 'Raise the Dead' } },
   serpent:  { name: 'Orochi', title: 'The Giant Snake', hp: 30000, r: 2.2, spd: 3.4, part: 'scales', her: 1, acts: { spray: 'Poison Spray', tail: 'Tail Slam', summon: 'Summon Snakes', pool: 'Venom Pool' }, rage: { strike: 'Venom Strike', clouds: 'Poison Clouds', coils: 'Crushing Coils' } },
-  dragon:   { name: 'Raiga', title: 'The Dragon of the Storm', hp: 32000, r: 2.4, spd: 4.2, moves: ['breath', 'slam', 'rain', 'charge', 'spiral'], minion: 'drake', part: 'horn', bolt: 1 },
+  dragon:   { name: 'Raiga', title: 'The Demon Claws', hp: 32000, r: 1.8, spd: 4.4, part: 'claw', acts: { swipe: 'Claw Swipe', shadow: 'Shadow Dash', shock: 'Area Shock', minions: 'Demon Minions' }, rage: { blades: 'Void Blades', rift: 'Space Rift', annihilate: 'Annihilation' } },
   enma:     { name: 'Enma', title: 'Lord of the Other Side', hp: 35000, r: 2.1, spd: 4, moves: ['lanes', 'slam', 'cross', 'summon', 'breath', 'ring'], minion: 'skel', part: 'horn' },
 };
 
