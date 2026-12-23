@@ -179,9 +179,9 @@ small = Bus()
 for b in range(7): small.add(b, kick(), .66); small.add(b + .5, hat(.06, 6500), .24); [small.add(b + q, stab(AM if b < 4 else FM, BEAT * .4), .44) for q in (0, .75)]; [small.add(b + s * S16, bass(ROOT[AM if b < 4 else FM], BEAT * .3), .36) for s in (2, 3)]
 for b in (3, 5): small.add(b, crash(.5), .18)
 for b in (3, 5, 5.5, 6, 6.5): small.add(b, clap(), .4)
-for i, m in enumerate((76, 76, 79, 76, 74, 72, 72, 72)): small.add(3 + i * .5, pluck(m), .34)
-n0 = at(7); t0 = np.arange(N) / SR / BEAT; curve = np.interp(t0, [0, 2.95, 3.05, 4.95, 5.05, 7], [.0, .14, .30, .38, .56, .82]); y = sweep(small.b, 170, 9000, curve, 2); y[:, n0:] = 0; fade = np.ones(N); fade[n0 - sec(.004):n0] = np.linspace(1, 0, sec(.004)); dry.b += y * fade * np.interp(t0, [0, 3, 5, 7], [.80, .62, .52, .56]); room.b += y * fade * .2
-dry.add(0, tube([(0, 3, .7), (3, 2, .15), (5, 1, 1), (6, 2, .2), (8, 16, .55), (24, 3, .15), (27, 15, .4)]), .17, -.3)
+for i, m in enumerate((76, 76, 79, 76, 74, 72, 72, 72)): small.add(3 + i * .5, pluck(m), .56)
+n0 = at(7); t0 = np.arange(N) / SR / BEAT; curve = np.interp(t0, [0, 2.95, 3.05, 4.95, 5.05, 7], [.20, .32, .44, .53, .66, .88]); y = sweep(small.b, 170, 9000, curve, 2); y[:, n0:] = 0; fade = np.ones(N); fade[n0 - sec(.004):n0] = np.linspace(1, 0, sec(.004)); dry.b += y * fade * np.interp(t0, [0, 3, 5, 7], [.80, .62, .52, .56]); room.b += y * fade * .2
+dry.add(0, tube([(0, 3, .7), (3, 2, .15), (5, 1, 1), (6, 2, .2), (8, 16, .55), (24, 3, .15), (27, 15, .4)]), .36, -.3)
 for f in (42, 70): dry.add(f / 14 - whoosh().shape[1] / SR / BEAT, whoosh(), .3); dry.add(f / 14, boom(.25, 60), .3)
 dry.add(5, crowd(.93, 3), .12); r = riser(2 * BEAT, 1); dry.add(5, r, .22)
 # the lights go out: one snap, then the breath before the drop
@@ -269,9 +269,9 @@ for b in range(50, 58):
     door.add(b + .5, hat(.075, 7000), .3); [door.add(b + q * S16, hat(.018, 9000), .1) for q in range(4)]
     for s in (0, 1.5, 3): door.add(b + s * S16, stab(ch, BEAT * .4), .56); door.add(b + s * S16, bass(r, BEAT * .34), .42)
 for i, (s, m) in enumerate(list(zip(STEP, HOOK[AM])) + [(s + 16, m) for s, m in zip(STEP, (79, 79, 76, 74, 76, 79))]): door.add(50 + s * S16, pluck(m, .36), .4)
-c = np.interp(t0, [50, 53.6, 57, 60], [.05, .09, 1, 1]); y = sweep(door.b, 130, 15000, c, 2, 18); e = np.interp(t0, [49.99, 50, 54, 57, 57.98, 58], [0, .50, .52, .92, .92, 0]); dry.b += y * e; room.b += y * e * .3
+c = np.interp(t0, [50, 53.6, 57, 60], [.20, .28, 1, 1]); y = sweep(door.b, 130, 15000, c, 2, 18); e = np.interp(t0, [49.99, 50, 54, 57, 57.98, 58], [0, .50, .52, .92, .92, 0]); dry.b += y * e; room.b += y * e * .3
 dry.add(50, boom(.5, 40), .3); dry.add(50, whoosh(.5, 300, 5000, False), .18)
-dry.add(51, tube([(0, 1, .9), (1, 2, .15), (3, 2, 1), (5, 1, .3), (6, 1, 1), (7, 7, .6), (14, 14, .35), (28, 70, .2)]), .30, -.25); dry.add(51.5, tube([(0, 1, .9), (1, 2, .15), (3, 2, 1), (5, 1, .3), (6, 1, 1), (7, 7, .5), (14, 40, .2)]), .30, .25)
+dry.add(51, tube([(0, 1, .9), (1, 2, .15), (3, 2, 1), (5, 1, .3), (6, 1, 1), (7, 7, .6), (14, 14, .35), (28, 70, .2)]), .44, -.25); dry.add(51.5, tube([(0, 1, .9), (1, 2, .15), (3, 2, 1), (5, 1, .3), (6, 1, 1), (7, 7, .5), (14, 40, .2)]), .44, .25)
 dry.add(51, thud(.6), .34); hall.add(51, thud(.6), .2); dry.add(51.5, thud(.5), .28); hall.add(51.5, clap(), .08)
 dry.add(53, tube([(0, 1, .9), (1, 2, .15), (3, 2, 1), (5, 1, .3), (6, 1, 1), (7, 20, .3)]), .32); dry.add(53, boom(.8, 50), .34); y = bell(81, 1.6); dry.add(53, y, .06); hall.add(53, y, .11); hall.add(53, bell(76, 1.6), .08)
 for b in (54, 54.5): dry.add(b, tube([(0, 1, .8), (1, 2, .15), (3, 2, .9), (5, 1, .3), (6, 8, .4)]), .20, -.5 if b == 54 else .5)
@@ -293,7 +293,7 @@ def comp(x, thr=.32, ratio=2.2, a=.012, r=.12): # a slow hand on the fader
     lv = np.sqrt(uniform_filter1d((x ** 2).mean(axis=0), sec(.03))); want = np.where(lv > thr, (lv / thr) ** (1 / ratio - 1), 1.0); return x * uniform_filter1d(want, sec(.05))
 def limit(x, top): # looks a little ahead, so no peak ever gets through
     up = np.abs(resample_poly(x, 4, 1, axis=1)).max(axis=0).reshape(-1, 4).max(axis=1); w = sec(.004); need = np.minimum(1, top / np.maximum(1e-9, maximum_filter1d(up, 2 * w + 1))); return x * uniform_filter1d(need, w)
-mix = comp(mix / np.abs(mix).max() * 1.6); GAIN = float(sys.argv[2]) if len(sys.argv) > 2 else .74; mix = np.tanh(mix * GAIN * .9) / .9; mix = limit(mix, 10 ** (-1.3 / 20))
+mix = comp(mix / np.abs(mix).max() * 1.6); GAIN = float(sys.argv[2]) if len(sys.argv) > 2 else .68; mix = np.tanh(mix * GAIN * .9) / .9; mix = limit(mix, 10 ** (-1.3 / 20))
 if len(sys.argv) > 1:
     d = (np.clip(mix.T, -1, 1) * 8388607).astype('<i4'); raw = d.reshape(-1).view(np.uint8).reshape(-1, 4)[:, :3].tobytes()
     with wave.open(sys.argv[1], 'wb') as f: f.setnchannels(2); f.setsampwidth(3); f.setframerate(SR); f.writeframes(raw)
