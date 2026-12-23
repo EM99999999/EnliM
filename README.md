@@ -33,7 +33,7 @@ You choose the samurai and the sword before every fight. To add one, add an entr
 
 ## Unlocks, chests and ads
 
-Everything below is set in `www/js/data.js` (`HEROES`, `STAGES`, `CHESTS`, `FOES`).
+Everything below is set in `www/js/data.js` (`HEROES`, `STAGES`, `SWORDS`, `CHARMS`, `TOOLS`, `BOOSTS`, `CHESTS`, `FOES`).
 
 | Samurai | Strength | Coins | Money | Ads |
 |---|---|---|---|---|
@@ -50,6 +50,10 @@ Everything below is set in `www/js/data.js` (`HEROES`, `STAGES`, `CHESTS`, `FOES
 | Haunted Temple | x2 | 2.4 | 3,000 | $1.99 | 8 |
 | Snow Pass | x3 | 3.3 | 12,000 | $3.99 | 20 |
 | Burning Castle | x5 | 5.4 | 40,000 | $6.99 | 36 |
+
+The shop puts samurai, katanas, power-ups, maps and chests in one place, one tab each. Every katana except the secret one can be bought with coins, money or ads; the ones with a challenge can still be earned free. Charms and tools can be bought early or come free with your level.
+
+Power-ups last one fight and are switched on before it (`BOOSTS`): Dragon Tea (+30% damage), Iron Skin (+40% health), Head Start (3 powers at the start), Second Life (one more revival). One costs 400 to 900 coins or one ad, and $0.99 buys five.
 
 Chests: Bronze (free once a day, or coins), Silver (3 ads or coins), Gold and Jade (coins or money), VIP (money, always holds a new sword while there is one left to find). The chances shown in the game come from the same table that decides the prizes. After every round one ad doubles the coins.
 

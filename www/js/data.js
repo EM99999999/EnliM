@@ -97,6 +97,14 @@ export const CHESTS = [
   { id: 'jade', name: 'Jade chest', col: '#3fe0a4', cost: { coins: 14000, usd: 4.99 }, coins: [4500, 7500], rolls: 4, odds: { gold: 14, up: 32, scroll: 32, sword: 22 }, scroll: 4 },
   { id: 'vip', name: 'VIP chest', col: '#c07bff', cost: { usd: 9.99 }, coins: [12000, 18000], rolls: 6, odds: { gold: 10, up: 28, scroll: 32, sword: 30 }, scroll: 6, sure: true },
 ];
+// Power-ups for one fight. Bought with coins, one ad each, or a pack of five for real money. You choose which to use before a fight
+export const PACK = 5;
+export const BOOSTS = {
+  fury: { name: 'Dragon Tea', text: '+30% damage for one fight', col: '#ff6a3a', cost: { coins: 400, usd: .99, ads: 1 } },
+  hide: { name: 'Iron Skin', text: '+40% health for one fight', col: '#7fb2e8', cost: { coins: 400, usd: .99, ads: 1 } },
+  head: { name: 'Head Start', text: 'Begin the fight with 3 powers', col: '#ffd15a', cost: { coins: 600, usd: .99, ads: 1 } },
+  life: { name: 'Second Life', text: 'Stand up once more with full health', col: '#ff5a7d', cost: { coins: 900, usd: .99, ads: 1 } },
+};
 export const goldOf = c => Math.round(c.coins[1] * .3); // the 'gold' prize
 export const DROPS = { gold: 'Extra coins', up: 'Sword level', scroll: 'Samurai scrolls', sword: 'New sword' };
 
@@ -111,17 +119,17 @@ export const STYLES = {
 // get: how it unlocks. pas: special ability
 export const SWORDS = [
   { id: 'rusty', name: 'Rusty Katana', style: 'katana', pow: .82, col: '#a0714f', get: { t: 'start' }, text: 'Chipped, slow and a little sad. It hums near the gate.' },
-  { id: 'ash', name: 'Ash Willow', style: 'katana', pow: 1.05, col: '#e9eef2', pas: 'crit', get: { t: 'level', n: 2 }, text: '+12% critical chance.' },
-  { id: 'crows', name: 'Twin Crows', style: 'twin', pow: 1.05, col: '#8f9bb8', get: { t: 'level', n: 4 }, text: 'Two short blades that never stop.' },
-  { id: 'cleaver', name: 'Mountain Cleaver', style: 'nodachi', pow: 1.1, col: '#cfd6cf', get: { t: 'clear', s: 0, d: 0 }, text: 'Longer than its owner is tall.' },
-  { id: 'reed', name: 'Reed Piercer', style: 'spear', pow: 1.08, col: '#a9cf9a', get: { t: 'coins', n: 700 }, text: 'Finds the gap in a whole row of armour.' },
-  { id: 'moon', name: 'Chain Moon', style: 'chain', pow: 1.12, col: '#f2dfa0', get: { t: 'kills', n: 1500 }, text: 'A sickle on a chain. Nobody gets close.' },
-  { id: 'lily', name: 'Blood Lily', style: 'katana', pow: 1.15, col: '#e0243a', pas: 'blood', get: { t: 'coins', n: 1600 }, text: 'Heals you on every hit, but lowers max health by 20%.' },
-  { id: 'storm', name: 'Thunder Tooth', style: 'twin', pow: 1.2, col: '#ffe14d', pas: 'storm', get: { t: 'clear', s: 1, d: 0 }, text: 'Every 4th attack chains lightning.' },
-  { id: 'ember', name: 'Ember Fang', style: 'nodachi', pow: 1.22, col: '#ff7a2a', pas: 'fire', get: { t: 'hunt', n: 2 }, text: 'Everything it touches keeps burning.' },
-  { id: 'frost', name: 'Frost Petal', style: 'spear', pow: 1.28, col: '#8fdcff', pas: 'ice', get: { t: 'clear', s: 2, d: 0 }, text: 'Slows, and sometimes freezes.' },
-  { id: 'soul', name: 'Soul Drinker', style: 'chain', pow: 1.25, col: '#b06cff', pas: 'soul', get: { t: 'total', n: 20000 }, text: 'Gains 1% damage for every 24 kills in a run.' },
-  { id: 'dawn', name: 'Last Dawn', style: 'katana', pow: 1.45, col: '#ffcf5a', pas: 'fire', get: { t: 'clear', s: 3, d: 0 }, text: 'Taken from your master. It still burns.' },
+  { id: 'ash', name: 'Ash Willow', style: 'katana', cost: { coins: 500, usd: 0.99, ads: 2 }, pow: 1.05, col: '#e9eef2', pas: 'crit', get: { t: 'level', n: 2 }, text: '+12% critical chance.' },
+  { id: 'crows', name: 'Twin Crows', style: 'twin', cost: { coins: 900, usd: 0.99, ads: 4 }, pow: 1.05, col: '#8f9bb8', get: { t: 'level', n: 4 }, text: 'Two short blades that never stop.' },
+  { id: 'cleaver', name: 'Mountain Cleaver', style: 'nodachi', cost: { coins: 1200, usd: 0.99, ads: 5 }, pow: 1.1, col: '#cfd6cf', get: { t: 'clear', s: 0, d: 0 }, text: 'Longer than its owner is tall.' },
+  { id: 'reed', name: 'Reed Piercer', style: 'spear', cost: { coins: 700, usd: 0.99, ads: 3 }, pow: 1.08, col: '#a9cf9a', get: { t: 'coins', n: 700 }, text: 'Finds the gap in a whole row of armour.' },
+  { id: 'moon', name: 'Chain Moon', style: 'chain', cost: { coins: 2000, usd: 1.99, ads: 7 }, pow: 1.12, col: '#f2dfa0', get: { t: 'kills', n: 1500 }, text: 'A sickle on a chain. Nobody gets close.' },
+  { id: 'lily', name: 'Blood Lily', style: 'katana', cost: { coins: 1600, usd: 1.99, ads: 6 }, pow: 1.15, col: '#e0243a', pas: 'blood', get: { t: 'coins', n: 1600 }, text: 'Heals you on every hit, but lowers max health by 20%.' },
+  { id: 'storm', name: 'Thunder Tooth', style: 'twin', cost: { coins: 3000, usd: 1.99, ads: 8 }, pow: 1.2, col: '#ffe14d', pas: 'storm', get: { t: 'clear', s: 1, d: 0 }, text: 'Every 4th attack chains lightning.' },
+  { id: 'ember', name: 'Ember Fang', style: 'nodachi', cost: { coins: 4000, usd: 2.99, ads: 10 }, pow: 1.22, col: '#ff7a2a', pas: 'fire', get: { t: 'hunt', n: 2 }, text: 'Everything it touches keeps burning.' },
+  { id: 'frost', name: 'Frost Petal', style: 'spear', cost: { coins: 7000, usd: 3.99, ads: 16 }, pow: 1.28, col: '#8fdcff', pas: 'ice', get: { t: 'clear', s: 2, d: 0 }, text: 'Slows, and sometimes freezes.' },
+  { id: 'soul', name: 'Soul Drinker', style: 'chain', cost: { coins: 5500, usd: 2.99, ads: 13 }, pow: 1.25, col: '#b06cff', pas: 'soul', get: { t: 'total', n: 20000 }, text: 'Gains 1% damage for every 24 kills in a run.' },
+  { id: 'dawn', name: 'Last Dawn', style: 'katana', cost: { coins: 15000, usd: 5.99, ads: 25 }, pow: 1.45, col: '#ffcf5a', pas: 'fire', get: { t: 'clear', s: 3, d: 0 }, text: 'Taken from your master. It still burns.' },
   { id: 'mirror', name: 'Still Water', style: 'chain', pow: 1.35, col: '#5fe0c8', pas: 'ice', get: { t: 'secret' }, text: 'A blade that only showed itself to a mirror.' },
 ];
 export const AWAKE = { name: 'Gatekeeper', pow: 1.6, col: '#ff3b3b', text: 'The rust was a seal. Now it remembers what it is.' };
@@ -139,13 +147,13 @@ export const GRIPS = {
 
 export const CHARMS = {
   paper: { name: 'Paper Charm', text: 'Brings you back once with 40% health', lv: 1 },
-  mirror: { name: 'Jade Mirror', text: 'Blocks one hit every 18 seconds', lv: 3 },
-  thorn: { name: 'Thorn Mail', text: 'Enemies that hurt you take heavy damage', lv: 5 },
+  mirror: { name: 'Jade Mirror', cost: { coins: 1500, usd: 0.99, ads: 5 }, text: 'Blocks one hit every 18 seconds', lv: 3 },
+  thorn: { name: 'Thorn Mail', cost: { coins: 3000, usd: 1.99, ads: 8 }, text: 'Enemies that hurt you take heavy damage', lv: 5 },
 };
 export const TOOLS = {
   sandals: { name: 'Wind Sandals', text: 'Dash through enemies', cd: 7, lv: 1 },
-  bell: { name: 'Frozen Bell', text: 'Nothing can hurt you for 2.2 seconds, but you cannot move', cd: 24, lv: 4 },
-  drum: { name: 'War Drum', text: 'Attack twice as fast for 5 seconds', cd: 22, lv: 6 },
+  bell: { name: 'Frozen Bell', cost: { coins: 2000, usd: 0.99, ads: 6 }, text: 'Nothing can hurt you for 2.2 seconds, but you cannot move', cd: 24, lv: 4 },
+  drum: { name: 'War Drum', cost: { coins: 3500, usd: 1.99, ads: 9 }, text: 'Attack twice as fast for 5 seconds', cd: 22, lv: 6 },
 };
 
 export const MAXP = 5;
@@ -202,7 +210,9 @@ Object.assign(I, {
   petals: 'M12 0c2 4 2 6 0 9-2-3-2-5 0-9zM12 15c2 3 2 5 0 9-2-4-2-6 0-9zM0 12c4-2 6-2 9 0-3 2-5 2-9 0zM15 12c3-2 5-2 9 0-4 2-6 2-9 0zM4 4c4 1 5 3 6 6-3-1-5-2-6-6zM20 4c-1 4-3 5-6 6 1-3 2-5 6-6zM4 20c1-4 3-5 6-6-1 3-2 5-6 6zM20 20c-4-1-5-3-6-6 3 1 5 2 6 6z',
   unbroken: 'M12 22C4 16 1 12 1 8c0-6 8-8 11-2 3-6 11-4 11 2 0 4-3 8-11 14zM13 7l-5 7h3l-1 5 6-8h-3z', shadow: I.clone, walker: I.wind, weak: I.skull, tempo: I.rhythm, stone: I.iron, thief: I.lure });
 Object.assign(I, {
-  lock: 'M12 1a6 6 0 0 1 6 6v3h2v13H4V10h2V7a6 6 0 0 1 6-6zm0 3a3 3 0 0 0-3 3v3h6V7a3 3 0 0 0-3-3zm-1.500 10v5h3v-5z', ad: 'M2 4h20v16H2zM9 8v8l7-4z', box: 'M4 4h16l2 6v11H2V10zM10 9v5h4V9z', up: 'M12 1l9 10h-5v5H8v-5H3zM8 18h8v4H8z', scroll: 'M4 2h14c3 0 4 2 4 5h-4v11c0 3-1 4-4 4H5c-3 0-4-2-4-5h11v2h2V6c0-1 0-1 1-2H4zM6 8h7v2H6zM6 12h7v2H6z', gold: 'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22zM8 8v8h8V8z', sword: 'M20 1l3 3-12 13-3-3zM5 13l6 6-2 2-2-2-4 4-2-2 4-4-2-2z' });
+  life: 'M12 22C5 16 1 12 1 7.500a5.800 5.800 0 0 1 11-2.500 5.800 5.800 0 0 1 11 2.500C23 12 19 16 12 22z', fury: 'M13 1c1 5 7 7 7 13a8 8 0 0 1-16 0c0-3 2-5 3-7 1 2 2 3 3 3 1-3 1-6 3-9z', hide: 'M12 1l9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V4zM10.500 6v4h-4v3h4v4h3v-4h4v-3h-4V6z', head: 'M12 2l9 9-3 3-6-6-6 6-3-3zM12 10l9 9-3 3-6-6-6 6-3-3z',
+  shop: 'M7 8V6a5 5 0 0 1 10 0v2h4l1 14H2L3 8zM9.500 8h5V6a2.500 2.500 0 0 0-5 0z', helm: 'M12 2c5 0 8 4 8 9l3 5h-5l-1 6h-3v-6h-4v6H7l-1-6H1l3-5c0-5 3-9 8-9z', map: 'M2 5l6-3v17l-6 3zM9.500 2l5 3v17l-5-3zM16 5l6-3v17l-6 3z',
+  tick: 'M9 20L2 13l3-3 4 4L19 4l3 3z', lock: 'M12 1a6 6 0 0 1 6 6v3h2v13H4V10h2V7a6 6 0 0 1 6-6zm0 3a3 3 0 0 0-3 3v3h6V7a3 3 0 0 0-3-3zm-1.500 10v5h3v-5z', ad: 'M2 4h20v16H2zM9 8v8l7-4z', box: 'M4 4h16l2 6v11H2V10zM10 9v5h4V9z', up: 'M12 1l9 10h-5v5H8v-5H3zM8 18h8v4H8z', scroll: 'M4 2h14c3 0 4 2 4 5h-4v11c0 3-1 4-4 4H5c-3 0-4-2-4-5h11v2h2V6c0-1 0-1 1-2H4zM6 8h7v2H6zM6 12h7v2H6z', gold: 'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22zM8 8v8h8V8z', sword: 'M20 1l3 3-12 13-3-3zM5 13l6 6-2 2-2-2-4 4-2-2 4-4-2-2z' });
 Object.assign(I, { sandals: I.swift, drum: I.rhythm, tornado: I.wind, heaven: I.storm, nine: I.foxes, rainfall: I.star, winter: I.frost, legion: I.clone });
 export const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${I[id] || I.slash}"/></svg>`;
 export const TINT = { fire: '#ff6a2b', wind: '#7fe0c4', storm: '#ffd93b', foxes: '#58b6ff', star: '#cdd6e4', frost: '#8fdcff', clone: '#9a86c9', iron: '#d8a25a', swift: '#9ad66b', keen: '#ff5a5a', rhythm: '#f0a0c8', lure: '#6fe39b', tornado: '#ff8b2b', heaven: '#ffe14d', nine: '#4da3ff', rainfall: '#ffffff', winter: '#bfeaff', legion: '#b79cff' };

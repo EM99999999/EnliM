@@ -44,21 +44,21 @@ export class Game {
   end() { if (this.boss) { this.scene.remove(this.boss.root); this.boss.dispose(); this.boss = null; } for (const a of this.allies || []) this.scene.remove(a.rig.root, a.rig.scarf), a.rig.dispose(); this.allies = []; this.foes = []; this.corpses = []; this.shots = []; this.orbs = []; if (this.shade) this.shade.rig.root.visible = this.shade.rig.scarf.visible = false; this.shade = null; this.stars = []; this.items = []; this.zones = []; this.twists = []; this.later = []; this.dragon = null; this.nums = []; this.fx.clear(); this.state = ''; this.aiming = null; }
 
   /* ---------- start a run ---------- */
-  start({ stage, diff, hero = D.HEROES[0], sword, lv, edge, grip, charm, tool, level, hunt }) {
+  start({ stage, diff, hero = D.HEROES[0], sword, lv, edge, grip, charm, tool, level, hunt, boosts = [] }) {
     this.end(); this.look(stage); this.mode = 'run'; this.state = 'play'; this.si = stage; this.di = diff; this.df = D.DIFFS[diff]; this.hunt = !!hunt;
     const awake = sword.id === 'rusty' && lv >= D.SWORD_MAX, st = D.STYLES[sword.style], pow = (awake ? D.AWAKE.pow : sword.pow) * (1 + .17 * (lv - 1));
-    Object.assign(this, { sword, st, edge, grip, charm, tool, awake, pas: awake ? 'soul' : sword.pas, time: 0, kills: 0, coins: 0, best: 0, combo: 0, comboT: 0, taken: 0, spawnT: 0, eliteT: hunt ? 1e9 : 62, spawned: false, won: false });
+    Object.assign(this, { boosts, sword, st, edge, grip, charm, tool, awake, pas: awake ? 'soul' : sword.pas, time: 0, kills: 0, coins: 0, best: 0, combo: 0, comboT: 0, taken: 0, spawnT: 0, eliteT: hunt ? 1e9 : 62, spawned: false, won: false });
     this.dress(sword, lv, hero); this.pw = { base: pow };
-    const p = this.p = { x: 0, z: 0, f: 0, vx: 0, vz: 0, lv: 1, xp: 0, need: 5, pend: 0, L: {}, evo: {}, ult: null, ultT: 0, focus: D.HERO.focus, atkT: .3, n: 0, inv: 0, toolT: 0, bell: 0, drum: 0, skT: 0, skN: 0, spin: 0, storm: 0, hold: 0, slam: 0, rush: null, tempo: 0, tempoT: 0, walk: 0, wind: false, stone: 0, calm: 0, souls: 0, mirror: 0, paper: charm === 'paper', dashT: 0, healK: 0, tick: {}, rerolls: 2, lvBonus: level };
+    const p = this.p = { x: 0, z: 0, f: 0, vx: 0, vz: 0, lv: 1, xp: 0, need: 5, pend: 0, L: {}, evo: {}, ult: null, ultT: 0, focus: D.HERO.focus, atkT: .3, n: 0, inv: 0, toolT: 0, bell: 0, drum: 0, skT: 0, skN: 0, spin: 0, storm: 0, hold: 0, slam: 0, rush: null, tempo: 0, tempoT: 0, walk: 0, wind: false, stone: 0, calm: 0, souls: 0, mirror: 0, paper: charm === 'paper', dashT: 0, healK: 0, tick: {}, rerolls: 2, lvBonus: level, life: boosts.includes('life') }; if (boosts.includes('head')) p.pend = 3;
     p.max = this.maxHp(); p.hp = p.max; if (hero.pas.k === 'stone') p.stone = p.max * .2; this.hero.setTier(0); this.hero.fx.set(0, 0, 0, 0); this.hero.root.visible = this.hero.scarf.visible = true; this.hero.root.position.set(0, 0, 0); this.hero.root.rotation.set(0, 0, 0);
     if (hunt) {
-      p.pend = 6; p.ult = hero.ult; D.HEROES.filter(h => h !== hero && ['tomoe', 'daichi', 'ren'].includes(h.id)).slice(-2).forEach((h, i) => { const rig = new Hero(); rig.setBody(h); rig.root.scale.setScalar(1.15); const s = ['spear', 'nodachi'][i]; rig.setSword(s, '#e9eef2', 5); rig.setTier(2); rig.root.position.set(i ? 3 : -3, 0, 1.5); this.scene.add(rig.root, rig.scarf); this.allies.push({ rig, x: i ? 3 : -3, z: 1.5, cd: 1, st: s, col: h.col, a: i ? 1 : -1 }); });
+      p.pend += 6; p.ult = hero.ult; D.HEROES.filter(h => h !== hero && ['tomoe', 'daichi', 'ren'].includes(h.id)).slice(-2).forEach((h, i) => { const rig = new Hero(); rig.setBody(h); rig.root.scale.setScalar(1.15); const s = ['spear', 'nodachi'][i]; rig.setSword(s, '#e9eef2', 5); rig.setTier(2); rig.root.position.set(i ? 3 : -3, 0, 1.5); this.scene.add(rig.root, rig.scarf); this.allies.push({ rig, x: i ? 3 : -3, z: 1.5, cd: 1, st: s, col: h.col, a: i ? 1 : -1 }); });
     }
     this.hpS = undefined; this.done = 0; this.perfects = 0; this.camP.set(0, 5, 10); this.warm = 1.1; this.slow = 0; this.stop = 0; this.moodV = 0; setMusic('battle'); this.ui.hud(this, true);
   }
-  maxHp() { const p = this.p; return Math.round(D.HERO.hp * this.who.hp * (1 + (this.who.str - 1) * .7) * (1 + .03 * ((p.lvBonus || 1) - 1)) * (1 + .18 * (p.L.iron || 0)) * (this.pas === 'blood' ? .8 : 1)); }
+  maxHp() { const p = this.p; return Math.round(D.HERO.hp * this.who.hp * (1 + (this.who.str - 1) * .7) * (1 + .03 * ((p.lvBonus || 1) - 1)) * (1 + .18 * (p.L.iron || 0)) * (this.pas === 'blood' ? .8 : 1) * (this.boosts.includes('hide') ? 1.4 : 1)); }
   lvl(k) { return this.p.L[k] || 0; }
-  dmgBase() { const p = this.p; return D.HERO.dmg * this.who.dmg * this.who.str * this.pw.base * (1 + p.lv * .025) * (this.who.pas.k === 'unbroken' ? 1 + .6 * (1 - Math.max(0, p.hp) / p.max) : 1) * (this.pas === 'soul' ? 1 + Math.min(1, this.kills / 2400) : 1); }
+  dmgBase() { const p = this.p; return (this.boosts.includes('fury') ? 1.3 : 1) * D.HERO.dmg * this.who.dmg * this.who.str * this.pw.base * (1 + p.lv * .025) * (this.who.pas.k === 'unbroken' ? 1 + .6 * (1 - Math.max(0, p.hp) / p.max) : 1) * (this.pas === 'soul' ? 1 + Math.min(1, this.kills / 2400) : 1); }
   crit() { return D.HERO.crit + (this.who.crit || 0) + .07 * this.lvl('keen') + (this.pas === 'crit' ? .12 : 0) + (this.edge === 'crit' ? .1 : 0); }
   reach() { return this.st.range * (this.grip === 'reach' ? 1.15 : 1); }
 
@@ -117,7 +117,7 @@ export class Game {
     d *= (1 - .05 * this.lvl('iron')) * (p.spin > 0 ? .5 : 1); if (p.stone > 0) { const q = Math.min(p.stone, d); p.stone -= q; d -= q; if (d <= 0) { p.inv = .45; this.hero.fx.y = .4; sfx('hit'); this.fx.burst(p.x, 1, p.z, 8, '#ffc85a', 5); return; } } p.hp -= d; this.taken += d; p.inv = .55; this.hero.fx.y = 1; this.shake = Math.max(this.shake, .4); sfx('hurt'); this.ui.hurt(); if (this.combo > 20) this.combo = 0;
     if (this.charm === 'thorn') { const q = this.dmgBase() * 2.2; if (by) this.hurtFoe(by, q, { kb: 9, a: Math.atan2(by.x - p.x, by.z - p.z), col: '#9ad66b' }); this.fx.arc(p.x, p.z, 0, { arc: TAU, r0: .8, r1: 2.6, col: '#9ad66b', d: .3 }); }
     if (p.hp <= 0) {
-      if (p.paper) { p.paper = false; p.hp = p.max * .4; p.inv = 2.5; this.ui.say('The paper charm burns away', 1); sfx('bell'); this.fx.arc(p.x, p.z, 0, { arc: TAU, r0: 1, r1: 7, col: '#fff3c4', d: .6 }); for (const e of this.foes) { const q = Math.hypot(e.x - p.x, e.z - p.z); if (q < 8) { const a = Math.atan2(e.x - p.x, e.z - p.z); e.kx = Math.sin(a) * 22; e.kz = Math.cos(a) * 22; e.stun = 1; } } return; }
+      if (p.paper || p.life) { const life = !p.paper; if (life) p.life = false; else p.paper = false; p.hp = p.max * (life ? 1 : .4); p.inv = 2.5; this.ui.say(life ? 'Second life' : 'The paper charm burns away', 1); sfx('bell'); this.fx.arc(p.x, p.z, 0, { arc: TAU, r0: 1, r1: 7, col: '#fff3c4', d: .6 }); for (const e of this.foes) { const q = Math.hypot(e.x - p.x, e.z - p.z); if (q < 8) { const a = Math.atan2(e.x - p.x, e.z - p.z); e.kx = Math.sin(a) * 22; e.kz = Math.cos(a) * 22; e.stun = 1; } } return; }
       p.hp = 0; this.state = 'dead'; this.deadT = 0; sfx('die'); setMusic('home'); this.fx.burst(p.x, 1, p.z, 40, RED, 9, .3);
     }
   }
@@ -324,7 +324,7 @@ export class Game {
     for (const k in this.foeC) this.foeC[k].begin(); for (const k in this.drop) this.drop[k].begin(); for (const k of ['shotC', 'starC', 'fireC', 'twistC', 'galeC', 'orbC', 'dragC', 'dragH']) this[k].begin();
     if (!run) {
       H.animate(real, 0, 'home'); H.root.rotation.y = .35 + Math.sin(performance.now() / 2600) * .08; sh.push([0, 0, .65]); tgt.set(0, 0, 0); this.fx.world.uni.uP.value.copy(tgt); this.fx.aura.visible = false; const k = this.snap ? 1 : 1 - Math.exp(-real * 2.6), sway = Math.sin(performance.now() / 5200) * .35;
-      const wide = this.W > 860; this.camP.lerp(tgt.set((wide ? 1.2 : -.5) + sway, wide ? 1.15 : .95, wide ? 5.8 : tall ? 9.2 : 6.4), k); this.camL.lerp(tgt.set(wide ? 1.35 : 0, wide ? 1.4 : tall ? -.1 : .9, 0), k); this.snap = 0; this.fx.span = [34, 58, 8]; this.fx.update(real, c, _z);
+      const wide = this.W > 860; this.camP.lerp(tgt.set((wide ? 1.2 : -.5) + sway, wide ? 1.15 : .95, wide ? 5.8 : tall ? 9.2 : 6.4), k); this.camL.lerp(tgt.set(wide ? 1.35 : 0, wide ? 1.4 : tall ? (this.raise ? -1.05 : -.1) : this.raise ? .2 : .9, 0), k); this.snap = 0; this.fx.span = [34, 58, 8]; this.fx.update(real, c, _z);
     } else {
       const p = this.p, moving = this.state === 'play' ? p.run : 0; H.root.position.set(p.x, p.hold > 0 ? Math.sin(Math.min(1, p.hold / 1.15) * Math.PI) ** .5 * 2.3 : 0, p.z); H.root.rotation.y = p.f; H.fx.y = Math.max(0, H.fx.y - real * 6); if (p.bell > 0) H.fx.y = -.8; else if (H.fx.y < 0) H.fx.y = 0;
       if (this.aiming) { const d = this.aiming.dir ?? (this.aiming.auto = this.autoDir()); p.f += turn(p.f, d) * Math.min(1, real * 14); }
