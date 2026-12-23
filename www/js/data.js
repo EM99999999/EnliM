@@ -117,8 +117,8 @@ export const HEROES = [
     pas: { k: 'stone', name: 'Stone Skin', text: 'A shield worth 20% of your health. It grows back when nothing hits you for 6 seconds' },
     skill: { k: 'stomp', name: 'Mountain Breaker', cd: 8, text: 'Slam the ground. Throws enemies into the air and repairs half your shield' },
     ult: { k: 'dragon', name: 'Sleeping Dragon', cd: 34, text: 'Wake a dragon of ink that tears across the battlefield' } },
-  { id: 'tenka', name: 'Tenka', title: 'The Golden Shogun', role: 'Commander', ease: 'Easy to play', str: 2.25, cost: { coins: 150000, usd: 19.99, ads: 80 }, col: '#ffcf4a', cloth: '#c98a22', wear: { suit: 'sun', helm: 'shogun', mask: 'gold', cape: 'golden' }, size: 1.05, hp: 1.25, spd: 1, dmg: .95,
-    pas: { k: 'throne', name: 'Fear of the Throne', text: 'Enemies close to you walk 20% slower and take 20% more damage' },
+  { id: 'tenka', name: 'Tenka', title: 'The Golden Shogun', role: 'Commander', ease: 'Easy to play', str: 2.25, cost: { coins: 150000, usd: 19.99, ads: 80 }, col: '#ffcf4a', cloth: '#c98a22', wear: { suit: 'sun', helm: 'shogun', mask: 'gold', cape: 'golden' }, size: 1.05, hp: 1.3, spd: 1, dmg: .95,
+    pas: { k: 'throne', name: 'Fear of the Throne', text: 'Enemies close to you walk 20% slower, hit 25% weaker and take 20% more damage' },
     skill: { k: 'banner', name: 'War Banner', cd: 11, text: 'Plant your banner for 7 seconds. It strikes everything around it. Near it you hit 30% harder and take 35% less damage' },
     ult: { k: 'army', name: 'Golden Army', cd: 40, text: 'Three lines of golden samurai charge across the battlefield and cut down everything in their way' } },
 ];

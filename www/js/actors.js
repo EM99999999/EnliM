@@ -318,7 +318,7 @@ export class Cast {
   constructor(scene, parts, max, body) {
     motion(); this.max = max; this.n = 0; this.scene = scene; this.all = [];
     for (const k of ['anim', 'fx']) { this[k] = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); this[k].setUsage(T.DynamicDrawUsage); } this.at = new T.InstancedBufferAttribute(new Float32Array(max * 16), 16); this.at.setUsage(T.DynamicDrawUsage);
-    for (const b of [body || []].flat()) { const mat = b.mat || skinOf(b.name, b), m = this.put(b.geo || bodyOf(b.name, b.hi), mat, true, b.cut && mat.map); if (b.mat) { m.castShadow = false; m.renderOrder = 5; } this.mesh ||= m; } if (parts?.length) { const m = this.put(sculpt(parts), solid(true), false); this.mesh ||= m; }
+    for (const b of [body || []].flat()) { const mat = b.mat || skinOf(b.name, b), m = this.put(b.geo || bodyOf(b.name, b.hi), mat, true, b.cut && mat.map); m.name = b.name || ''; if (b.mat) { m.castShadow = false; m.renderOrder = 5; } this.mesh ||= m; } if (parts?.length) { const m = this.put(sculpt(parts), solid(true), false); this.mesh ||= m; }
     this.geo = this.mesh.geometry; this.tris = this.all.reduce((a, m) => a + m.geometry.index.count / 3, 0);
   }
   put(g, mat, tex, holes) { g.setAttribute('aAnim', this.anim); g.setAttribute('aFx', this.fx); const m = new T.InstancedMesh(g, mat, this.max); m.customDepthMaterial = shadowMat(true, tex, holes && { leafy: holes, limb: { value: 0 }, gait: { value: new T.Vector4() } }); m.instanceMatrix = this.at; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; this.scene.add(m); this.all.push(m); return m; }

@@ -100,7 +100,9 @@ function dress(id) {
   const L = worn(), key = Object.values(L).join(); if (inRoom() && !canWear(L) && busy !== key) { busy = key; fetchLook(L).then(() => { if (busy === key) busy = ''; if (inRoom()) render(); }, () => { busy = ''; toast('Could not load this. Check your connection'); }); }
   G.dress(sword(id), upOf(id), who(), L); const at = inRoom() ? slot : '', V = G.view; if (at !== aimed) { aimed = at; V.to = at === 'cape' ? 3.5 : at === 'helm' || at === 'mask' ? -.12 : .35; } G.hero.pop(at ? .55 : 0); V.zoom = at === 'helm' || at === 'mask' ? 1 : 0;
 }
-function render() {
+const fit = () => { const P = $('panel'); G.free = P.offsetTop / innerHeight; G.side = P.offsetLeft / innerWidth; }; // where the panel leaves room for the samurai
+function render() { draft(); fit(); }
+function draft() {
   const st = STAGES[S.stage], P = $('panel'), daily = S.daily !== today(); if (!inRoom()) trying = {}; $('home').className = (view === 'pick' || view === 'shop' ? 'choosing' : '') + (inRoom() ? ' room' : ''); G.raise = !!$('home').className; G.room = inRoom(); $('lv').textContent = 'Level ' + S.lv; $('lvbar').style.width = S.xp / xpNeed() * 100 + '%'; $('coins').innerHTML = coin(S.coins); for (const k of use) if (!S.boosts[k]) use.delete(k); $('set').innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 5h18v3H3zM3 11h18v3H3zM3 17h18v3H3z" fill="currentColor"/></svg>'; dress(view === 'swords' || (view === 'shop' && aisle === 'sword') ? sel : S.sword);
   if (view === 'main') {
     const op = stageOpen(S.stage), can = op && (!hunting || anyClear(S.stage)), d = DIFFS[S.diff];
@@ -124,7 +126,7 @@ function render() {
       ${has(h) ? '<button class="go" data-go="fight">Enter battle</button>' : ''}`; P.querySelector('.strip').scrollLeft = x;
   } else if (view === 'shop') {
     const y = P.scrollTop, x2 = P.querySelector('.who2')?.scrollLeft || 0, tabs = { hero: ['helm', 'Samurai'], wear: ['suit', 'Clothes'], sword: ['sword', 'Katanas'], item: ['head', 'Power-ups'], map: ['map', 'Maps'], box: ['box', 'Chests'] };
-    P.innerHTML = `<div class="aisles"><div class="top">${(aisle === 'wear' && dolls()) || '<h2>Shop</h2>'}<button data-view="${from}">Back</button></div><div class="seg" role="group" aria-label="Shop">${Object.entries(tabs).map(([k, [i, n]]) => `<button data-shop="${k}" aria-pressed="${aisle === k}" class="${k === 'box' && daily ? 'free' : ''}">${icon(i)}${n}</button>`).join('')}</div>${aisle === 'wear' ? racks() : ''}</div>${aisle === 'box' ? chests(daily) : aisles[aisle]()}`; P.scrollTop = y; if (x2) P.querySelector('.who2')?.scrollTo(x2, 0); G.free = P.offsetTop / innerHeight;
+    P.innerHTML = `<div class="aisles"><div class="top">${(aisle === 'wear' && dolls()) || '<h2>Shop</h2>'}<button data-view="${from}">Back</button></div><div class="seg" role="group" aria-label="Shop">${Object.entries(tabs).map(([k, [i, n]]) => `<button data-shop="${k}" aria-pressed="${aisle === k}" class="${k === 'box' && daily ? 'free' : ''}">${icon(i)}${n}</button>`).join('')}</div>${aisle === 'wear' ? racks() : ''}</div>${aisle === 'box' ? chests(daily) : aisles[aisle]()}`; P.scrollTop = y; if (x2) P.querySelector('.who2')?.scrollTo(x2, 0);
   } else if (view === 'swords') {
     const s = sword(sel), own = S.own.includes(sel), lv = upOf(sel), t = D.STYLES[s.style], f = now(s), pow = D.powOf(s, lv), R = RANKS[s.rank], ab = k => f.abs.includes(k), m = S.mods[sel] || {}; S.fresh = S.fresh.filter(x => x !== sel); const y = P.scrollTop, bar = (n, v) => `<span>${n}</span><span class="bar"><u style="width:${Math.min(100, v)}%"></u></span>`;
     P.innerHTML = `<div class="top"><h2>${f.name}</h2><button data-view="main">Back</button></div><p>${rankTag(f.rank)} ${f.text} <span style="color:var(--dim)">${t.name}. ${t.text}.</span></p>
@@ -181,7 +183,7 @@ const aisles = {
     const W = weekly(), now = worn(), at = wearOf(slot, now[slot]), own = mine(at), all = CLOTHES.length, got = CLOTHES.filter(([id]) => mine(piece(id))).length, h = at.of && HEROES.find(q => q.id === at.of);
     const L = WEAR[slot].filter(x => !x.week || x === W.item || mine(x)), rank = x => mine(x) ? 0 : x.week ? 1 : 2; L.sort((a, b) => rank(a) - rank(b));
     return `${mine(W.item) ? '' : `<button class="weekly" data-try="${W.item.id}"><img src="models/wear-${W.item.id}.webp" alt=""><span><b>${W.item.name}</b><small>Only this week. Gone in ${left(W.left)}</small></span></button>`}
-      <div class="tiles" role="group" aria-label="${SLOTS[slot]}">${L.map(x => { const o = mine(x), on = x === at, c = x.cost || {}, n = adsOf('w.' + x.id); return `<button class="tile ${on && busy ? 'busy' : ''} ${o ? 'own' : ''} ${x.only && !o ? 'only' : ''}" data-try="${x.id === 'none' ? slot + '.none' : x.id}" aria-pressed="${on}" aria-label="${x.name}">${x.free ? icon('none') : `<img src="models/wear-${x.id}.webp" alt="">`}<span>${o ? (on ? `${icon('tick')}On` : 'Yours') : x.of ? `${icon('lock')}${HEROES.find(q => q.id === x.of).name}` : x.only ? `${icon('ad')}${n} of ${c.ads}` : c.coins ? `${icon('coin')}${short(c.coins)}` : store.usd(c.usd)}</span>${x.only && !o ? '<em>Ads only</em>' : x.week && !o ? '<em class="wk">This week</em>' : ''}</button>`; }).join('')}</div>
+      <div class="tiles" role="group" aria-label="${SLOTS[slot]}">${L.map(x => { const o = mine(x), on = x === at, c = x.cost || {}, n = adsOf('w.' + x.id); return `<button class="tile ${on && busy ? 'busy' : ''} ${o ? 'own' : ''} ${x.only && !o ? 'only' : ''}" data-try="${x.id === 'none' ? slot + '.none' : x.id}" aria-pressed="${on}" aria-label="${x.name}">${x.free ? icon('none') : `<img src="models/wear-${x.id}.webp" alt="">`}<span>${o ? (on ? `${icon('tick')}On` : x.free ? 'None' : 'Yours') : x.of ? `${icon('lock')}${HEROES.find(q => q.id === x.of).name}` : x.only ? `${icon('ad')}${n} of ${c.ads}` : c.coins ? `${icon('coin')}${short(c.coins)}` : store.usd(c.usd)}</span>${x.only && !o ? '<em>Ads only</em>' : x.week && !o ? '<em class="wk">This week</em>' : ''}</button>`; }).join('')}</div>
       <p class="note"><span>Clothes only change how you look</span><span>You own ${got} of ${all}</span></p>
       <div class="tag"><div><b>${at.name}</b><small>${at.text}</small></div>${own ? `<div class="ways"><button disabled>${icon('tick')}Wearing</button></div>` : h ? `<div class="ways"><button class="cream" data-meet="${h.id}">Comes with ${h.name}. Meet them</button></div>` : price('wear', at.id, at.cost)}</div>`;
   },
@@ -272,7 +274,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = 0; if (!stick) readKeys(); if (e.code === 'Space' && spaceAim) { spaceAim = false; cut(); } });
 addEventListener('blur', () => { keys = {}; endStick(); });
 addEventListener('pointerdown', wake, true); addEventListener('pointerup', wake, true); addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleep(); pause(); } else wake(); }); addEventListener('resize', () => G.resize());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleep(); pause(); } else wake(); }); addEventListener('resize', () => { G.resize(); fit(); });
 
 /* ---------- go ---------- */
 setSound(S.sound); G.still = !S.shake || matchMedia('(prefers-reduced-motion:reduce)').matches;

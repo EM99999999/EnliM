@@ -21,7 +21,7 @@ export const WEAR = {
     suit('ember', 3, 'Ember General', 'Red armour, so the men never see you bleed.', { of: 'daichi' }),
     suit('sun', 7, 'Golden Shogun', 'People kneel before they see who is inside.', { of: 'tenka' }),
     suit('moss', 2, 'Moss Monk', 'Smells of rain and old trees.', { tone: [1.5, 1.6, 1.15], tint: '#dff0d0', sash: '#5d7a34', ...pay(1500, .99, 3) }),
-    suit('violet', 4, 'Violet Storm', 'The colour of the sky just before it breaks.', { tone: [0, .3, 3], tint: '#a878ff', sash: '#d9c8f2', ...pay(6000, 1.99, 8) }),
+    suit('violet', 4, 'Violet Storm', 'The colour of the sky just before it breaks.', { tone: [0, .22, 3.6], tint: '#8a45ff', sash: '#d9c8f2', ...pay(6000, 1.99, 8) }),
     suit('jade', 3, 'Jade General', 'Carved, some say, from one single stone.', { tone: [2.35, .85, 1.05], sash: '#1f6b46', ...pay(9000, 2.99, 10) }),
     suit('rose', 5, 'Cherry Blossom', 'Worn once a year, when the trees open.', { tint: '#ffb3cc', tone: [0, 1.2, 1.12], sash: '#f0a0bc', ...pay(12000, 2.99, 12) }),
     suit('frost', 1, 'First Frost', 'It never warms up. Neither does the wearer.', { tone: [0, .35, 2.5], tint: '#8fc4ff', sash: '#cfe4ff', ...pay(16000, 3.99, 16) }),

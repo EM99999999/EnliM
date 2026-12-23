@@ -16,6 +16,23 @@ const round = p => new T.CatmullRomCurve3(p.map(([x, y]) => new T.Vector3(x, y, 
   slim: [BOTH([[0, 45.5], [10, 39.5], [15.5, 32], [17, 25], [14, 17], [12.5, 19], [14, 22], [14, 28], [10, 35], [4, 40.5], [0, 42]])],
   horn: [BOTH([[0, 45.5], [4.5, 42], [12.5, 36], [18.5, 28], [20, 21], [18.5, 12], [17.5, 19], [15.5, 26], [9.5, 34], [3.5, 40], [0, 42]])] }, DROP = { moon: 'round', flare: 'pear', wide: 'pear', slim: 'pear', horn: 'round' };
 const crest = (k, col, surf = GOLDM, size = 1) => { const y0 = 48, pt = ([x, y]) => [x * size / 172.5, 1.56 + ((350 - y0) / 178 - 1.49) * 1.032 + (y0 - y) * size / 172.5], piece = pts => G.sheet(pts.map(pt), .011, .003), P = [0, -.004, .158], R = [0, 0, 0], round = DROP[k] === 'round', g = G.ball(.028, 14, 10); return [...CREST[k].map(p => [piece(p), col, surf, 'head', P, R]), [g, col, surf, 'head', [0, 1.56 + (308 / 178 - 1.49) * 1.032 - .002 + (round ? 0 : .02), .163], , [round ? 1.05 : .82, round ? 1.05 : 1.25, .42]]]; };
+/* ---------- fitting ---------- */
+// A helmet sits a little back, so the eyes show below its rim. A full mask covers the whole face: the head under it becomes a dark hood,
+// and below a helmet or a hat the mask loses its forehead and horns. All of it in the space of the resting body.
+const TIP = -.12, LIFT = .03, HEAD = new T.Vector3(0, 1.72, 0), _x = new T.Vector3(1, 0, 0), tipped = v => { v.sub(HEAD).applyAxisAngle(_x, TIP).add(HEAD); v.y += LIFT; return v; };
+const tipParts = L => L.map(([g, c, s, b, p, r, ...x]) => [g, c, s, b, tipped(new T.Vector3(...p)).toArray(), [(r?.[0] || 0) + TIP, r?.[1] || 0, r?.[2] || 0], ...x]);
+const about = (y, z, sx, sy, sz, dy, dz) => v => v.set(v.x * sx, y + (v.y - y) * sy + dy, z + (v.z - z) * sz + dz);
+const FULL = { onimask: [about(1.655, .075, 1.04, 1, 1.08, .002, .022), about(1.655, .075, .98, .92, 1.05, -.029, .022)], foxmask: [about(1.665, .07, 1.17, 1.17, 1.1, .055, .02), about(1.665, .07, 1.12, 1.1, 1.1, .03, .024)] };
+const hood = v => { v.x *= .93; if (v.z > 0) v.z *= v.y < 1.62 ? .62 : .7; return v; }, fits = new Map();
+// a model of the wardrobe with its points moved, and without the triangles above a height
+function fitted(name, hi, key, move, top = 9) {
+  const k = name + key + hi; let f = fits.get(k); if (!f) {
+    const M = MODELS[name], P = M.at.position, N = M.at.normal, p = new Float32Array(P.count * 3), n = new Int8Array(N.array.length), ix = (hi ? M.hi : M.lo).array, out = [], v = new T.Vector3(), turn = key === 'tip';
+    for (let i = 0; i < P.count; i++) { move(v.fromBufferAttribute(P, i)).toArray(p, i * 3); v.set(N.array[i * 4], N.array[i * 4 + 1], N.array[i * 4 + 2]); if (turn) v.applyAxisAngle(_x, TIP); n[i * 4] = v.x; n[i * 4 + 1] = v.y; n[i * 4 + 2] = v.z; }
+    for (let i = 0; i < ix.length; i += 3) if (Math.min(p[ix[i] * 3 + 1], p[ix[i + 1] * 3 + 1], p[ix[i + 2] * 3 + 1]) < top) out.push(ix[i], ix[i + 1], ix[i + 2]);
+    fits.set(k, f = { at: { ...M.at, position: new T.BufferAttribute(p, 3), normal: new T.BufferAttribute(n, 4, true) }, ix: new T.BufferAttribute(new Uint16Array(out), 1) }); }
+  const g = new T.BufferGeometry(); for (const a in f.at) g.setAttribute(a, f.at[a]); g.setIndex(f.ix); return g;
+}
 /* ---------- fox ears and tails ---------- */
 export const BITS = {
   ears: (a = '#f4f1f6', b = '#e86a8c') => mir(s => [[G.cone(.05, .16, 5), a, FURRY, 'head', [.078 * s, 1.905, .0], [-.12, 0, -.28 * s], [1, 1, .5]], [G.cone(.028, .1, 4), b, FURRY, 'head', [.078 * s, 1.895, .022], [-.12, 0, -.28 * s], [1, 1, .3]]]),
@@ -137,8 +154,9 @@ export class Hero {
     const t = this.tier, hi = this.o.hi ?? true, L = Object.fromEntries(Object.keys(WEAR).map(s => [s, wearOf(s, look[s])])), lit = [.95, 1.03, 1.12, 1.22][t] * 1.12, sat = ink ? .1 : [.88, .96, 1, 1.04][t], glow = ink ? [.22, .1, .5, -2] : undefined, base = { hi, tint: ink ? '#4a3a78' : '#fff', glow, rough: [1, .92, .82, .72][t] };
     const dress = (name, x = {}, more = {}) => ({ name, ...base, ...more, tint: ink ? base.tint : x.tint || '#fff', tone: [x.tone?.[0] || 0, sat * (x.tone?.[1] ?? 1), lit * (x.tone?.[2] ?? 1), 1] }), S = L.suit, covered = L.helm?.covers, layers = [dress('suit', S, { map: PICS[S.pic + '-c'], orm: PICS[S.pic + '-m'], keep: true, lit: S.lit, ...(S.glow && !ink && { glow: S.glow }) })], parts = [];
     for (const m of S.shells || []) layers.push(dress(m, S, { cut: true }));
-    layers.push(dress('head', {}, { hi: hi && !covered, rough: 1 })); if (L.mask?.model) layers.push(dress(L.mask.model, L.mask, { map: L.mask.pic && PICS[L.mask.pic], rough: L.mask.rough ?? .5, metal: L.mask.model === 'menpo' ? .35 : 1 }));
-    if (L.helm?.model) layers.push(dress(L.helm.model, L.helm, L.helm.dye ? { dye: L.helm.dye } : {})); if (L.helm?.crest) parts.push(...crest(L.helm.crest, ink ? '#4a3a78' : L.helm.metal || '#e0a23c', L.helm.steel ? STEEL : GOLDM, L.helm.size)); if (L.helm?.bits) parts.push(...BITS[L.helm.bits](...(L.helm.cols || []))); if (L.cape?.bits) parts.push(...BITS[L.cape.bits](...(L.cape.cols || []))); for (const m of L.cape?.shells || []) layers.push(dress(m, L.cape, { cut: true }));
+    const full = FULL[L.mask?.model]; layers.push(dress('head', full ? { tone: [0, .1, .13] } : {}, { hi: hi && !covered, rough: 1, ...(full && { geo: fitted('head', hi && !covered, 'hood', hood) }) }));
+    if (L.mask?.model) layers.push(dress(L.mask.model, L.mask, { ...(full && { geo: fitted(L.mask.model, hi, covered ? L.helm.model : 'bare', full[covered ? 1 : 0], covered ? (L.helm.model === 'kasa' ? 1.8 : 1.775) : 9) }), map: L.mask.pic && PICS[L.mask.pic], rough: L.mask.rough ?? .5, metal: L.mask.model === 'menpo' ? .35 : 1 }));
+    if (L.helm?.model) layers.push(dress(L.helm.model, L.helm, { ...(L.helm.dye && { dye: L.helm.dye }), ...(L.helm.model === 'kabuto' && { geo: fitted('kabuto', hi, 'tip', tipped) }) })); if (L.helm?.crest) parts.push(...tipParts(crest(L.helm.crest, ink ? '#4a3a78' : L.helm.metal || '#e0a23c', L.helm.steel ? STEEL : GOLDM, L.helm.size))); if (L.helm?.bits) parts.push(...BITS[L.helm.bits](...(L.helm.cols || []))); if (L.cape?.bits) parts.push(...BITS[L.cape.bits](...(L.cape.cols || []))); for (const m of L.cape?.shells || []) layers.push(dress(m, L.cape, { cut: true }));
     // the katana
     const w = arm(this.style, this.art, this.col, this.glow, ink); if (ink) for (const l of w.layers) l.glow = glow; layers.push(...w.layers); parts.push(...w.parts); this.spark = w.spark; this.aura = w.aura;
     this.cast?.dispose(); this.cast = new Cast(this.root, parts, 1, layers); this.pop(this.popK || 0);
