@@ -6,6 +6,7 @@ import { WEAR, SLOTS, weekly, wearOf } from './wardrobe.js';
 import { sfx, wake, sleep, setSound } from './audio.js';
 import * as D from './data.js';
 import * as store from './store.js';
+import { loadSign, signs } from './ground.js';
 const $ = id => document.getElementById(id), { icon, SWORDS, STAGES, DIFFS, CHARMS, TOOLS, POWERS, TINT, HEROES, CHESTS, BOOSTS, RANKS, ABILITIES } = D, ITEMS = { ...CHARMS, ...TOOLS };
 const coin = n => `<span class="coin">${icon('coin')}${Math.round(n).toLocaleString()}</span>`;
 
@@ -46,6 +47,10 @@ const ui = {
   },
   powers(g) { $('pows').innerHTML = g.boosts.map(k => `<span style="color:${BOOSTS[k].col}">${icon(k)}</span>`).join('') + Object.entries(g.p.L).map(([k, l]) => { const e = Object.entries(D.EVOS).find(([id, e]) => e.base === k && g.p.evo[id]); return `<span class="${e ? 'evo' : ''}" style="color:${TINT[e ? e[0] : k]}">${icon(k)}<u style="width:${l * 4.5}px"></u></span>`; }).join(''); },
   say(t, k) { const e = $('say'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on' + (k === 1 ? ' red' : ''); },
+  // the name of what the boss does, under its health
+  act(t) { const e = $('boss').lastElementChild; e.textContent = t || ''; e.animate([{ opacity: 0, transform: 'scale(1.35)' }, { opacity: 1, transform: 'none', offset: .1 }, { opacity: 1, offset: .75 }, { opacity: 0 }], 2300); },
+  // brush strokes of ink close over the screen and open again
+  wipe() { const e = $('ink'); e.hidden = false; [...e.children].forEach((c, i) => c.animate([{ transform: 'scaleX(0)', transformOrigin: '0 50%' }, { transform: 'scaleX(1)', transformOrigin: '0 50%', offset: .36, easing: 'step-end' }, { transform: 'scaleX(1)', transformOrigin: '100% 50%', offset: .55 }, { transform: 'scaleX(0)', transformOrigin: '100% 50%' }], { duration: 1050, delay: i * 26, fill: 'both', easing: 'cubic-bezier(.5,.05,.4,1)' })); clearTimeout(this.inkT); this.inkT = setTimeout(() => e.hidden = true, 1500); },
   hurt() { try { if (S.sound) navigator.vibrate?.(35); } catch {} $('red').animate([{ opacity: .7 }, { opacity: 0 }], 380); },
   bossIntro(d, on) { $('cine').hidden = !on; $('cine').querySelector('b').textContent = d.name; $('cine').querySelector('span').textContent = d.title; },
   levelUp(g) {
@@ -62,7 +67,7 @@ const ui = {
     const win = g.won, st = STAGES[g.si], df = DIFFS[g.di], t = g.time, base = g.coins * .5 + g.kills * .07 + t * .5 + (win ? 130 : 0), first = win && !g.hunt && !cleared(g.si, g.di), got = Math.round(base * df.coins * st.pay * (g.hunt ? 1.3 : 1)), bonus = first ? Math.round(250 * df.coins * st.pay) : 0; let doubled = false;
     const score = (win ? 2 : 0) + (g.taken < g.p.max * .6 ? 1 : 0) + (g.perfects > 4 ? 1 : 0), rank = win ? ['', '', 'B', 'A', 'S'][score] : t > 200 ? 'C' : 'D';
     S.coins += got + bonus; S.kills += g.kills; bestKills = g.kills; S.runs++; if (win) { if (g.hunt) S.hunts++; else S.clear[g.si + '-' + g.di] = 1; if (g.sword.id === 'rusty' && g.charm === 'mirror') secret = true; }
-    let xp = Math.round((g.kills * .05 + t * .35 + (win ? 90 : 0)) * (1 + g.di * .3)), was = S.lv; S.xp += xp; while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; } const news = unlocks(); if (win && first && g.si < STAGES.length - 1 && g.di === 0) { S.stage = g.si + 1; S.diff = 0; loadModels(packs(S.stage)).catch(() => {}); } save();
+    let xp = Math.round((g.kills * .05 + t * .35 + (win ? 90 : 0)) * (1 + g.di * .3)), was = S.lv; S.xp += xp; while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; } const news = unlocks(); if (win && first && g.si < STAGES.length - 1 && g.di === 0) { S.stage = g.si + 1; S.diff = 0; pack(S.stage).catch(() => {}); } save();
     const items = [...Object.entries(CHARMS), ...Object.entries(TOOLS)].filter(([k, c]) => c.lv > was && c.lv <= S.lv && !S.items.includes(k)), left = g.boss && !win ? Math.ceil(g.boss.hp / g.boss.max * 100) : 0;
     if (win) sfx('win'); const show = () => { open(`<div class="box"><h2 style="text-align:center;font-size:44px">${win ? (g.hunt ? 'The hunt is over' : g.si > 3 ? 'The way is clear' : 'Seal recovered') : 'You have fallen'}</h2><div class="rank">${rank}</div><p style="text-align:center">${win ? `${g.boss.d.name} is defeated. ${st.name}, ${df.name}.` : left ? `${g.boss.d.name} had only ${left}% health left.` : `You lasted ${t / 60 | 0}:${String(t % 60 | 0).padStart(2, '0')}. The boss arrives at ${D.RUN_SECONDS / 60 | 0}:${String(D.RUN_SECONDS % 60).padStart(2, '0')}.`}</p>
       <div class="nums"><div><b>${g.kills}</b><span>cut down</span></div><div><b>${g.best}</b><span>best streak</span></div><div><b>${g.perfects || 0}</b><span>perfect slashes</span></div></div>
@@ -75,11 +80,11 @@ const ui = {
   },
 };
 let eye = S.hero; // the samurai on show, which may still be locked
-const who = () => HEROES.find(h => h.id === (view === 'pick' || (view === 'shop' && aisle === 'hero') ? eye : S.hero)) || HEROES[0]; let view = 'main', aisle = 'hero', from = 'main'; const FIRST = needs(lookOf(who())), CAST = [...new Set(FIRST[0])].concat('ronin ninja yurei oni wolf lantern bones demon spider geisha bamboo pine dead torii lamp grave rock cliff lavarock firepit fence temple castle chest'.split(' '), STAGES[S.stage]?.models || []); let got = 0;
-await Promise.all([loadPaint(['floor', 'slab', 'tuft', 'spray', 'shrub', 'bloom', 'cloud', 'yard']), loadPics([...FIRST[1], 'slash']), loadModels(CAST, () => { $('loadt').textContent = `Sharpening the blade, ${Math.round(++got / CAST.length * 100)}%`; })]);
+const who = () => HEROES.find(h => h.id === (view === 'pick' || (view === 'shop' && aisle === 'hero') ? eye : S.hero)) || HEROES[0]; let view = 'main', aisle = 'hero', from = 'main'; const FIRST = needs(lookOf(who())), CAST = [...new Set(FIRST[0])].concat('bamboo pine dead torii lamp temple castle chest'.split(' '), STAGES[0].models, STAGES[S.stage]?.models || []); let got = 0;
+await Promise.all([loadPaint(['floor', 'moss', 'slab', 'spray', 'shrub', 'bloom', 'cloud', 'yard', 'plants', 'leaves']), loadSign('fox'), loadSign(STAGES[S.stage]?.look.sign || 'fox'), loadPics([...FIRST[1], 'slash']), loadModels(CAST, () => { $('loadt').textContent = `Sharpening the blade, ${Math.round(++got / CAST.length * 100)}%`; })]);
 const G = new Game($('gl'), $('ov'), ui);
 // the other samurai arrive while you are in the menu
-const rest = Promise.all([Promise.all(HEROES.map(h => fetchLook(lookOf(h)))), loadModels(['guard', 'hound', 'captain', 'reaper', 'were', 'lich']).then(() => G.moreFoes())]);
+const rest = Promise.all(HEROES.map(h => fetchLook(lookOf(h))));
 function open(html) { modal = true; $('modal').hidden = false; $('modal').innerHTML = html; $('modal').scrollTop = 0; endStick(); }
 function shut() { modal = false; $('modal').classList.remove('ink'); $('modal').hidden = true; $('modal').onclick = null; $('modal').innerHTML = ''; }
 let toastT; const toast = t => { $('toast').textContent = t; $('toast').className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => $('toast').className = '', 2200); };
@@ -89,8 +94,8 @@ function tale(lines, then) { $('modal').classList.add('ink'); open(`<div class="
 let tab = 'skill', hunting = false, sel = S.sword; const use = new Set(); // power-ups picked for the next fight
 const blade = (s, lv = 1) => `<img class="bl" src="models/sword-${s.id === 'rusty' && lv >= D.SWORD_MAX ? 'awake' : s.id}.webp" alt="">`;
 // a map is loaded the first time you look at it
-const packs = i => STAGES[i].models || [], ready = i => packs(i).every(n => MODELS[n]);
-function visit(i) { if (ready(i)) return G.look(i); toast(`On the road to ${STAGES[i].name}`); loadModels(packs(i)).then(() => { if (S.stage === i && G.mode === 'home') G.look(i); }).catch(() => toast('Could not load this map. Check your connection')); }
+const packs = i => STAGES[i].models || [], ready = i => signs[STAGES[i].look.sign] && packs(i).every(n => MODELS[n]), pack = i => Promise.all([loadModels(packs(i)), loadSign(STAGES[i].look.sign)]);
+function visit(i) { if (ready(i)) return G.look(i); toast(`On the road to ${STAGES[i].name}`); pack(i).then(() => { if (S.stage === i && G.mode === 'home') G.look(i); }).catch(() => toast('Could not load this map. Check your connection')); }
 function home() { const at = ready(S.stage) ? S.stage : Math.max(0, STAGES.indexOf(G.stage)); G.home(at); if (at !== S.stage) visit(S.stage); $('hud').hidden = true; $('cine').hidden = true; $('home').hidden = false; view = 'main'; eye = S.hero; sel = S.sword; if (!diffOpen(S.stage, S.diff)) S.diff = 0; render(); }
 const pick = h => { hunting = !!h; home(); view = 'pick'; render(); };
 let slot = 'suit', trying = {}, aimed = ''; // the dressing room: which piece of clothing, and what is tried on but not bought
@@ -245,7 +250,7 @@ $('panel').onclick = e => {
 };
 $('panel').addEventListener('toggle', e => { if (e.target.dataset?.odds) odds = e.target.open ? e.target.dataset.odds : odds === e.target.dataset.odds ? '' : odds; }, true);
 $('set').onclick = () => { sfx('ui'); view = view === 'set' ? 'main' : 'set'; render(); };
-async function begin() { if (!canWear(lookOf(who()))) { toast('Getting dressed'); try { await fetchLook(lookOf(who())); } catch { return toast('Could not load these clothes. Check your connection'); } if (view !== 'pick') return; } if (!ready(S.stage)) { toast('Loading the map'); try { await loadModels(packs(S.stage)); } catch { return toast('Could not load this map. Check your connection'); } if (view !== 'pick') return; } const st = STAGES[S.stage], go = () => fight(hunting), id = st.id; if (hunting || S.told.includes(id)) return go(); const lines = S.told.length ? st.story : [...D.PROLOGUE.slice(0, 3), st.story[1]]; tale(lines, () => { S.told.push(id); save(); go(); }); }
+async function begin() { if (!canWear(lookOf(who()))) { toast('Getting dressed'); try { await fetchLook(lookOf(who())); } catch { return toast('Could not load these clothes. Check your connection'); } if (view !== 'pick') return; } if (!ready(S.stage)) { toast('Loading the map'); try { await pack(S.stage); } catch { return toast('Could not load this map. Check your connection'); } if (view !== 'pick') return; } const st = STAGES[S.stage], go = () => fight(hunting), id = st.id; if (hunting || S.told.includes(id)) return go(); const lines = S.told.length ? st.story : [...D.PROLOGUE.slice(0, 3), st.story[1]]; tale(lines, () => { S.told.push(id); save(); go(); }); }
 function fight(h) { $('home').hidden = true; $('hud').hidden = false; const m = S.mods[S.sword] || {}, boosts = [...use].filter(k => S.boosts[k] > 0); for (const k of boosts) S.boosts[k]--; use.clear(); save(); G.start({ boosts, stage: S.stage, diff: S.diff, hero: who(), look: lookOf(who()), sword: sword(S.sword), lv: upOf(S.sword), edge: m.edge, grip: m.grip, charm: S.charm, tool: S.tool, level: S.lv, hunt: h }); }
 function pause() { if (modal || G.mode !== 'run' || G.state !== 'play') return; if (G.aiming) G.aiming = null; const p = G.p; open(`<div class="box"><h2 style="font-size:48px;text-align:center">Paused</h2>${Object.entries(p.L).map(([k, l]) => `<div class="row"><i style="color:${TINT[k]}">${icon(k)}</i><span><b>${POWERS[k].name}, level ${l}</b><small>${POWERS[k].text(l)}</small></span></div>`).join('')}<button class="go" id="res">Continue</button><button id="snd">Sound ${S.sound ? 'on' : 'off'}</button><button id="quit">Give up this run</button></div>`); $('modal').onclick = e => { const i = e.target.id; if (i === 'res') shut(); if (i === 'snd') { S.sound = !S.sound; setSound(S.sound); save(); e.target.textContent = 'Sound ' + (S.sound ? 'on' : 'off'); } if (i === 'quit') { shut(); G.state = 'dead'; G.deadT = 1.4; } }; }
 $('pause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18h-5z" fill="currentColor"/></svg>'; $('pause').onclick = pause;
@@ -280,5 +285,5 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sav
 setSound(S.sound); G.still = !S.shake || matchMedia('(prefers-reduced-motion:reduce)').matches;
 let t0 = 0;
 function loop(t) { const dt = Math.min((t - t0) / 1000, .1); t0 = t; if (spaceAim && G.aiming) { if (mouse && performance.now() - mouse.t < 4000) { const [x, y] = G.px(G.p.x, 1, G.p.z); G.aiming.dir = Math.atan2(mouse.x - x, mouse.y - y); } else if (I.x || I.z) G.aiming.dir = Math.atan2(I.x, I.z); } if (!window.__stop) G.frame(dt, modal && G.mode === 'run'); requestAnimationFrame(loop); }
-window.__g = { G, S, ui, D, home, fight, pick, rest, travel: i => loadModels(packs(i)) };
+window.__g = { G, S, ui, D, home, fight, pick, rest, travel: i => pack(i) };
 document.fonts.load('800 30px Mincho').catch(() => {}).then(() => requestAnimationFrame(() => { home(); requestAnimationFrame(t => { t0 = t; loop(t); $('load').className = 'off'; }); }));

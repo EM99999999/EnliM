@@ -1,0 +1,50 @@
+// The bosses: how each one stands and moves, and what its abilities do. Names and numbers are in data.js.
+import { Kind } from './foes.js';
+import { at } from './actors.js';
+
+const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), ease = k => 1 - (1 - Math.min(1, Math.max(0, k))) ** 3, pulse = k => Math.sin(Math.min(1, Math.max(0, k)) * Math.PI);
+const mix = a => { a = [...a]; for (let i = a.length; i-- > 1;) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/* ---------- abilities. b.tl: how long it warns you, b.al: how long it takes, b.act: what happens after the warning ---------- */
+export const tools = (g, b) => {
+  const p = g.p, dx = p.x - b.x, dz = p.z - b.z, rage = b.ph > 1;
+  return { p, a: Math.atan2(dx, dz), q: Math.hypot(dx, dz), F: rage ? .82 : 1, rage, S: g.sp, Z: o => g.zone({ d: b.dmg, b: 1, ...o }), free: o => g.zone({ d: b.dmg, ...o }), at: (t, fn) => g.later.push([t, () => { if (b.hp > 0 && b.s !== 'stun' && g.state === 'play') fn(); }]), lead: k => [p.x + p.vx * k, p.z + p.vz * k] };
+};
+const dash = (g, b, c, L, o = {}) => { b.act = () => { b.dash = { a: b.f, L, v: o.v || 36, d: 0, ...o }; g.sfx('dash'); }; b.al = L / (o.v || 36) + (o.rest ?? .15); c.Z({ x: b.x, z: b.z, ang: b.f, len: L, w: b.r * (o.w || 1.8), dl: b.tl }); };
+export const ACTS = {
+  fox: {
+    // nine tails strike in two beats: first every other lane, then the lanes between
+    tails(g, b, c) { const n = c.rage ? 9 : 7, L = 12.5; b.tl = 1 * c.F; b.pose = 'fan'; const beat = (odd, dl) => { for (let i = odd; i < n; i += 2) { const a = c.a + (i - (n - 1) / 2) * .25; c.Z({ x: b.x, z: b.z, ang: a, len: L, w: 1.35, dl, fn: () => { b.whips.push({ a, L, t: 0, d: .42 }); g.shake = Math.max(g.shake, .35); for (const k of [.45, .75, 1]) g.fx.burst(b.x + Math.sin(a) * L * k, .3, b.z + Math.cos(a) * L * k, 5, '#6fc4ff', 7, .26, 6); if (i < 2) g.sfx('swing'); if (i < 2) g.sfx('boom'); } }); } }; beat(0, b.tl); c.at(b.tl * .55, () => beat(1, b.tl * .45 + .42)); if (c.rage) c.at(b.tl, () => beat(0, .84)); b.al = c.rage ? 1.15 : .75; },
+    dash(g, b, c) { b.tl = .8 * c.F; b.pose = 'low'; dash(g, b, c, c.q + 6, { trail: 'foxfire' }); },
+    // spirits circle her, then come for you one by one
+    swarm(g, b, c) { const n = c.rage ? 11 : 7; b.tl = .5; b.al = .9; b.pose = 'howl'; for (let i = 0; i < n; i++) c.S.shoot(b.x, b.z, 0, 7.4, b.dmg * .62, 'spirit', { wait: .9 + i * .26, ring: b, ra: i / n * TAU, rr: 3.1, home: 1.75, t: 4.4, keep: 1 }); g.sfx('zap'); },
+    tornado(g, b, c) { b.tl = .8 * c.F; b.al = .8; b.pose = 'spin'; b.act = () => { for (let i = 0; i < (c.rage ? 2 : 1); i++) { const a = c.a + (i ? 2.4 : 0); c.S.wind(b.x + Math.sin(a) * 2, b.z + Math.cos(a) * 2, { v: 3.7 + i * .5, d: 7, s: 1.15, dmg: b.dmg * .8 }); } g.sfx('evolve'); }; },
+    // angry
+    spiritdash(g, b, c) { b.tl = .75; b.pose = 'low'; b.chain ??= 3; dash(g, b, c, c.q + 5, { trail: 'foxfire', burn: 1, v: 40, rest: .05 }); },
+    storm(g, b, c) { b.tl = 1; b.al = .9; b.pose = 'spin'; c.Z({ x: b.x, z: b.z, r: 5.8, dl: b.tl, fn: () => { g.blast(b.x, b.z, 'fire', 5.8); g.shake = .8; } }); b.act = () => { const o = Math.random() * 6; for (let i = 0; i < 4; i++) c.S.wind(b.x, b.z, { a: o + i * TAU / 4, turn: .85, v: 5.2, d: 4.2, s: .95, dmg: b.dmg * .8 }); g.sfx('evolve'); }; },
+  },
+};
+
+/* ---------- standing, walking, striking ---------- */
+const POSE = {
+  // on four legs
+  beast(g, b, v) { const { up, hit, w, st, T1 } = v, P = b.pose, on = up > 0 || v.act, K = b.body, spin = P === 'spin' && on ? (b.whirl = (b.whirl || 0) + v.dt * (6 + up * 16)) : (b.whirl = 0), run = b.dash ? 1 : w; K.c[0].mesh.material.userData.gait.value.x = .5 * run; const low = P === 'low' ? up : 0, howl = P === 'howl' ? Math.max(up, v.act ? 1 : 0) : 0, fan = P === 'fan' ? Math.max(up, v.act ? 1 - v.k * .4 : 0) : 0;
+    return { y: Math.abs(Math.sin(b.step)) * run * .22 - st * .22 - low * .12, f: b.f + spin, rx: (b.dash ? .1 : 0) + low * .16 - howl * .34 - (P === 'spin' ? up * .12 : 0) + hit * .1 + Math.sin(b.step + .6) * .045 * run + st * .1, rz: st * .16 + Math.sin(T1 * 1.4) * .012, ph: b.step, sy: 1 - low * .1 + howl * .05, tail: { lift: .15 + howl * .42 + fan * .55 - (b.dash ? .75 : 0) - st * .7, fan: 1.18 + fan * .3 + howl * .2 - (b.dash ? .7 : 0), n: 9 - (b.broke || 0), beat: 1 + fan * 2 } }; },
+};
+// kind: its look in foes.js. scale: how big. greet: what it does when it arrives
+export const BODY = {
+  fox: { kind: 'nine', stand: 'beast', scale: 3, tall: 5.4 },
+};
+export class Body {
+  constructor(g, id, d) { this.K = new Kind(g.scene, d.kind); this.c = this.K.c; this.d = d; this.pose = POSE[d.stand]; }
+  dispose() { this.K.dispose(); }
+  draw(g, b, dt, rise, gone) {
+    const s = b.s, T1 = b.t, act = s === 'act', intro = g.state === 'intro', up = s === 'tell' ? ease(b.k) : intro ? pulse((g.introT - 1.5) / 1.2) : 0, hit = act ? pulse(b.k * 1.6) : 0; b.w = (b.w || 0) + ((b.sp || 0) - (b.w || 0)) * Math.min(1, dt * 8); b.st = (b.st || 0) + ((s === 'stun' ? 1 : 0) - (b.st || 0)) * Math.min(1, dt * 9); b.step = (b.step || 0) + dt * (2 + (b.dash ? 15 : b.w * 9)); if (intro) b.pose = this.d.greet || 'howl'; else if (s === 'walk') b.pose = '';
+    const P = this.pose(g, b, { up, hit, w: b.w, st: b.st, T1, k: b.k, act, dt }), S = this.d.scale, y = b.y + P.y * (S / 2.5) - (1 - rise) * (this.d.tall || 5), fl = b.hp > 0 ? b.fl * .32 + (rise < 1 ? (1 - rise) * .8 : 0) : 0, K = this.K, put = (x, z, f, gn, fl2 = fl) => K.put(g, x, y, z, f, S, P.ph || 0, fl2, 0, gn, P.rx || 0, P.rz || 0, P.a, P.b, P.u, P.l, P.sy || 1, P.tail);
+    if (!(gone >= 1)) put(b.x, b.z, P.f, gone); for (const q of b.trail) { q.t += dt; if (q.t < .34) put(q.x, q.z, q.f, -(.4 + q.t * 1.5), this.d.ghost ?? -1.1); } b.trail = b.trail.filter(q => q.t < .34); if (P.y2 !== undefined) b.high = P.y2;
+    for (const c of b.clones || []) if (c.t > 0) put(c.x, c.z, Math.atan2(g.p.x - c.x, g.p.z - c.z), Math.max(.22, 1 - c.born * 2), .12);
+    this.more?.(g, b, dt); for (const q of b.whips) { q.t += dt; const k = q.t / q.d, e = k < .22 ? k / .22 : k > .6 ? 1 - (k - .6) / .4 : 1; if (k < 1) this.whip(g, b, q, Math.max(.05, e)); } b.whips = b.whips.filter(q => q.t < q.d);
+  }
+  // one tail, long and straight, for a moment
+  whip(g, b, q, e) { const i = this.K.L.m.findIndex(d => d.tails), s = 4.4; if (i >= 0) this.c[i].add(b.x + Math.sin(q.a) * .8, .75, b.z + Math.cos(q.a) * .8, q.a, s, g.time * 9, .1, 0, 0, 1.5, 0, q.L / s * e * .98); }
+}

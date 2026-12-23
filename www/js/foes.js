@@ -1,0 +1,102 @@
+// The enemies: what each one is made of, how it moves and what it does. Their numbers are in data.js.
+import * as T from 'three';
+import { Cast, Crowd, at, withDetail, weapon, MODELS, G, mir } from './actors.js';
+import { foxfire } from './spells.js';
+import * as D from './data.js';
+
+const _q = new T.Quaternion(), _q2 = new T.Quaternion(), _e = new T.Euler(), _v = new T.Vector3(), TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), ease = k => 1 - (1 - k) ** 3;
+
+/* a fat tail that waves along its length. White at the root, coloured and shining at the tip */
+export function tails() {
+  if (MODELS.tail) return; const N = 11, S = 9, P = [], Q = [], U = [], I = [], prof = k => (.16 + .84 * Math.sin(Math.min(1, k * 1.12) * Math.PI * .86) ** .9) * (k > .78 ? Math.max(0, Math.cos((k - .78) / .22 * 1.5708)) ** .75 : 1), c = [];
+  for (let i = 0; i <= N; i++) { const k = i / N, a = -.35 + k * 1.75, y = i ? c[i - 1][0] + Math.cos(a) / N : 0, z = i ? c[i - 1][1] - Math.sin(a) / N * .8 : 0; c.push([y, z, a]); const r = prof(k) * .165 + .004; for (let j = 0; j <= S; j++) { const t = j / S * TAU, x = Math.sin(t) * r, v = Math.cos(t) * r * .82; P.push(x, y + v * Math.sin(a) * .8, z + v * Math.cos(a)); Q.push(Math.sin(t), Math.cos(t) * Math.sin(a) + (k - .5) * .5, Math.cos(t) * Math.cos(a)); U.push(j / S * 3, k); } }
+  for (let i = 0; i < N; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, b = a + S + 1; I.push(a, a + 1, b, a + 1, b + 1, b); }
+  const cv = (fn, srgb) => { const e = document.createElement('canvas'); e.width = 96; e.height = 256; fn(e.getContext('2d')); const t = new T.CanvasTexture(e); t.wrapS = T.RepeatWrapping; t.flipY = true; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; };
+  const lock = (g, y, h, c) => { for (let i = 0; i < 7; i++) { const x = i * 96 / 6; g.fillStyle = c; g.beginPath(); g.moveTo(x - 10, y - 90); g.quadraticCurveTo(x - 9, y, x, y + h); g.quadraticCurveTo(x + 9, y, x + 10, y - 90); g.fill(); } };
+  const c1 = cv(g => { g.fillStyle = '#eef0fa'; g.fillRect(0, 0, 96, 256); const q = g.createLinearGradient(0, 0, 0, 150); q.addColorStop(0, '#ff2a2e'); q.addColorStop(.55, '#ff5a58'); q.addColorStop(1, 'rgba(255,190,190,0)'); g.fillStyle = q; g.fillRect(0, 0, 96, 150); g.globalAlpha = .5; lock(g, 70, 34, '#ff4a4a'); g.globalAlpha = .16; g.strokeStyle = '#7a86b0'; g.lineWidth = 1.5; for (let i = 0; i < 46; i++) { const x = (i * 37) % 96, y = (i * 61) % 256; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 5, y + 14, x + 1, y + 30); g.stroke(); } g.globalAlpha = 1; const s = g.createLinearGradient(0, 190, 0, 256); s.addColorStop(0, 'rgba(60,70,120,0)'); s.addColorStop(1, 'rgba(60,70,120,.55)'); g.fillStyle = s; g.fillRect(0, 190, 96, 66); }, true);
+  const m1 = cv(g => { g.fillStyle = '#00c800'; g.fillRect(0, 0, 96, 256); const q = g.createLinearGradient(0, 0, 0, 120); q.addColorStop(0, '#ffc800'); q.addColorStop(.5, '#80c800'); q.addColorStop(1, '#00c800'); g.fillStyle = q; g.fillRect(0, 0, 96, 120); });
+  const ix = new T.BufferAttribute(new Uint16Array(I), 1); MODELS.tail = { at: { position: new T.Float32BufferAttribute(P, 3), normal: new T.Float32BufferAttribute(Q, 3), uv: new T.Float32BufferAttribute(U, 2) }, hi: ix, lo: ix, c: c1, m: m1 };
+}
+const BLUE = 4.12; // turns red marks into blue ones
+const tail = (n, at, size, o) => ({ tails: n, at, size, o: { name: 'tail', lit: 1.1, gait: [.13, 3, 0, 4], ...o } });
+
+/* m: layers. [model, options] a textured body, {cast, hold} a body with bones, {parts} a sculpted piece, {tails} waving tails, {fire} a flame. move: how it gets about */
+const paws = { gait: [.75, .5, 0, 1] };
+export const LOOKS = {
+  kit: { m: [['kit', { ...paws, tone: [BLUE, .42, .96, 1], tint: '#eef2ff', lit: .7 }]], move: 'hop' },
+  redkit: { m: [['kit', { ...paws, tone: [0, 1.1, 1.05, 1], lit: .8 }]], move: 'hop' },
+  bluekit: { m: [['kit', { ...paws, tone: [BLUE, 1.15, 1.15, 1], tint: '#cfe4ff', lit: 1.6 }]], move: 'hop' },
+  greykit: { m: [['kit', { ...paws, tone: [0, .7, .5, 1], tint: '#c4c8d8', lit: .8 }]], move: 'hop' },
+  wisp: { m: [{ parts: () => foxfire(), shadow: false }, { fire: [.05, -.12, .95] }], move: 'float' },
+  nine: { m: [['nine', { gait: [.5, .52, 0, 1], tone: [0, 1.25, .95, 1], lit: 3.4, hi: true }], tail(9, [0, .8, -.5], .86, { tone: [BLUE, 1.15, 1.12, 1], lit: 1.5, hi: true })], move: 'hop', max: 5, fan: 1.18 },
+  threetail: { m: [['kit', { ...paws, tone: [0, 1.1, 1.05, 1], lit: 1, hi: true, tail: 0 }], tail(3, [0, .66, -.42], .95, { tone: [BLUE, 1.15, 1.1, 1] })], move: 'hop', max: 24, fan: .55 },
+};
+const layer = (S, d, max) => {
+  if (Array.isArray(d)) return new Crowd(S, null, max, { body: { name: d[0], ...d[1] } }); if (d.tails) { tails(); return new Crowd(S, null, max * d.tails, { body: d.o }); } if (d.parts) return new Crowd(S, d.parts(), max, { shadow: d.shadow !== false }); if (d.cast) return new Cast(S, d.hold?.() || null, max, d.cast); return null;
+};
+export class Kind {
+  constructor(S, k) { const L = this.L = LOOKS[k]; this.max = L.max || 170; this.c = withDetail(.5, () => L.m.map(d => layer(S, d, this.max))); this.human = L.m.some(d => d.cast); }
+  begin() { for (const c of this.c) c?.begin(); } end() { for (const c of this.c) c?.end(); } dispose() { for (const c of this.c) c?.dispose(); }
+  put(g, x, y, z, ry, s, ph, fl, cut, gone, rx = 0, rz = 0, a, b, up, low, sy = 1, tl) {
+    this.L.m.forEach((d, i) => { const c = this.c[i];
+      if (d.fire) { if (!cut) { const n = Math.sin(ry), q = Math.cos(ry); g.fx.world.moving.push([x + n * d.fire[1] * s, y + d.fire[0] * s, z + q * d.fire[1] * s, d.fire[2] * s * (1 - gone), ...(d.col || g.stage.look.fire)]); } return; }
+      if (d.tails) { if (cut) return; const n = tl?.n ?? d.tails, fan = tl?.fan ?? this.L.fan ?? .6, lift = tl?.lift ?? 0, beat = tl?.beat ?? 1; _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')); _v.set(...d.at).multiplyScalar(s).applyQuaternion(_q); for (let j = 0; j < n; j++) { const w = n > 1 ? j / (n - 1) * 2 - 1 : 0; _q2.setFromEuler(_e.set(-.5 + Math.abs(w) * .16 + lift + Math.sin(g.time * 2.1 * beat + j * 1.3) * .08, 0, -w * fan + Math.sin(g.time * 1.5 * beat + j * 2) * .07, 'ZXY')); _e.setFromQuaternion(_q2.premultiply(_q), 'YXZ'); c.add(x + _v.x + Math.cos(ry) * w * .07 * s, y + _v.y, z + _v.z - Math.sin(ry) * w * .07 * s, _e.y, s * d.size * (1 - Math.abs(w) * .1), g.time * 2.4 + ph * .2 + j * 1.3, fl, 0, gone, _e.x, _e.z); } return; }
+      if (d.cast) c.add(x, y, z, ry, s, a, b, up, low, fl, cut, gone, rx, rz); else c.add(x, y, z, ry, s, ph, fl, cut, gone, rx, rz, sy); });
+  }
+  draw(g, e) {
+    const L = this.L, t = e.tell > 0 ? e.tell : 0, wide = e.tellD || .8, k = t ? 1 - t / wide : 0, s = e.size * 1.08, gone = Math.max(0, 1 - e.born * 1.7), fl = e.stun > 0 ? -.75 : e.slowT > 0 && e.slow > .2 ? -.35 : t ? (Math.sin(t * 30) > 0 ? .5 : 0) : Math.max(e.fl, e.elite ? .1 : 0), lu = e.lunge > 0 ? e.lunge * 2 : 0, x = e.x + Math.sin(e.f) * lu, z = e.z + Math.cos(e.f) * lu, up = (e.air > 0 ? Math.sin(e.air / e.airD * Math.PI) * 2.1 : 0) + (e.y || 0), T1 = g.time, m = L.move, hit = e.lunge > 0 ? Math.sin((1 - e.lunge / .25) * 3.1) : 0;
+    if (m === 'hop') { const fly = e.leap ? 1 : 0; return this.put(g, x, up + (fly ? 0 : Math.abs(Math.sin(e.ph)) * .13) - (t ? k * .1 * s : 0), z, e.f, s, e.ph, fl, 0, gone, fly ? -.35 + e.leap.k * .9 : t ? -.16 * k : Math.sin(e.ph) * .1 + hit * .25, 0, 0, 0, 0, 0, t ? 1 - k * .14 : 1); }
+    if (m === 'crawl') { const fly = e.leap ? 1 : 0; return this.put(g, x, up - (t ? k * .08 * s : 0), z, e.f, s, e.ph * 1.4, fl, 0, gone, fly ? -.3 + e.leap.k * .6 : t ? -.22 * k : hit * .3, 0, 0, 0, 0, 0, t ? 1 - k * .1 : 1); }
+    if (m === 'float') return this.put(g, x, up + (L.y ?? .55) + Math.sin(T1 * 3 + e.ph) * .13, z, e.f, s * (t ? 1 + k * .22 + Math.sin(t * 40) * .04 : 1), T1 * 3 + e.ph, fl, 0, gone, t ? -.3 * k : .12 + hit * .3, Math.sin(T1 * 1.9 + e.ph) * .09);
+    if (m === 'fly') return this.put(g, x, up + (L.y ?? 1) * (e.leap ? 1 - e.leap.dive * .75 : 1) + Math.sin(T1 * 3 + e.ph) * .16, z, e.f, s, T1 * (L.beat || 13) * (e.leap ? .3 : 1) + e.ph, fl, 0, gone, e.leap ? .45 : t ? -.4 * k : .12, Math.sin(T1 * 2.2 + e.ph) * .12);
+    if (m === 'glide') return this.put(g, x, up + (L.y ?? .1) + Math.sin(T1 * 2.6 + e.ph) * .07, z, e.f + Math.sin(T1 * 2 + e.ph) * .07 - hit * .6, s, T1 * 2.4 + e.ph, fl, 0, gone, t ? -.2 * k : .13 + hit * .4, Math.sin(T1 * 1.7 + e.ph) * .045);
+    if (m === 'slide') return this.put(g, x, up, z, e.f + Math.sin(e.ph * .8) * .16, s, e.ph * .7 + T1 * 2, fl, 0, gone, e.leap ? .5 : t ? -.32 * k : hit * .55, Math.sin(e.ph * .8 + 1) * .05, 0, 0, 0, 0, t ? 1 + k * .12 : 1 - hit * .12);
+    if (m === 'sit') { const q = e.life > 0 ? 1 - Math.min(1, e.life / 2) : 0; return this.put(g, x, up, z, e.f0 ??= Math.random() * 6, s * (1 + Math.sin(T1 * (4 + q * 26) + e.ph) * (.025 + q * .05)), 0, q > 0 && Math.sin(T1 * 30) > .3 ? .5 : fl, 0, gone, 0, Math.sin(T1 * (3 + q * 30) + e.ph) * (.02 + q * .08)); }
+    // bodies with bones
+    const big = L.big, stand = L.stand, shot = L.shoots; let a = big ? at('walk', e.ph * .145) : stand ? at('float', T1 * .6 + e.ph * .02) : at('run', e.ph * .145), b = a, u = 0, w = 0; if (e.halt) a = at('rest', T1 + e.ph);
+    if (e.leap) { b = at(L.dash || 'stab', .6); u = 1; w = .8; } else if (e.stun > 0) { b = at('hit', .4); u = w = 1; } else if (t) { b = shot ? at(shot, .1 + k * .3) : at('chop', k * .4); u = 1; w = shot ? 0 : .8; } else if (e.sw > 0) { b = shot ? at(shot, .8 - e.sw * .8) : at('chop', .4 + (1 - e.sw / .42) * .32); u = Math.min(1, e.sw * 8); w = shot ? 0 : u * .7; } else if (e.lunge > 0) { b = at(L.hit || 'cut1', .3 + (1 - e.lunge / .25) * .4); u = 1; } else if (e.fl > 0) { b = at('hit', .3); u = e.fl * .7; }
+    this.put(g, x, up + (stand ? .2 + Math.sin(T1 * 3 + e.ph) * .1 : 0), z, e.f, s, 0, fl, 0, gone, stand ? .14 : 0, 0, a, b, u, w);
+  }
+  // cut in two
+  fall(g, q) { const k = q.t / q.d, o = k * 1.15, w = at('hit', k * .5), h = /fly|float/.test(this.L.move) ? (this.L.y || .6) * (1 - k) : 0; for (const s of [1, -1]) this.put(g, q.x + Math.cos(q.f) * s * -o * .6, h + (s > 0 ? Math.max(0, .55 * Math.sin(k * 3)) * q.size : -.02), q.z - Math.sin(q.f) * s * -o * .6, q.f, q.size * 1.08, 1, k < .15 ? 1 : 0, s, Math.max(0, k * 1.5 - .5), s > 0 ? -k * 1.1 : k * .4, s * k * .8, w, w, 0, 0); }
+}
+
+/* ---------- what they do. Each returns how fast to walk: 1 towards you, 0 stand still, -1 away ---------- */
+const tell = (e, t, cd) => { e.tell = e.tellD = t; e.cd = cd; };
+// flies at you in an arc or a straight dive, and hurts what it lands on
+const spring = (g, e, a, L, T0, y, dive) => { e.leap = { a, v: L / T0, t: 0, T: T0, y, k: 0, dive: 0, flat: dive, hit: 0 }; };
+export const HABITS = {
+  run: () => 1,
+  weave: (g, e) => { e.turn = Math.sin(g.time * 3 + e.ph0) * .75; return 1; },
+  bat: (g, e) => { e.turn = Math.sin(g.time * 4.6 + e.ph0) * 1.15 + Math.sin(g.time * 1.7 + e.ph0 * 3) * .5; return .8 + .5 * Math.sin(g.time * 2.3 + e.ph0); },
+  leap: (g, e, q) => { if (q > 2 && q < 6.2 && e.cd <= 0) { tell(e, .5, rnd(2, 3)); return 0; } e.turn = Math.sin(g.time * 2 + e.ph0) * .3; return 1; },
+  dive: (g, e, q) => { if (q < 8 && e.cd <= 0) { tell(e, .6, rnd(2.6, 3.8)); g.zone({ x: e.x, z: e.z, ang: e.f, len: q + 4, w: 1.1, dl: .6, own: e, d: 0, mute: 1 }); e.aim = e.f; return 0; } e.turn = q < 6.5 ? 1.35 * e.side : .3 * e.side; return 1; },
+  charge: (g, e, q) => { if (q > 2.6 && q < 8 && e.cd <= 0) { tell(e, .75, rnd(3, 4)); e.aim = e.f; g.zone({ x: e.x, z: e.z, ang: e.f, len: 7, w: e.r * 2.2, dl: .75, own: e, d: 0, mute: 1 }); return 0; } return 1; },
+  shoot: (g, e, q, d) => { const far = d.far || 9.5; if (q < far) { if (e.cd <= 0) tell(e, .65, rnd(2.5, 3.1)); return q < far * .53 ? -.7 : 0; } return 1; },
+  mage: (g, e, q, d) => { if (q < 11) { if (e.cd <= 0) { tell(e, .5, rnd(3.2, 4.2)); const p = g.p, n = d.n || 1; for (let i = 0; i < n; i++) { const w = Math.random() * TAU, o = i ? rnd(2, 3.4) : 0; g.zone({ x: p.x + p.vx * .35 + Math.sin(w) * o, z: p.z + p.vz * .35 + Math.cos(w) * o, r: d.zr || 1.9, dl: 1.15 + i * .15, d: e.dmg, own: e, col: g.stage.look.warn, fn: z => g.blast(z.x, z.z, d.cast || 'fire', z.r) }); } } return q < 6 ? -.7 : 0; } return 1; },
+  bomb: (g, e, q, d) => { if (q < 2.1 && !(e.tell > 0)) { tell(e, .75, 9); g.zone({ x: e.x, z: e.z, r: d.zr || 2.6, dl: .75, d: e.dmg, own: e, col: g.stage.look.warn }); return 0; } e.turn = Math.sin(g.time * 2.4 + e.ph0) * .4; return 1; },
+  slam: (g, e, q, d) => { if (q < e.r + 2 && e.cd <= 0) { tell(e, .85, 2.6); const p = g.p, r = e.elite ? 3.8 : 2.7; g.zone({ x: e.x + (p.x - e.x) / q * 1.2, z: e.z + (p.z - e.z) / q * 1.2, r, dl: .85, d: e.dmg, own: e, col: g.stage.look.warn, fn: o => { g.blast(o.x, o.z, d.cast || 'dust', r); g.shake = Math.max(g.shake, .3); } }); return 0; } return 1; },
+  egg: (g, e, q, d) => { e.life ??= d.hatch || 7; return 0; },
+};
+// one enemy, one slice of time. Returns true when it is gone
+export function think(g, e, dt) {
+  const p = g.p, d = D.FOES[e.k], dx = p.x - e.x, dz = p.z - e.z, q = Math.hypot(dx, dz) || 1, habit = Array.isArray(d.do) ? d.do[e.turnN % d.do.length] : d.do; let v = e.spd; if (e.slowT > 0) { e.slowT -= dt; v *= 1 - e.slow; } else e.slow = 0;
+  if (e.life !== undefined && (e.life -= dt) <= 0) { if (d.into) { hatch(g, e, d); return true; } }
+  if (e.leap) { // in the air
+    const j = e.leap; j.t += dt; j.k = Math.min(1, j.t / j.T); const m = j.v * dt; e.x += Math.sin(j.a) * m; e.z += Math.cos(j.a) * m; e.f = j.a; if (j.flat) j.dive = Math.sin(Math.min(1, j.k * 1.15) * Math.PI); else e.y = Math.sin(j.k * Math.PI) * j.y; if (!j.hit && Math.hypot(p.x - e.x, p.z - e.z) < e.r + .75) { j.hit = 1; g.hurt(e.dmg, e); if (d.chill) g.chill(d.chill); if (g.state !== 'play') return false; } if (j.k >= 1) { e.leap = null; e.y = 0; e.cd = Math.max(e.cd, 1); g.fx.dust(e.x, e.z, .8, 1); } return false;
+  }
+  if (!(e.tell > 0 && e.aim !== undefined)) e.f = Math.atan2(dx, dz);
+  if (e.tell > 0) { e.tell -= dt; if (e.tell > 0) return false; e.sw = .42; e.turnN++;
+    if (habit === 'leap') { spring(g, e, e.f, Math.min(6.4, q + 1), .46, 1.25); return false; }
+    if (habit === 'dive') { spring(g, e, e.aim, q + 4, .5, 0, true); e.aim = undefined; e.side = -e.side; return false; }
+    if (habit === 'charge') { spring(g, e, e.aim, 7, .36, 0, true); e.aim = undefined; return false; }
+    if (habit === 'shoot') { const n = d.bolts || 1; for (let i = 0; i < n; i++) g.sp.shoot(e.x, e.z, e.f + (i - (n - 1) / 2) * .3, d.v || (n > 1 ? 8.5 : 10), e.dmg, d.shot); }
+    if (habit === 'bomb') { e.dead = true; g.blast(e.x, e.z, d.cast || 'fire', 2.6); g.item('gem', e.x, e.z, 2); if (d.chill && q < 2.9) g.chill(d.chill); for (const o of g.foes) if (o !== e && !o.dead && Math.hypot(o.x - e.x, o.z - e.z) < 2.6) g.hurtFoe(o, 40 * g.stage.mult * g.df.hp, { src: 'dot' }); return true; }
+    return false; }
+  e.turn = 0; const go = HABITS[habit](g, e, q, d); e.halt = !go;
+  if (go && !(e.tell > 0)) { const a = e.f + e.turn * Math.min(1, q / 3); if (q > e.r + .35 || go < 0) { e.x += Math.sin(a) * v * go * dt; e.z += Math.cos(a) * v * go * dt; } e.ph += dt * v * 3.4; if (e.turn > .5 || e.turn < -.5) e.f = a; }
+  if (q < e.r + .55 && e.cd <= 0 && habit !== 'bomb' && habit !== 'slam' && habit !== 'egg') { e.cd = .9; e.lunge = .25; g.hurt(e.dmg, e); if (d.chill) g.chill(d.chill); }
+  if (e.lunge > 0) e.lunge -= dt; return false;
+}
+// what comes out of an egg, or out of something that breaks apart
+export function hatch(g, e, d) { for (let i = 0, n = d.n || 3; i < n; i++) { const a = i / n * TAU + e.ph, o = g.spawn(d.into, e.x + Math.sin(a) * .7, e.z + Math.cos(a) * .7); if (o) { o.born = .3; o.kx = Math.sin(a) * 9; o.kz = Math.cos(a) * 9; } } g.blast(e.x, e.z, d.cast || 'goo', 1.4); }

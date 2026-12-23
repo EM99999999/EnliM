@@ -14,9 +14,10 @@ export const DIFFS = [
 // foes: [weight, seconds before that enemy starts to appear]. mult: enemy health. hit: how hard they strike (worked out from mult when left out). models: what this map needs on top of the basics, loaded when you go there
 export const STAGES = [
   { id: 'bamboo', name: 'Bamboo Forest', big: 'Small map', bad: 'Weak enemies', col: '#8fbf4a', mult: 1, size: 38, pay: 1, boss: 'fox',
-    look: { sky: '#f2cf96', sky2: '#6f9c9a', fog: '#a9b89a', thick: .016, amb: '#5c7068', light: '#ffdca6', sunI: 3.7, hemi: ['#b8d4c4', '#3e4a2c', 1.1], rim: '#9db58a', g1: '#2a2717', g2: '#38451f', stone: '#4a4d42', crack: '#000', paved: .05, wet: 0, glow: 0, grass: [3600, '#1b3416', '#6f9238', .74], shaft: .1, sun: '#ff5a3a', sunK: 1.1, hill: '#6a8a7c', tint: '#ffe9c8', lamp: 0, weather: 'leaf', wcol: '#b32418' },
-    foes: { bandit: [10, 0], fox: [5, 35], archer: [3, 75], oni: [1.1, 130], guard: [4, 60], hound: [3, 130] },
-    story: ['The road out of the ruins runs through bamboo.', 'Bandits serve a new master here. She has nine tails, and she wears your clan\'s seal around her neck.'],
+    look: { sky: '#ffd9a0', sky2: '#6fa8b4', fog: '#a8c8a8', thick: .014, amb: '#5c7a68', light: '#ffe6b8', sunI: 3.5, hemi: ['#c4e0d4', '#3e5a2c', 1.15], rim: '#a8c49a', g1: '#0b2209', g2: '#41761f', stone: '#75695a', crack: '#000', paved: 0, wet: 0, glow: 0, grass: [2600, '#8fae7c', '#f2ffd8', .74], plants: [.3, .52, .72], shaft: .08, sun: '#ff5a3a', sunK: 1.1, hill: '#6a9a84', tint: '#fff0d4', lamp: 0, weather: 'leaf', wcol: '#ff9cc4',
+      floor: 'moss', sign: 'fox', court: '#8c7c66', inlay: '#e6cfa6', signR: 2.2, cut: '#8b8579', cap: '#5a7f34', pool: ['water', '#58c8e6', '#135a96', '#e6fbff'], fire: ['#1f6dff', '#a8dcff'], far: ['temple', 0, -41, 1.5] },
+    foes: { kit: [10, 0], redkit: [5, 30], wisp: [3, 60], greykit: [4, 80], bluekit: [3, 110], threetail: [1, 140] }, minion: 'kit', chief: ['threetail', 'A three-tailed fox hunts you'], uses: { shot: ['fire', 'spirit'] }, models: ['kit', 'nine', 'bridge'],
+    story: ['The road out of the ruins runs through a garden that should not be in bloom.', 'The foxes here serve one mistress. She has nine tails, and she wears your clan\'s seal around her neck.'],
     after: 'The first piece of the seal is yours. The fox laughed as she fell. "Ask your master who opened the gate."' },
   { id: 'temple', name: 'Haunted Temple', big: 'Big map', bad: 'Strong enemies', col: '#5a86e8', mult: 2.4, size: 46, pay: 2, cost: { coins: 3000, usd: 1.99, ads: 8 }, boss: 'spider',
     look: { sky: '#31456e', sky2: '#0c1328', fog: '#1d2a45', thick: .022, amb: '#26375c', light: '#a8c6ff', sunI: 2.6, hemi: ['#6f8cc8', '#1b2436', 1.15], rim: '#7fa4ff', g1: '#262e36', g2: '#33453f', stone: '#5c6a7e', crack: '#000', paved: .3, wet: 1, glow: 0, grass: [1300, '#16302c', '#5d8a78', .6], shaft: .05, sun: '#eef2ff', sunK: 2.2, hill: '#16213c', tint: '#a9c0ff', lamp: 11, weather: 'rain', wcol: '#b9cdf0' },
@@ -59,6 +60,13 @@ export const hitOf = s => s.hit || 1 + (s.mult - 1) * .35;
 export const PROLOGUE = ['For three hundred years your clan guarded a gate.', 'Last night someone opened it from the inside.', 'You wake in the ash with no lord, no brothers, and your master\'s rusty sword.', 'Four demon lords hold the four pieces of the seal. Go and take them back.'];
 
 export const FOES = {
+  // the fox's garden. do: what it does, see foes.js. kb: how easily it is thrown back
+  kit:       { do: 'weave', hp: 14, spd: 3, dmg: 8, r: .48, xp: 1, size: .8 },
+  redkit:    { do: 'leap', hp: 17, spd: 3.4, dmg: 9, r: .5, xp: 1, size: .95 },
+  wisp:      { do: 'shoot', shot: 'fire', hp: 14, spd: 2.4, dmg: 9, r: .5, xp: 2, size: 1 },
+  greykit:   { do: 'run', hp: 34, spd: 2.6, dmg: 12, r: .62, xp: 2, size: 1.22, kb: .6 },
+  bluekit:   { do: 'bomb', cast: 'fire', hp: 20, spd: 4.3, dmg: 17, r: .52, xp: 2, size: .92 },
+  threetail: { do: ['slam', 'leap'], cast: 'fire', hp: 95, spd: 2.4, dmg: 18, r: .95, xp: 7, size: 1.6, kb: .4 },
   bandit:  { hp: 16, spd: 2.7, dmg: 8, r: .5, xp: 1, size: 1 },
   fox:     { hp: 11, spd: 4.4, dmg: 7, r: .5, xp: 1, size: 1 },
   archer:  { hp: 14, spd: 2.4, dmg: 9, r: .5, xp: 2, size: 1 },
@@ -81,7 +89,7 @@ export const FOES = {
 // what leads a pack: the bigger enemy that hunts you every minute
 export const CHIEFS = { bandit: 'captain', guard: 'captain', archer: 'captain', fox: 'were', hound: 'were', ghost: 'reaper', lantern: 'lich', skel: 'fiend', spiderling: 'were', drake: 'lich' };
 export const BOSSES = {
-  fox:      { name: 'Tamako', title: 'The Nine-Tailed Fox', hp: 19000, r: 1.7, spd: 4.6, moves: ['charge', 'fan', 'slam', 'rain'], minion: 'fox', part: 'tail', her: 1, bolt: 1 },
+  fox:      { name: 'Tamako', title: 'The Nine-Tailed Fox', hp: 19000, r: 1.6, spd: 4.4, part: 'tail', her: 1, acts: { tails: 'Tail Barrage', dash: 'Dash Attack', swarm: 'Spirit Swarm', tornado: 'Fox Tornado' }, rage: { spiritdash: 'Spirit Dash', storm: 'Tornado Tails' } },
   spider:   { name: 'Orihime', title: 'The Spider Queen', hp: 21500, r: 2, spd: 3.4, moves: ['ring', 'summon', 'charge', 'rain'], minion: 'lantern', part: 'leg', her: 1 },
   skeleton: { name: 'Gasha', title: 'The Clan of Bones', hp: 24000, r: 2.2, spd: 2.6, moves: ['sweep', 'slam', 'rain', 'summon', 'ring'], minion: 'ghost', part: 'rib', bolt: 1 },
   shogun:   { name: 'Master Kuro', title: 'The Demon Shogun', hp: 27000, r: 1.5, spd: 4.4, moves: ['charge', 'cross', 'fan', 'slam', 'ring'], minion: 'oni', part: 'armour' },
