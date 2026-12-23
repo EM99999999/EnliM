@@ -205,7 +205,7 @@
     { name: 'Disco', style: { wall: ['curtain', '#7a3a0a'], panel: ['glass'], line: ['bulbs'], floor: ['checker'], light: ['sunset'], show: ['rainbow'], sign: ['block'], door: ['marquee'], path: ['checker'], team: ['sequin'], haze: 2, mood: 1, laser: 1 } },
     { name: 'Roaring', style: { wall: ['deco'], panel: ['brass'], line: ['crown'], floor: ['emerald'], light: ['gold'], show: ['drift'], sign: ['deco'], door: ['palace'], path: ['stars'], team: ['suits', '#121116'], haze: 1, mood: 1, laser: 0 } },
     { name: 'Neon city', style: { wall: ['hex'], panel: ['ribs'], line: ['zigzag'], floor: ['grid'], light: ['uv'], show: ['burst'], sign: ['tech'], door: ['lantern'], path: ['lit'], team: ['leather'], haze: 2, mood: 1, laser: 2 } },
-    { name: 'Ice palace', style: { wall: ['mosaic'], panel: ['glass'], line: ['diamonds'], floor: ['white'], light: ['ice'], show: ['circle'], sign: ['script'], door: ['mirror'], path: ['plain', '#c9d6ea', '#2f6bff'], team: ['suits', '#c9d6ea'], haze: 1, mood: 2, laser: 0 } },
+    { name: 'Ice palace', style: { wall: ['mosaic'], panel: ['glass'], line: ['diamonds'], floor: ['white', '#4a5a78'], light: ['own', '#8fc2ff', '#2f6bff'], show: ['circle'], sign: ['script'], door: ['mirror'], path: ['plain', '#1c2c4c', '#7fa8e8'], team: ['suits', '#c9d6ea'], haze: 1, mood: 0, laser: 0 } },
     { name: 'Deep space', style: { wall: ['sky'], panel: ['ribs'], line: ['none'], floor: ['galaxy'], light: ['own', '#7a2dff', '#1fd0ff'], show: ['drift'], sign: ['tech'], door: ['tunnel'], path: ['stars'], team: ['leather', '#1c2f7a'], haze: 3, mood: 1, laser: 2 } },
   ];
   const ROLES = {

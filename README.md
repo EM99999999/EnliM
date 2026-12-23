@@ -4,10 +4,12 @@ A 3D nightclub management game for the browser. Open `index.html` to play; there
 
 | File | What it does |
 |---|---|
-| `js/data.js` | All content and prices: furniture, levels, drinks, colours, light schemes, staff, look-alikes, cities, goals |
+| `js/data.js` | All content and prices: furniture, decoration, room designs, ready-made looks, levels, managers, staff, drinks, look-alikes, cities, goals |
 | `js/grid.js` | Tile grid, multi-tile placement, anchor points, A* pathfinding |
-| `js/sim.js` | Guest and staff state machines, ticket queue, half-second economy tick, upgrades, save and load |
+| `js/sim.js` | Guest and staff state machines, ticket queue, half-second economy tick, upgrades, managers, time away, save and load |
 | `js/models.js`, `js/people.js`, `js/city.js` | 3D models of the furniture, the guests and staff, and the street with its skyline |
+| `js/decor.js` | Models of the decoration: standing pieces, wall and ceiling pieces, rugs, games |
+| `js/style.js` | The look of the room: walls, floors, wall lights, sign, entrance, carpet, uniforms |
 | `js/view.js` | Scene, camera, picking, builders at work, pictures for the menus (three.js r128 in `vendor/`) |
 | `js/surfaces.js` | Animated dance floors and LED walls (shaders) |
 | `js/post.js` | Glow, tone curve and vignette; graphics quality steps down by itself on slow devices |
@@ -19,9 +21,29 @@ The screen: full-screen club, status and "next step" cards at the top, tips butt
 
 ## Furniture
 
-Bars, DJ booths, dance floors, VIP lounges, sofas, tables and plants are models you buy, from cheap to premium. Each is an entry in `ITEMS` with its own look, price, unlock level and earnings (`tip`, `menu`, `speed`, `store`). To add one, add an entry there and a model of the same name in `js/models.js`. `TINTS` are the colours for single pieces and `LIGHTS` the light schemes for the whole club.
+Bars, DJ booths, dance floors, VIP lounges, sofas, tables and plants are models you buy, from cheap to premium. Each is an entry in `ITEMS` with its own look, price, unlock level and earnings (`tip`, `menu`, `speed`, `store`). To add one, add an entry there and a model of the same name in `js/models.js`. `TINTS` are the ready colours; any other colour can be mixed. A piece with `designs` comes in several versions, and one with `words` shows a text of the player's own.
+
+Decoration works the same way, with the model in `js/decor.js`. `layer` says where a piece goes: `obj` stands on the floor, `floor` lies on it, `wall` hangs on one of the two back walls, `ceil` hangs above the room.
 
 Extras in `ITEMS`: `seats` (`[x, y, quarter turns]` for each seat), `solid` (tiles of a lounge that hold built-in furniture and block walking), `raise` (platform height), `share` (how many arrivals are VIPs), `open` (tables, usable from any side), `calm` (how much a plant helps the patience of guests nearby), `fee` (what the restroom attendant earns per visit), `visit` (seconds a guest spends in there) and `step` (what one level adds: drinks per refill for a bar, tips for speakers).
+
+## Style
+
+`STYLE` in `js/data.js` lists the designs for each part of the room: walls, lower wall, wall lights, floor, lights, light show, sign, entrance, carpet and uniforms. A design is bought once per game and can then be put up again for free. Its colours are always free. Haze, brightness and lasers are settings (`AIR`).
+
+- `LOOKS` are complete ready-made looks. The player can save up to six looks of their own.
+- Something not yet bought can be tried on. It shows in the club, but is not saved until it is paid for.
+- To add a wall or floor, add it to `STYLE` and paint a mask of the same name in `js/style.js`.
+
+## Managers and time away
+
+Seven jobs (`JOBS`): bar, music, tips, door, promotion, guest list and upgrades. A job without a manager is left to the player. One person has one job at a time and can be moved. Each of the 14 people (`PEOPLE`) is a natural at one job, which counts as three extra levels there.
+
+- Levels go from 1 to 20 (`TOP`). A course takes 20 minutes times the current level (`bossTime`), needs no builder and can be sped up with an ad.
+- While the player is away the club goes on. Without managers it stays open for 2 hours (`OPEN`). A manager works level + 2 hours, and 24 at level 20 (`shiftOf`).
+- An hour away counts as 5 minutes of play, plus 0.1 for every manager level on duty (`paceOf`). `away()` in `js/sim.js` plays samples of that time with the real simulation and extends them.
+- What nobody covers has its effect: the bar runs dry, and tips stop when the jar is full.
+- The same applies when the page is asleep or the player is visiting another club. After ten minutes or more there is a report.
 
 ## Levels
 

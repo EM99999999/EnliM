@@ -199,7 +199,7 @@ test('without a bar manager the bar runs dry, without a floor manager tips stop 
   const [n, d] = club([['nadia', 'bar', 2], ['suki', 'tips', 2]]), q = leave(n, d, 2); assert.ok(n.stock > 0); assert.equal(q.dry, 0); assert.equal(q.lost, 0); assert.ok(q.log.refills > 2); assert.ok(q.log.tips > s.jarMax);
 });
 test('while you are away the works manager upgrades and the talent manager books, from the takings', () => {
-  const [s, c] = club(ALL(8)); s.cash = 5e4; const r = leave(s, c, 10); assert.ok(s.cash >= 5e4, 'savings stay'); assert.ok(r.built.length >= 2); assert.ok(r.stars.n >= 1); assert.ok(r.spent <= r.pot.build + 1); assert.ok(s.works.length <= s.crew); for (const u of s.works) assert.ok(u.end > c.t && u.end <= c.t + u.total); assert.ok(Object.keys(s.lv).length >= 1);
+  const [s, c] = club(ALL(8)); s.cash = 5e4; const r = leave(s, c, 10); assert.ok(s.cash >= 5e4, 'savings stay'); assert.ok(r.built.length >= 2); assert.ok(r.stars.n >= 1 && r.stars.n <= 3); assert.ok(r.spent <= r.pot.build + 1); assert.ok(s.works.length <= s.crew); for (const u of s.works) assert.ok(u.end > c.t && u.end <= c.t + u.total); assert.ok(Object.keys(s.lv).length >= 1);
   const [q, d] = club([['nadia', 'bar', 8]]); q.cash = 5e4; assert.equal(leave(q, d, 10).built.length, 0);
 });
 test('coming back: finished upgrades count, guests are inside, and the game goes on', () => {

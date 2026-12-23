@@ -373,8 +373,8 @@
         if (!bar) { this.stock = Math.max(0, Math.round(this.stock - g.drinks * k)); if (this.stock < 1) { this.stock = 0; if (!R.dry && left > more) R.dry = from + (to - from) * (1 - (left - more) / play); } } left -= more;
       }
     }
-    awayStars(R) { // the talent manager spends the budget on the biggest name it allows
-      const x = R.pot.stars && this.has('dance') && this.pickStar(R.pot.stars); if (!x) return; this.duty = null; const c = this.starCost(x), n = Math.min(Math.floor(R.pot.stars / c), Math.max(1, Math.round(R.open))), k = this.gain('stars'), f = Math.round(n * x.fame * (.75 + (this.has(x.item) ? .25 : 0)) * (1 + k.fame));
+    awayStars(R) { // the talent manager spends the budget on the biggest name it allows, one every three hours at most
+      const x = R.pot.stars && this.has('dance') && this.pickStar(R.pot.stars); if (!x) return; this.duty = null; const c = this.starCost(x), n = Math.min(Math.floor(R.pot.stars / c), Math.max(1, Math.round(R.open / 3))), k = this.gain('stars'), f = Math.round(n * x.fame * (.75 + (this.has(x.item) ? .25 : 0)) * (1 + k.fame));
       this.cash -= n * c; this.fame += f; this.stats.stars += n; R.stars = { id: x.id, n, cost: n * c, fame: f };
     }
     awayBuild(R, ms) { // the works manager keeps the builders going, one upgrade after the other
