@@ -14,9 +14,13 @@
   const pick = (v, list, d) => list.includes(v) ? v : d, own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k), tone = c => isHex(c) ? c.toLowerCase() : int(c, 0, TINTS.length - 1, 0);
   // Words on neon signs and light letters: letters, digits and simple punctuation
   const words = (t, n) => String(t).replace(/[^\p{L}\p{N} .,!?'&+-]/gu, '').replace(/\s+/g, ' ').slice(0, n);
+  const hue = (c, d) => isHex(c) ? c.toLowerCase() : d;
+  // One part of the club's style, and its free settings, read from the short form in a save
+  const partOf = (k, v) => { const a = Array.isArray(v) ? v : [], O = STYLE[k].opts, id = own(O, a[0]) ? a[0] : Object.keys(O)[0]; return k === 'light' ? { id, a: isHex(a[1]) ? a[1] : '#ff1f3d', b: isHex(a[2]) ? a[2] : '#2f6bff' } : { id, c: isHex(a[1]) ? a[1] : '', ...(k === 'path' && { r: isHex(a[2]) ? a[2] : '' }) }; };
+  const airOf = (v, d) => { const o = {}; for (const k in AIR) o[k] = int(v[k], 0, AIR[k][1].length - 1, d(k)); return o; };
   const cleanLook = l => {
     l = l && typeof l === 'object' ? l : {};
-    return { skin: int(l.skin, 0, SKINS.length - 1, 2), hair: pick(l.hair, HAIRC, HAIRC[0]), hs: pick(l.hs, HAIRS, 'quiff'), fit: pick(l.fit, FITS, 'jacket'), top: pick(l.top, COLORS, '#7d1022'), bot: pick(l.bot, COLORS, '#121116'), acc: pick(l.acc, ACCS, '') };
+    return { skin: int(l.skin, 0, SKINS.length - 1, 2), hair: hue(l.hair, HAIRC[0]), hs: pick(l.hs, HAIRS, 'quiff'), fit: pick(l.fit, FITS, 'jacket'), top: hue(l.top, '#7d1022'), bot: hue(l.bot, '#121116'), acc: pick(l.acc, ACCS, '') };
   };
 
   // Saves from before furniture models existed had upgrade levels. Turn those into the matching models.
@@ -28,7 +32,7 @@
   function modernise(s) { s = models(s); return +s.v < 4 ? styles(s) : s; }
   function styles(s) {
     const at = (l, i) => l[int(i, 0, l.length - 1, 0)], old = { w: ['wall', WALL3], f: ['floor', FLOOR3], l: ['light', LIGHT3] }, staff = Array.isArray(s.staff) ? s.staff : null, was = staff && staff.find(m => m && m.role === 'manager');
-    const out = { ...s, v: 4, style: { wall: [at(WALL3, s.wall)], floor: [at(FLOOR3, s.floor)], light: [at(LIGHT3, s.light)] }, owned: (Array.isArray(s.owned) ? s.owned : []).map(k => { const o = old[String(k)[0]]; return o && o[0] + '.' + at(o[1], +String(k).slice(1)); }).filter(Boolean) };
+    const a = s.avatar && typeof s.avatar === 'object' ? s.avatar : {}, out = { ...s, v: 4, avatar: { ...a, hair: pick(a.hair, HAIRC, HAIRC[0]), top: pick(a.top, COLORS, '#7d1022'), bot: pick(a.bot, COLORS, '#121116') }, style: { wall: [at(WALL3, s.wall)], floor: [at(FLOOR3, s.floor)], light: [at(LIGHT3, s.light)] }, owned: (Array.isArray(s.owned) ? s.owned : []).map(k => { const o = old[String(k)[0]]; return o && o[0] + '.' + at(o[1], +String(k).slice(1)); }).filter(Boolean) };
     if (s.goal) out.goal = D.GOAL4[int(s.goal, 0, D.GOAL4.length - 1, 0)];
     // The one manager clubs had before did two jobs. Now two people do them, and they start with that manager's experience.
     if (was) { const lv = int(was.skillLevel, 1, 5, 1) * 2 - 1; out.staff = staff.filter(m => m && m.role !== 'manager'); out.team = [{ id: 'nadia', job: 'bar', lv }, { id: 'marlo', job: 'tips', lv }]; }
@@ -234,26 +238,40 @@
       if (n <= 0) return false; const c = Math.ceil(n * unit); this.cash -= c; this.stock += n; this.stats.refills++; this.log.refills++; this.log.drinkCost += c; this.say('restock', {}); return true;
     }
     // ---------- style of the club ----------
+    // trial holds designs that are being tried on: seen in the club, but not saved, and paid for when the player keeps them.
     loadStyle(s) {
       const v = s.style && typeof s.style === 'object' ? s.style : {}; this.style = {}; this.trial = null;
-      for (const k in STYLE) { const a = Array.isArray(v[k]) ? v[k] : [], first = Object.keys(STYLE[k].opts)[0], id = own(STYLE[k].opts, a[0]) ? a[0] : first; this.style[k] = k === 'light' ? { id, a: isHex(a[1]) ? a[1] : '#ff1f3d', b: isHex(a[2]) ? a[2] : '#2f6bff' } : { id, c: isHex(a[1]) ? a[1] : '' }; }
-      this.style.path.r = isHex(v.path && v.path[2]) ? v.path[2] : ''; this.air = {}; for (const k in AIR) this.air[k] = int(v[k], 0, AIR[k][1].length - 1, AIR[k][2]);
-      this.owned = Array.isArray(s.owned) ? [...new Set(s.owned.map(String))].filter(k => { const [a, b] = k.split('.'); return own(STYLE, a) && own(STYLE[a].opts, b); }) : [];
+      for (const k in STYLE) this.style[k] = partOf(k, v[k]); this.airs = airOf(v, k => AIR[k][2]);
+      this.owned = Array.isArray(s.owned) ? [...new Set(s.owned.map(String))].filter(k => { const [a, b] = k.split('.'); return own(STYLE, a) && own(STYLE[a].opts, b); }) : []; for (const k in STYLE) if (!this.owns(k, this.style[k].id)) this.owned.push(k + '.' + this.style[k].id); // what is up on the walls is yours
       this.looks = (Array.isArray(s.looks) ? s.looks : []).filter(l => l && typeof l === 'object' && l.style).slice(0, 6).map(l => ({ name: words(l.name || 'My look', 18), style: l.style }));
     }
-    saveStyle() { const o = {}; for (const k in STYLE) { const d = this.style[k]; o[k] = k === 'light' ? d.id === 'own' ? [d.id, d.a, d.b] : [d.id] : k === 'path' && d.r ? [d.id, d.c, d.r] : d.c ? [d.id, d.c] : [d.id]; } return Object.assign(o, this.air); }
+    saveStyle() { const o = {}; for (const k in STYLE) { const d = this.style[k]; o[k] = k === 'light' ? d.id === 'own' ? [d.id, d.a, d.b] : [d.id] : k === 'path' && d.r ? [d.id, d.c, d.r] : d.c ? [d.id, d.c] : [d.id]; } return Object.assign(o, this.airs); }
     // The design on show: the one being tried on, or the club's own.
     design(k) { return this.trial && this.trial[k] || this.style[k]; }
+    get air() { return this.trial && this.trial.air || this.airs; }
+    untry(k) { if (!this.trial) return; const { [k]: was, ...t } = this.trial; this.trial = Object.keys(t).some(q => q !== 'air') ? t : null; }
+    // Try a design: yours goes up straight away, one you do not have yet is shown until you keep it or leave.
+    tryOn(k, id) { if (!own(STYLE, k) || !own(STYLE[k].opts, id)) return false; if (this.owns(k, id)) return this.paint(k, id); this.trial = { ...this.trial, [k]: partOf(k, [id]) }; return true; }
+    tryLook(style) { if (!this.lookCost(style)) return this.wear(style); this.trial = { air: airOf(style, k => this.airs[k]) }; for (const k of this.lookParts(style)) this.trial[k] = partOf(k, style[k]); return true; }
+    get trialCost() { const t = this.trial; return t ? Object.keys(STYLE).reduce((n, k) => n + (t[k] && !this.owns(k, t[k].id) ? this.price(STYLE[k].opts[t[k].id].cost) : 0), 0) : 0; }
+    keepTrial() {
+      const t = this.trial; if (!t || !this.pay(this.trialCost)) return false; for (const k in STYLE) if (t[k]) { if (!this.owns(k, t[k].id)) { this.owned.push(k + '.' + t[k].id); this.addXp(6); } this.style[k] = t[k]; }
+      if (t.air) this.airs = t.air; this.trial = null; this.stats.styled = 1; this.rate(); return true;
+    }
     owns(k, id) { return !STYLE[k].opts[id].cost || this.owned.includes(k + '.' + id); }
     get styleKey() { return JSON.stringify([Object.keys(STYLE).map(k => this.design(k)), this.air]); }
     // Put a design up. Buys it the first time.
     paint(k, id) {
       if (!own(STYLE, k) || !own(STYLE[k].opts, id)) return false; if (!this.owns(k, id)) { if (!this.pay(this.price(STYLE[k].opts[id].cost))) return false; this.owned.push(k + '.' + id); this.addXp(6); }
-      if (this.style[k].id !== id && k !== 'light') this.style[k] = { ...this.style[k], c: '' }; this.style[k] = { ...this.style[k], id }; this.trial = null; this.stats.styled = 1; this.rate(); return true;
+      if (this.style[k].id !== id && k !== 'light') this.style[k] = { ...this.style[k], c: '' }; this.style[k] = { ...this.style[k], id }; this.untry(k); this.stats.styled = 1; this.rate(); return true;
     }
     // Colours: part c for the design, r for the ropes, a and b for the two lights. '' = the design's own.
-    dye(k, c, part = 'c') { this.trial = null; const d = this.style[k]; if (!d || !(k === 'light' ? 'ab' : k === 'path' ? 'cr' : 'c').includes(part) || c && !isHex(c)) return false; if (k !== 'light') this.style[k] = { ...d, [part]: c }; else { const [a, b] = this.lightColors; this.style.light = { id: 'own', a, b, [part]: c || (part === 'a' ? a : b) }; } this.stats.styled = 1; return true; }
-    setAir(k, v) { if (own(AIR, k)) this.air[k] = int(v, 0, AIR[k][1].length - 1, this.air[k]); }
+    dye(k, c, part = 'c') {
+      if (!own(STYLE, k) || !(k === 'light' ? 'ab' : k === 'path' ? 'cr' : 'c').includes(part) || c && !isHex(c)) return false; this.stats.styled = 1;
+      if (k === 'light') { const [a, b] = this.lightColors; this.untry(k); this.style.light = { id: 'own', a, b, [part]: c || (part === 'a' ? a : b) }; return true; }
+      if (this.trial && this.trial[k]) this.trial = { ...this.trial, [k]: { ...this.trial[k], [part]: c } }; else this.style[k] = { ...this.style[k], [part]: c }; return true;
+    }
+    setAir(k, v) { if (!own(AIR, k)) return; const to = { [k]: int(v, 0, AIR[k][1].length - 1, this.air[k]) }; this.airs = { ...this.airs, ...to }; if (this.trial && this.trial.air) this.trial = { ...this.trial, air: { ...this.trial.air, ...to } }; }
     // A whole look at once. You only pay for the parts you do not have yet.
     lookParts(style) { return Object.keys(STYLE).filter(k => Array.isArray(style[k]) && own(STYLE[k].opts, style[k][0])); }
     lookCost(style) { return this.lookParts(style).reduce((n, k) => n + (this.owns(k, style[k][0]) ? 0 : this.price(STYLE[k].opts[style[k][0]].cost)), 0); }

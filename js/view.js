@@ -255,15 +255,44 @@
         this.ts = new T.Scene(); this.ts.environment = environment(r, '#ff1f3d', '#2f6bff'); this.ts.add(new T.HemisphereLight('#cdd6ff', '#1a1416', .3)); for (const [c, k, x, y, z] of [['#fff1e0', 1.25, 3, 5, 7], ['#ff1f3d', 1, -7, 2, -2], ['#2f6bff', 1.1, 7, 3, -4]]) { const l = new T.DirectionalLight(c, k); l.position.set(x, y, z); this.ts.add(l); } this.tc = new T.OrthographicCamera(-1, 1, 1, -1, .1, 60);
       }
       if (this.tr.domElement.width !== size) this.tr.setSize(size, size, false); const g = make(); this.ts.add(g); g.updateMatrixWorld(true); const s = g.userData.view || new T.Box3().setFromObject(g).getBoundingSphere(new T.Sphere()), c = s.center, k = s.radius * (g.userData.fit || .9);
-      this.tc.position.set(c.x + 9, c.y + (g.userData.view ? 2.5 : 7), c.z + 12); this.tc.lookAt(c); Object.assign(this.tc, { left: -k, right: k, top: k, bottom: -k }); this.tc.updateProjectionMatrix(); this.tr.toneMappingExposure = g.userData.view ? .82 : exposure; this.tr.render(this.ts, this.tc); const url = this.tr.domElement.toDataURL(); free(g); return url;
+      this.tc.position.set(c.x + 9, c.y + (g.userData.top ? 13 : g.userData.view ? 2.5 : 7), c.z + 12); this.tc.lookAt(c); Object.assign(this.tc, { left: -k, right: k, top: k, bottom: -k }); this.tc.updateProjectionMatrix(); this.tr.toneMappingExposure = g.userData.view ? .82 : exposure; this.tr.render(this.ts, this.tc); const url = this.tr.domElement.toDataURL(); free(g); return url;
     }
     // o = the choices made for the piece. Wall pieces are shown on a stretch of wall.
     itemThumb(id, o, size) { return this.thumb(() => {
       const it = ITEMS[id], u = dressed({ ...o, id }, ['#ff1f3d', '#2f6bff']); if (it.words && !u.w) u.w = it.text || this.club || 'Club'; const g = furniture(id, u); Surfaces.dress(g, id, u); if (it.layer === 'floor') g.userData.fit = 1;
       if (it.layer === 'wall') { const w = new T.Mesh(new T.PlaneGeometry(it.w + .3, 2.5), new T.MeshStandardMaterial({ color: '#0c0b10', roughness: .9, metalness: 0, envMapIntensity: .3 })); w.userData.own = true; w.position.set(0, 1.55, -.5); g.add(w); g.userData.fit = .82; } return g;
     }, size); }
+    // A design of the club, on a corner of the room, a patch of floor or a person
+    styleThumb(k, id, A, B, name) {
+      const d = { id, c: '' }, shot = (g, x, y, z, r) => { g.userData.view = new T.Sphere(new T.Vector3(x, y, z), r / .9); return g; }, v = { uT: { value: 2 }, uAO: { value: this.flat = this.flat || new T.DataTexture(new Uint8Array([0]), 1, 1, T.LuminanceFormat) }, uRef: { tRef: { value: null }, uRef: { value: 0 }, uTex: { value: new T.Matrix4() } } }, city = { wall: '#241c22' };
+      if (k === 'look') return this.lookThumb(id, v, city); if (k === 'show') return this.showThumb(id, A, B); Style.px = 192;
+      try {
+        return this.thumb(() => {
+          const g = new T.Group(), n = 3.3, wall = c => g.add(Style.walls(v, n, { id: c, c: '' }, A, B, city, name)), short = (name.split(' ')[0] || 'Club').slice(0, 7);
+          if (k === 'wall') { wall(id); return shot(g, 0, 1.35, 0, 1.12); }
+          if (k === 'panel') { wall('concrete'); g.add(Style.panel(n, d, A, B)); return shot(g, 0, .74, 0, .82); }
+          if (k === 'line') { wall('concrete'); g.add(Style.lines(n, d, A, B)); return shot(g, 0, 1.62, 0, 1.22); }
+          if (k === 'floor') { g.add(Style.floor(v, 4, d, A, B)); g.userData.top = 1; return shot(g, 2, 0, 2, 1.1); }
+          if (k === 'path') { g.add(Style.path(d, A, B)); g.userData.top = 1; return g; }
+          if (k === 'sign') { g.add(Style.sign(short, 2.5, 1, d, A, B)); return g; }
+          if (k === 'door') { g.add(Style.door(short, d, A, B, { move: [] })); return g; }
+          const p = person(Style.outfit({ skin: 1, hair: '#24160f', hs: 'quiff', fit: 'vest', top: '#121116', bot: '#121116', acc: '' }, d), 1); pose(p, '', 3, 1); p.rotation.y = .42; g.add(p); return shot(g, 0, 1.1, 0, .44);
+        }, 192);
+      } finally { Style.px = 0; }
+    }
+    // A whole look: a corner of the room with its floor, walls and lights
+    lookThumb(style, v, city) {
+      const n = 3.3, d = k => { const [id, c = ''] = style[k] || [Object.keys(D.STYLE[k].opts)[0]]; return { id, c }; }, l = style.light || ['city'], [A, B] = l[0] === 'own' ? l.slice(1) : D.LIGHTS[l[0]] || ['#ff1f3d', '#2f6bff']; Style.px = 192;
+      try { return this.thumb(() => { const g = new T.Group(), f = Style.floor(v, 4, d('floor'), A, B); g.add(Style.walls(v, n, d('wall'), A, B, city, this.club || 'Club', d('line').id === 'none' ? .5 : 1), Style.panel(n, d('panel'), A, B), Style.lines(n, d('line'), A, B), f); g.userData.view = new T.Sphere(new T.Vector3(.1, 1.02, .1), 1.52); return g; }, 192); } finally { Style.px = 0; }
+    }
+    // Where the beams of a light show fall, drawn from the show itself
+    showThumb(id, A, B) {
+      const c = document.createElement('canvas'), W = c.width = c.height = 192, x = c.getContext('2d'), n = 8, at = (a, b, h) => [W / 2 + (a - b) * W / 18, W * .36 + (a + b) * W / 34 - h * W / 13]; x.fillStyle = '#17151d'; x.beginPath(); for (const p of [[0, 0], [n, 0], [n, n], [0, n]]) x.lineTo(...at(...p, 0)); x.fill(); x.globalCompositeOperation = 'lighter';
+      this.heads(n).forEach((h, i) => { const from = at(h[1] ? .36 : h[0], h[1] ? h[0] : .36, 4.4), [px, pz, e] = SHOW[id](i, 3.4, 6.2, [n / 2, n / 2], n, h), to = at(Math.max(.6, Math.min(n - .6, px)), Math.max(.6, Math.min(n - .6, pz)), 0), col = id === 'rainbow' ? `hsl(${i * 60},100%,58%)` : i % 2 ? A : B, dx = to[0] - from[0], dy = to[1] - from[1], L = Math.hypot(dx, dy) || 1, w = 9, k = .3 + .7 * e;
+        const g = x.createLinearGradient(...from, ...to); g.addColorStop(0, col); g.addColorStop(1, '#000'); x.globalAlpha = k; x.fillStyle = g; x.beginPath(); x.moveTo(...from); x.lineTo(to[0] - dy / L * w, to[1] + dx / L * w); x.lineTo(to[0] + dy / L * w, to[1] - dx / L * w); x.fill(); x.fillStyle = col; x.globalAlpha = k * .8; x.beginPath(); x.ellipse(to[0], to[1], w * 1.5, w * .8, 0, 0, 7); x.fill(); x.fillStyle = '#fff'; x.globalAlpha = .4 + .6 * e; x.beginPath(); x.arc(...from, 3.5, 0, 7); x.fill(); }); return c.toDataURL();
+    }
     iconThumb(name) { return this.thumb(() => iconModel(name), 192, .92); }
-    personThumb(look) { return this.thumb(() => { const g = new T.Group(), p = person(look, 1); pose(p, '', 3, 1); p.rotation.y = .42; g.add(p); g.userData.view = new T.Sphere(new T.Vector3(0, 1.255, 0), .265); return g; }); }
+    personThumb(look, face) { return this.thumb(() => { const g = new T.Group(), p = person(look, 1); pose(p, '', 3, 1); p.rotation.y = .42; g.add(p); g.userData.view = face ? new T.Sphere(new T.Vector3(0, 1.4, 0), .16) : new T.Sphere(new T.Vector3(0, 1.255, 0), .265); return g; }); }
   }
   root.View = View;
 })(this);

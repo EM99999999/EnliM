@@ -75,7 +75,7 @@
   const cache = new Map();
   function mask(kind, id, name) {
     const F = (kind === 'wall' ? WALL : FLOOR)[id], key = [kind, id, F.name ? name : ''].join(); if (cache.has(key)) { const t = cache.get(key); cache.delete(key); cache.set(key, t); return t; }
-    const W = F.px || 512, H = W <= 8 ? W : kind === 'wall' ? Math.round(W * 3 / (F.u || 3)) : W, t = canvas(W, H, x => F.draw(x, W, H, name)); t.encoding = T.LinearEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; cache.set(key, t);
+    const W = F.px <= 8 ? F.px : Style.px || F.px || 512, H = W <= 8 ? W : kind === 'wall' ? Math.round(W * 3 / (F.u || 3)) : W, t = canvas(W, H, x => F.draw(x, W, H, name)); t.encoding = T.LinearEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (Style.px) return t; cache.set(key, t);
     if (cache.size > 7) { const [k, old] = cache.entries().next().value; old.dispose(); cache.delete(k); } return t;
   }
   const srgb = c => new T.Color(c), PAINT = `vec3 mk = texture2D(map, vUv).rgb; { vec3 q = mix(mix(uBase, uAcc, mk.g), uInk, mk.b * uInky); q = mk.r < .5 ? q * mk.r * 2. : mix(q, vec3(1.), (mk.r - .5) * 1.7); diffuseColor.rgb *= pow(max(q, 0.), vec3(2.2)); }`;
@@ -88,7 +88,7 @@
   const view = (t, x, y) => { const c = t.clone(); c.needsUpdate = true; return repeat(c, x, y); };
 
   const Style = root.Style = {
-    WALL, FLOOR, cache, colour,
+    WALL, FLOOR, cache, colour, px: 0, // px = size of the pattern for small pictures, which are not kept
     floor(v, n, d, A, B) {
       const F = FLOOR[d.id], base = colour('floor', d) || '#0d0c10', map = view(mask('floor', d.id), n / 4, n / 4); map.anisotropy = 8;
       const { m, bump } = surface(F, d.c ? mix(d.c, '#000000', .35) : base, A, B, 'f' + d.id, { tAO: v.uAO, uN: { value: n }, uShine: { value: F.shine }, cA: { value: lin(A) }, cB: { value: lin(B) }, tm: v.uT },

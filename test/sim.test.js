@@ -242,3 +242,20 @@ test('guests pay to play games, performers add hype, and luxury raises the entry
   const extra = [['g_arcade', 8, 11], ['g_juke', 10, 11], ['g_pool', 9, 8]].map(([itemID, gridX, gridY]) => ({ itemID, gridX, gridY, rotation: 2 })), [s] = club([], { items: ROOMY.concat(extra) }); assert.equal(s.kind('game').length, 3); let seen = 0, paid = 0; for (let i = 0; i < 400 * 20; i++) { const was = s.guests.filter(g => g.state === 'game').length; seen = Math.max(seen, was); s.stock = s.maxStock; s.step(.05); s.events.length = 0; } assert.ok(seen >= 2); for (const g of s.guests) if (g.state === 'game') assert.ok(g.claimUid); paid = s.cash; assert.ok(paid > 2000);
   const [a] = club(), [b] = club([], { items: ROOMY.concat([{ itemID: 'd_podium', gridX: 9, gridY: 9, rotation: 0 }]) }); for (const k of [a, b]) run(k, 200, () => { k.stock = k.maxStock; }); assert.ok(b.hype > a.hype); const e = a.entry; a.owned.push('wall.pixel'); a.paint('wall', 'pixel'); assert.ok(a.entry > e);
 });
+
+test('ready-made looks are complete, and trying one costs nothing until it is kept', () => {
+  for (const l of D.LOOKS) for (const k in D.STYLE) assert.ok(D.STYLE[k].opts[l.style[k][0]], l.name + ' ' + k);
+  const names = D.LOOKS.map(l => l.name); assert.equal(new Set(names).size, names.length);
+  const [s] = club(); s.cash = 1e5; assert.equal(s.lookCost(D.LOOKS[0].style), 0); const saved = JSON.stringify(s), look = D.LOOKS.find(l => l.name === 'Bunker').style, cost = s.lookCost(look);
+  s.tryLook(look); assert.equal(s.design('wall').id, 'steel'); assert.equal(s.air.haze, 3); assert.equal(JSON.stringify(s), saved); assert.equal(s.trialCost, cost); s.trial = null; assert.equal(s.air.haze, 2);
+  s.tryLook(look); s.dye('wall', '#112233'); s.setAir('haze', 1); assert.ok(s.keepTrial()); assert.equal(s.cash, 1e5 - cost); assert.equal(s.style.wall.c, '#112233'); assert.equal(s.air.haze, 1); assert.equal(s.trial, null);
+  s.tryLook(D.LOOKS[0].style); assert.equal(s.style.wall.id, 'concrete'); s.tryLook(look); assert.equal(s.trial, null); assert.equal(s.style.wall.id, 'steel');
+});
+test('several designs can be tried together', () => {
+  const [s] = club(); s.cash = 1e5; s.tryOn('wall', 'hex'); s.tryOn('floor', 'grid'); assert.equal(s.trialCost, s.price(D.STYLE.wall.opts.hex.cost) + s.price(D.STYLE.floor.opts.grid.cost));
+  s.tryOn('show', 'drift'); assert.equal(s.style.show.id, 'drift'); assert.equal(s.design('wall').id, 'hex'); s.tryOn('wall', 'concrete'); assert.equal(s.design('wall').id, 'concrete'); s.dye('light', '#123456', 'a'); assert.deepEqual(s.lightColors[0], '#123456');
+  s.cash = 0; assert.equal(s.keepTrial(), false); s.cash = 1e5; assert.ok(s.keepTrial()); assert.equal(s.style.floor.id, 'grid'); assert.ok(!s.owned.includes('wall.hex'));
+});
+test('the avatar takes any colour, but never anything else', () => {
+  const s = new Sim({ v: 4, avatar: { hair: '#2ec4b6', top: 'red', bot: '#ABCDEF' } }); assert.equal(s.avatar.hair, '#2ec4b6'); assert.equal(s.avatar.top, '#7d1022'); assert.equal(s.avatar.bot, '#abcdef');
+});
