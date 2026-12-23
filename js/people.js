@@ -92,7 +92,7 @@
   const FEM = { dress: 1, sequin: 1, crop: 1 };
   function person(look, fine) {
     const b = new Builder(), fem = !!FEM[look.fit], dress = look.fit === 'dress' || look.fit === 'sequin', jacket = look.fit === 'jacket', leather = look.fit === 'leather', vest = look.fit === 'vest', crop = look.fit === 'crop', big = look.big, short0 = look.fit === 'shirt' && !big, w = big ? 1.2 : fem ? .82 : 1, skin = SKINS[look.skin] || SKINS[2], top = look.top;
-    const cloth = look.fit === 'sequin' || look.metal ? 'sequin' : leather ? 'leather' : jacket ? 'wool' : fem ? 'silk' : 'cloth', body = [HIP, CHEST, .84, 1], H = { bone: HEAD }, sg = n => fine ? n : Math.max(6, Math.round(n * .7)); const hairy = look.acc === 'beard' || big && look.hs === 'bald';
+    const cloth = look.cloth ? look.cloth : look.fit === 'sequin' || look.metal ? 'sequin' : leather ? 'leather' : jacket ? 'wool' : fem ? 'silk' : 'cloth', body = [HIP, CHEST, .84, 1], H = { bone: HEAD }, sg = n => fine ? n : Math.max(6, Math.round(n * .7)); const hairy = look.acc === 'beard' || big && look.hs === 'bald';
     // head and face
     b.add(headGeo(fem, hairy, !!fine), complexion(skin, hairy && look.hs === 'bald' ? '#1a100c' : look.hair, fem, hairy), 'skin', HEAD).cyl(fem ? .03 : .036, fem ? .038 : .046, .12, 0, 1.145, -.006, skin, 'skin', { bone: [CHEST, HEAD, 1.18, 1.24], seg: sg(14) });
     const iris = ['#4a2a12', '#3a2010', '#2c5a78', '#3d6a4a', '#5a3a18'][(look.skin * 3 + look.hair.charCodeAt(3)) % 5], hairs = mul(look.hair, dimmer(look.hair));
