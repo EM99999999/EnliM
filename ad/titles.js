@@ -20,7 +20,7 @@ const COL = { pink: ['#ff2a68', '#ffe6ec'], amber: ['#ff9d1c', '#fff2d8', 1], ic
     for (const k of ['shadow', 'light', 'face']) fs.writeFileSync(path.join(out, `${name}-${k}.png`), Buffer.from(r[k].split(',')[1], 'base64')); return { name, w: r.w, h: r.h, y: r.y };
   };
   let i = 0; for (const t of PLAN.WORDS) {
-    draw.col = t.col; const word = tall && t.cut || t.big, o = { on: t.on, off: t.off, city: t.city || 0, frames: [] };
+    draw.col = t.col; const word = tall && t.cut || t.big, o = { on: t.on, off: t.off, city: t.city || 0, hi: t.hi || 0, frames: [] };
     if (t.from) for (let k = 0; k <= 22; k++) { const u = 1 - Math.pow(1 - k / 22, 3); o.frames.push(await draw(`t${i}-${k}`, word, 'Club worth $' + Math.round(t.from + (t.to - t.from) * u).toLocaleString('en-US'))); } else o.frames.push(await draw(`t${i}`, word, t.small)); list.push(o); i++;
   }
   fs.writeFileSync(path.join(out, 'words.json'), JSON.stringify({ W, H, tall, len: PLAN.LEN, cut: PLAN.CUT, words: list })); await b.close(); console.log(`${list.length} titles, ${W}x${H}`);

@@ -18,7 +18,7 @@ def title(w, k):
 def put(img, w, f):
     """The words flicker on like a neon tube, jump a little on the beat and grow slowly"""
     t = f - w['on']; q = w['frames'][min(t, len(w['frames']) - 1)]; on = [1, .3, 1, .55, 1][min(t, 4)]; z = 1 + .15 * np.exp(-t / 2.0) + .0011 * t; hot = .85 + .9 * np.exp(-t / 3.5) + .25 * np.exp(-(f % 14) / 4)
-    sh, li, fa, al = title(w, t); h, wd = sh.shape[:2]; cy = H * (.70 if tall else .80); x0, y0 = W / 2 - z * wd / 2, cy - z * q['y']; X0, Y0 = max(0, int(x0)), max(0, int(y0)); X1, Y1 = min(W, int(x0 + z * wd) + 1), min(H, int(y0 + z * h) + 1)
+    sh, li, fa, al = title(w, t); h, wd = sh.shape[:2]; cy = H * ((w.get('hi') or .27) if tall else .80); x0, y0 = W / 2 - z * wd / 2, cy - z * q['y']; X0, Y0 = max(0, int(x0)), max(0, int(y0)); X1, Y1 = min(W, int(x0 + z * wd) + 1), min(H, int(y0 + z * h) + 1)
     M = np.float32([[z, 0, x0 - X0], [0, z, y0 - Y0]]); warp = lambda a: cv2.warpAffine(a, M, (X1 - X0, Y1 - Y0), flags=cv2.INTER_LINEAR).reshape(Y1 - Y0, X1 - X0, -1)
     r = img[Y0:Y1, X0:X1].astype(np.float32) / 255; r *= 1 - .72 * warp(sh); g = warp(li) * hot * on; r = 1 - (1 - r) * np.clip(1 - g, 0, 1); k = .12 + .88 * on; a = warp(al) * k; r = r * (1 - a) + warp(fa) * k; img[Y0:Y1, X0:X1] = np.clip(r * 255 + .5, 0, 255).astype(np.uint8)
 rng = np.random.default_rng(3); tiles = []
