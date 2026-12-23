@@ -198,11 +198,35 @@
     const it = ITEMS[id], b = new Builder(); M[id](b, { A: '#ff1f3d', B: '#2f6bff', bar: 3, sound: 3, dance: 1, ...u }); const m = b.build(mat); m.geometry.translate(-it.w / 2, 0, -it.d / 2);
     const g = new T.Group(); g.add(m); return g;
   }
+  // ---------- street ----------
+  function car(color) {
+    const b = new Builder(), R = (rings, c, f, seg = 20) => b.add(loft(rings.map(([z, hw, hh, y]) => [z, hw, hh, 0, -y]), seg, .5).rotateX(Math.PI / 2).scale(1, 1, 1), c, f);
+    R([[-1.86, .5, .1, .46], [-1.8, .68, .17, .46], [-1.2, .76, .24, .46], [0, .78, .24, .44], [1.1, .77, .22, .43], [1.72, .68, .16, .41], [1.86, .5, .09, .39]], color, [.6, .28, 0]);
+    R([[-1.45, .5, .03, .7], [-.95, .58, .17, .78], [-.3, .6, .24, .8], [.35, .58, .2, .78], [1.0, .5, .03, .66]], '#07080b', [.4, .08, 0]);
+    for (const x of [-.72, .72]) for (const z of [-1.15, 1.18]) b.cyl(.27, .27, .16, x, .19, z, '#08080a', 'matte', { rz: Math.PI / 2, seg: 18 }).cyl(.16, .16, .18, x, .18, z, '#5a5d66', 'steel', { rz: Math.PI / 2, seg: 10 });
+    for (const x of [-.48, .48]) b.box(.26, .05, .05, x, .43, 1.77, '#eaf2ff', 'hot').box(.3, .04, .05, x, .48, -1.8, '#ff1020', 'hot'); return b.geometry();
+  }
+
+  // ---------- 3D icons for the menus ----------
+  const ICONS = {
+    expand(b) { b.box(2, .12, 2, 0, 0, 0, '#5a5470', 'satin').box(2, 1.0, .1, 0, .1, -.95, '#8b829f', 'satin').box(.1, 1.0, 2, -.95, .1, 0, '#6f6787', 'satin').box(2, .04, .06, 0, 1.18, -.92, '#ff2440', 'glow').box(.06, .04, 2, -.92, 1.18, 0, '#3f86ff', 'glow'); for (const r of [0, 1]) { const g = new T.ExtrudeGeometry(new T.Shape([[-.17, 0], [-.17, .55], [-.46, .55], [0, 1.15], [.46, .55], [.17, .55], [.17, 0]].map(p => new T.Vector2(...p))), { depth: .12, bevelEnabled: false }); g.rotateX(Math.PI / 2).rotateY(r ? Math.PI / 2 : 0).translate(r ? .45 : 0, .34, r ? 0 : .45); b.add(g, '#ffc94f', [.3, .35, .4]); } },
+    up(b) { for (const y of [0, .62]) { const g = new T.ExtrudeGeometry(new T.Shape([[-.8, 0], [0, .72], [.8, 0], [.8, .42], [0, 1.14], [-.8, .42]].map(p => new T.Vector2(...p))), { depth: .26, bevelEnabled: true, bevelSize: .04, bevelThickness: .04, bevelSegments: 2 }); b.add(g.translate(0, y, 0), y ? '#ff2f4a' : '#e3b458', [.5, .3, y ? .3 : .12]); } },
+    star(b) { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? .46 : 1; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } s.closePath(); b.add(new T.ExtrudeGeometry(s, { depth: .18, bevelEnabled: true, bevelSize: .1, bevelThickness: .16, bevelSegments: 3 }), '#f0b840', [.75, .26, .12]); },
+    vinyl(b) { b.cyl(1, 1, .05, 0, 0, 0, '#35313f', [.5, .25, 0], { rx: 1.2, seg: 48 }); for (const r of [.5, .64, .78, .9]) b.ring(r, .008, 0, .025 + .012, .026, '#8a8598', 'steel', { rx: 1.2 - Math.PI / 2, seg: 48 }); b.cyl(.36, .36, .07, 0, -.01, 0, '#ff2440', [0, .4, .5], { rx: 1.2, seg: 32 }).cyl(.05, .05, .1, 0, -.025, 0, '#f3efe9', 'gloss', { rx: 1.2 }); },
+    promo(b) { b.add(new T.CylinderGeometry(.72, .2, 1.15, 28, 1, true).rotateZ(-Math.PI / 2).translate(.45, .1, 0), '#e8e3da', 'satin').add(new T.CylinderGeometry(.2, .72, 1.12, 28, 1).rotateZ(Math.PI / 2).scale(1, .96, .96).translate(.43, .1, 0), '#7d1022', 'satin').ring(.72, .06, 1.03, .1, 0, '#ff2440', [.2, .3, .35], { ry: Math.PI / 2 }).cyl(.24, .24, .4, -.3, -.1, 0, '#26242e', 'satin', { rz: Math.PI / 2 }).box(.18, .6, .2, -.12, -.62, 0, '#26242e', 'satin', { rz: -.2 }); },
+    cash(b) { for (const [x, y, z, r] of [[0, 0, 0, .1], [.06, .3, .02, -.08], [-.03, .6, 0, .16]]) { b.box(1.7, .26, .8, x, y, z, '#4f8a55', 'matte', { ry: r }).box(1.62, .27, .72, x, y, z, '#8fc48c', 'matte', { ry: r }).box(.36, .275, .82, x, y, z, '#e3c07a', 'satin', { ry: r }); } b.cyl(.2, .2, .012, .42, .865, .02, '#4f8a55', 'matte'); },
+    drink(b) { b.loft([[0, .4, .4], [.04, .4, .4], [.07, .05, .05], [.7, .04, .04], [.78, .1, .1], [1.35, .66, .66], [1.37, .66, .66]], '#dfe6f2', [.1, .08, .12], { seg: 28 }).loft([[.84, .13, .13], [1.3, .6, .6], [1.31, .58, .58]], '#ff2f5a', [0, .2, .9], { seg: 28 }).ball(.1, .1, .1, .3, 1.42, .2, '#4f7a30', 'gloss').cyl(.015, .015, 1, .22, .95, .15, '#e3c07a', 'brass', { rz: .6 }); },
+    gem(b) { const g = new T.CylinderGeometry(.62, 1, .42, 8).toNonIndexed(), h = new T.CylinderGeometry(1, .01, 1.05, 8).toNonIndexed(); g.computeVertexNormals(); h.computeVertexNormals(); b.add(g.translate(0, .21, 0), '#7fd4ff', [.35, .08, .3]).add(h.translate(0, -.525, 0), '#2f8fe0', [.35, .08, .3]); },
+    flame(b) { b.loft([[0, .3, .28], [.25, .58, .5], [.6, .62, .5, -.04], [.95, .42, .36, .06], [1.35, .2, .18, -.06], [1.75, .02, .02, .1]], '#ff4a1c', [0, .4, .75], { seg: 20 }).loft([[.02, .2, .2, 0, .3], [.3, .34, .3, 0, .3], [.62, .24, .2, 0, .32], [1.0, .02, .02, .04, .3]], '#ffc23a', [0, .4, 1], { seg: 16 }); },
+    goal(b) { b.loft([[0, .5, .5], [.12, .5, .5], [.16, .34, .34], [.3, .12, .12], [.55, .1, .1], [.7, .3, .3], [.95, .58, .58], [1.45, .7, .7], [1.6, .74, .74]], '#f0b840', 'brass', { seg: 32 }).cyl(.66, .66, .02, 0, 1.585, 0, '#7a5418', 'satin', { seg: 32 }); for (const s of [-1, 1]) b.add(new T.TorusGeometry(.32, .06, 8, 20, Math.PI).rotateZ(-s * Math.PI / 2).translate(s * .62, 1.15, 0), '#f0b840', 'brass'); },
+    friends(b) { b.box(1.5, 2.1, .12, 0, 0, -.1, '#1b1922', 'satin').box(1.7, .1, .16, 0, 2.1, -.1, '#ff2440', 'glow').box(.1, 2.2, .16, -.8, 0, -.1, '#ff2440', 'glow').box(.1, 2.2, .16, .8, 0, -.1, '#ff2440', 'glow').box(1.3, .02, 1.3, 0, 0, .7, '#7d1022', 'velvet'); for (const s of [-1, 1]) b.cyl(.16, .18, .05, s * .95, 0, 1, '#e3b458', 'brass').cyl(.035, .035, .95, s * .95, 0, 1, '#e3b458', 'brass').ball(.08, .08, .08, s * .95, 1, 1, '#e3b458', 'brass'); },
+  };
+  const iconModel = n => { const b = new Builder(); ICONS[n](b); const g = new T.Group(); g.add(b.build()); return g; };
   // A few soft boxes and coloured strips for metal and marble to reflect.
   function environment(renderer, A, B) {
     const s = new T.Scene(), put = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).convertSRGBToLinear().multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
     s.background = new T.Color('#050508'); put('#ffffff', 5, 3, 1, 2, 8, 3); put(A, 9, 1.2, 9, 8, 2, -3); put(B, 9, 1.2, 9, -3, 2, 8); put('#ffb066', 5, 4, 1, -8, 2, -2); put('#ffffff', 2.5, 1, 4, 6, 3, 6);
     const p = new T.PMREMGenerator(renderer), t = p.fromScene(s, .02).texture; p.dispose(); s.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); return t;
   }
-  root.Models = { Builder, person, pose, furniture, material, environment, RIM, SOLID, GLASS, FR };
+  root.Models = { Builder, person, pose, furniture, material, environment, car, iconModel, ICONS: Object.keys(ICONS), RIM, SOLID, GLASS, FR };
 })(this);

@@ -47,3 +47,15 @@ test('saves from the first version still load', () => {
   const s = new Sim({ v: 1, cash: 900, level: 4, avatar: { skin: 2, hair: '#2ec4b6', hs: 'afro', top: '#ff5a5f', bot: '#1c1420', acc: 'bow' }, wall: 2, floor: 3, items: [{ itemID: 'flamingo', gridX: 4, gridY: 4, rotation: 0 }, { itemID: 'ball', gridX: 5, gridY: 5, rotation: 0 }] });
   assert.equal(s.items.length, 2); assert.equal(s.avatar.hs, 'afro'); assert.ok(D.HAIRC.includes(s.avatar.hair)); assert.equal(s.avatar.acc, ''); run(s, 5);
 });
+test('tips: one tap collects floor and jar, old tips go to the jar', () => {
+  const s = new Sim(null, { rng: seeded(2) }); s.coins.push({ id: 1, x: 5, y: 5, v: 7, t: 24.9 }, { id: 2, x: 5, y: 5, v: 5, t: 0 }); s.tick();
+  assert.equal(s.tips, 7); const c = s.cash; assert.equal(s.collectAll(), s.cash - c); assert.ok(s.cash - c >= 12); assert.equal(s.tipTotal, 0); assert.equal(s.collectAll(), 0);
+});
+test('owner can serve a waiting guest once, and the bartender moves on', () => {
+  const s = new Sim(null, { rng: seeded(7) }); let g; for (let i = 0; i < 4000 && !g; i++) { s.step(.05); g = s.guests.find(x => x.state === 'waitDrink'); }
+  const n = s.stock; assert.ok(s.serveNow(g.id)); assert.equal(s.stock, n - 1); assert.ok(!s.serveNow(g.id)); assert.ok(!s.tickets.some(t => t.guest === g)); assert.ok(!s.staff.some(m => m.ticket && m.ticket.guest === g)); run(s, 30);
+});
+test('goals latch, pay once and continue; promo has a cooldown', () => {
+  const s = new Sim(null, { rng: seeded(4) }); assert.equal(s.claimGoal(), 0); s.stats.tips = 50; s.checkGoal(); const c = s.cash; assert.ok(s.claimGoal() > 0); assert.ok(s.cash > c); assert.equal(s.goal, 1); assert.equal(s.claimGoal(), 0);
+  assert.ok(s.promote()); assert.ok(!s.promote()); assert.equal(new Sim(JSON.parse(JSON.stringify(s))).goal, 1);
+});

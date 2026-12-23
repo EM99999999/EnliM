@@ -12,4 +12,6 @@ A 3D nightclub management game for the browser. Open `index.html` to play; there
 | `js/audio.js` | Generated music loops, one per genre |
 | `js/ui.js` | Panels, input, saving, club codes and visits |
 
+The screen: full-screen club, status and "next step" cards at the top, tips button and drink tank near the thumb, six-button dock at the bottom. Goals live in `GOALS` in `js/data.js`.
+
 The simulation has no graphics code, so it can be tested on its own: `node --test test/sim.test.js`

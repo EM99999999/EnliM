@@ -70,6 +70,26 @@
   const FITS = ['jacket', 'shirt', 'dress'];
   const ACCS = ['', 'shades', 'hat', 'chain', 'earrings'];
   const COLORS = ['#121116', '#34343b', '#e9e4da', '#7d1022', '#b8182f', '#10233f', '#0f3a30', '#b18a4a', '#8d929b', '#4a3327'];
-  const D = { ITEMS, SIZES, DRINKS, UPGRADES, ROLES, GENRES, TRACKS, STARS, CITIES, WALLS, FLOORS, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, MAX: 20, DOOR_X: 1 };
+  // Hype tiers: name, minimum hype, tip multiplier
+  const HYPE = [['Quiet', 0, 1], ['Warm', 25, 1.5], ['Hot', 50, 2], ['On fire', 80, 3]];
+  // The "next step" card. p = progress 0..1, go = what the button does.
+  const GOALS = [
+    { t: 'Collect $20 in tips', s: 'Tap Tips, or the cash on the floor', r: 60, p: s => s.stats.tips / 20, go: ['tips'] },
+    { t: 'Build a restroom', s: 'Guests stay longer when they can go', r: 200, p: s => +s.has('wc'), go: ['pick', 'wc'] },
+    { t: 'Refill the bar', s: 'Tap the drink tank any time', r: 50, p: s => s.stats.refills, go: ['restock'] },
+    { t: 'Get the crowd hot', s: 'Play the music most guests want', r: 100, p: s => s.hype / 50, go: ['open', 'music'] },
+    { t: 'Add cocktails to the menu', s: 'Better drinks sell for more', r: 120, p: s => s.upg.bar - 1, go: ['open', 'up'] },
+    { t: 'Promote your club', s: 'Fill the room for a minute', r: 100, p: s => s.stats.promos, go: ['promo'] },
+    { t: 'Hire a second bartender', s: 'Nobody likes waiting for a drink', r: 200, p: s => s.count('bartender') / 2, go: ['open', 'staff'] },
+    { t: 'Expand to a bigger room', s: 'More space, more guests, more sales', r: 300, p: s => s.room, go: ['open', 'expand'] },
+    { t: 'Reach 250 luxury', s: 'Decor brings bigger spenders', r: 250, p: s => s.luxury / 250, go: ['open', 'build'] },
+    { t: 'Book a look-alike', s: 'Your popularity climbs while they are in', r: 300, p: s => s.stats.stars, go: ['open', 'stars'] },
+    { t: 'Hire a bouncer', s: 'No more troublemakers', r: 300, p: s => s.count('bouncer'), go: ['open', 'staff'] },
+    { t: 'Upgrade the dance floor to level 3', s: 'More and bigger tips', r: 400, p: s => (s.upg.dance - 1) / 2, go: ['open', 'up'] },
+    { t: 'Become a big club', s: 'Room for 38 guests', r: 800, p: s => s.room / 2, go: ['open', 'expand'] },
+    { t: 'Open a VIP lounge', s: 'VIPs only buy the best drinks', r: 1200, p: s => +s.has('vip'), go: ['pick', 'vip'] },
+    { t: 'Become a mega club', s: 'The biggest room there is', r: 2500, p: s => s.room / 3, go: ['open', 'expand'] },
+  ];
+  const D = { HYPE, GOALS, ITEMS, SIZES, DRINKS, UPGRADES, ROLES, GENRES, TRACKS, STARS, CITIES, WALLS, FLOORS, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, MAX: 20, DOOR_X: 1 };
   if (typeof module !== 'undefined') module.exports = D; else root.D = D;
 })(this);
