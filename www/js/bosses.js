@@ -48,12 +48,26 @@ export const ACTS = {
     // behind the shield, straight at you. The ice breaks open where he stops
     bash(g, b, c) { b.tl = .75 * c.F; b.pose = 'shield'; dash(g, b, c, Math.min(12, c.q + 3.4), { w: 2.4, v: 30, rest: .3, on: () => g.trap(.6, 'Stunned', '#bfe6ff'), end: () => { const x = b.x + Math.sin(b.f) * 1.2, z = b.z + Math.cos(b.f) * 1.2; g.blast(x, z, 'ice', 3.4); c.S.round(x, z, 2, 1.1); g.shake = .7; } }); },
     // rings of ice, one after the other, going out from him
-    nova(g, b, c) { const x = b.x, z = b.z, R = [3, 5.9, 8.8, 11.6].slice(0, c.rage ? 4 : 3), st = .46; b.tl = .9 * c.F; b.al = R.length * st; b.pose = 'slam'; R.forEach((r, i) => c.Z({ x, z, r, hole: i ? R[i - 1] : 0, dl: b.tl + i * st, on: () => g.chill(1.6), fn: () => { c.S.round(x, z, r - 1.4, 1.2 + i * .1); if (!i) c.S.round(x, z, .9, .9); g.blast(x, z, 'ice', r); g.shake = Math.max(g.shake, .5); } })); },
+    nova(g, b, c) { const x = b.x, z = b.z, R = [3, 5.9, 8.8, 11.6].slice(0, c.rage ? 4 : 3), st = .46; b.tl = .9 * c.F; b.al = R.length * st; b.pose = 'slam'; const T = b.tl; R.forEach((r, i) => c.at(i * st, () => c.Z({ x, z, r, hole: i ? R[i - 1] : 0, dl: T, on: () => g.chill(1.6), fn: () => { c.S.round(x, z, r - 1.4, 1.2 + i * .1); if (!i) c.S.round(x, z, .9, .9); g.blast(x, z, 'ice', r); g.shake = Math.max(g.shake, .5); } }))); },
     guards(g, b, c) { b.tl = .8 * c.F; b.al = .8; b.pose = 'cast'; b.act = () => { c.S.round(b.x, b.z, 3.4, 1); kids(g, b, 'iceguard', c.rage ? 5 : 3, 3.4); kids(g, b, 'icespear', c.rage ? 3 : 2, 5.2); g.shake = .5; }; },
     // angry
     shards(g, b, c) { b.tl = .6; b.al = 1.6; b.pose = 'throw'; b.track = 5; for (let j = 0; j < 4; j++) c.at(b.tl + j * .38, () => { const a = Math.atan2(c.p.x - b.x, c.p.z - b.z), n = j % 2 ? 8 : 7; b.f = a; for (let i = 0; i < n; i++) { const w = a + (i - (n - 1) / 2) * .21; c.S.shoot(b.x + Math.sin(w) * 1.7, b.z + Math.cos(w) * 1.7, w, 11.5, b.dmg * .6, 'ice', { big: 1.2 }); } g.sfx('swing'); }); },
     blizzard(g, b, c) { b.tl = .9; b.al = .8; b.pose = 'cast'; b.act = () => { for (let i = 0; i < 3; i++) { const a = c.a + i * TAU / 3; c.S.wind(b.x + Math.sin(a) * 2.4, b.z + Math.cos(a) * 2.4, { v: 3.2 + i * .6, d: 8, s: 1.15, dmg: b.dmg * .75, c: ['#8fd0ff', '#ffffff'] }); } c.S.field(c.p.x, c.p.z, 5, 'frost', 8, { v: 1.7 }); g.sfx('evolve'); }; },
     slam(g, b, c) { const i = again(b, 'slam', 3), [x, z] = c.lead(.4), T = .55, R = 3.1; b.tl = i ? .45 : .75; b.pose = 'crouch'; c.Z({ x, z, r: R, dl: b.tl + T, on: () => g.chill(1.4), fn: () => { g.blast(x, z, 'ice', R); c.S.round(x, z, 1.9, 1.2); g.shake = .8; for (let k = 0; k < 6; k++) { const a = c.a + k * TAU / 6; c.free({ x, z, ang: a, len: 9, w: 1.2, dl: .55, on: () => g.chill(1), fn: () => c.S.row(x, z, a, 9, 1.05) }); } } }); leap(g, b, c, x, z, T, 5); },
+  },
+  shogun: {
+    // three swings of the burning sword, and each one sends its fire across the court
+    slash(g, b, c) { const n = c.rage ? 4 : 3; b.tl = .6 * c.F; b.al = n * .42; b.pose = 'sweep'; b.track = 6; for (let j = 0; j < n; j++) c.at(b.tl + j * .42, () => { const a = Math.atan2(c.p.x - b.x, c.p.z - b.z), m = j % 2 ? 2 : 1; b.f = a; b.swing = g.time; g.fx.arc(b.x, b.z, a, { arc: 2.6, r0: 1.4, r1: 4.2, col: '#ff7a1a', d: .28, dir: j % 2 ? -1 : 1 }); for (let i = 0; i < m; i++) { const w = a + (m > 1 ? (i ? .3 : -.3) : 0); c.S.shoot(b.x + Math.sin(w) * 1.8, b.z + Math.cos(w) * 1.8, w, 12.5, b.dmg * .8, 'slash', { big: 1.25, t: 2.2 }); } g.sfx('swing'); g.sfx('zap'); }); },
+    // burning rocks. Every third one falls where you are running to
+    meteor(g, b, c) { const n = c.rage ? 14 : 10; b.tl = .8 * c.F; b.al = 1.1; b.pose = 'cast'; g.sfx('evolve'); for (let i = 0; i < n; i++) c.at(.2 + i * .19, () => { const a = Math.random() * TAU, o = rnd(2, 6), [px, pz] = c.lead(.6), x = i % 3 ? c.p.x + Math.sin(a) * o : px, z = i % 3 ? c.p.z + Math.cos(a) * o : pz, dl = 1.05; c.free({ x, z, r: 1.95, dl, fn: () => { g.blast(x, z, 'rock', 1.95); c.S.field(x, z, 1.7, 'fire', 3.6, { dmg: b.dmg }); g.shake = Math.max(g.shake, .4); } }); c.S.fall(x, z, dl, 'meteor', 1.15); }); },
+    // fire all round him: he walks faster, burns what is near and leaves burning ground behind
+    aura(g, b, c) { b.tl = .8 * c.F; b.al = .45; b.pose = 'roar'; c.Z({ x: b.x, z: b.z, r: 3.7, dl: b.tl, fn: () => { g.blast(b.x, b.z, 'fire', 3.7); c.S.round(b.x, b.z, 2.6, 1); g.shake = .6; } }); const D = c.rage ? 7.5 : 5.5; b.act = () => { b.aura = D; b.cd = 0; }; for (let i = 1; i < D / .42; i++) c.at(b.tl + i * .42, () => { if (b.aura > 0 && b.sp) c.S.field(b.x, b.z, 1.25, 'fire', 2.2, { dmg: b.dmg }); }); },
+    knights(g, b, c) { b.tl = .8 * c.F; b.al = .8; b.pose = 'slam'; b.act = () => { c.S.round(b.x, b.z, 3.4, 1); kids(g, b, 'hellknight', c.rage ? 4 : 3, 3.6); kids(g, b, 'cultist', c.rage ? 4 : 2, 5.4); g.shake = .6; }; },
+    // angry
+    hellfire(g, b, c) { b.tl = .7; b.al = 2.1; b.pose = 'cast'; const n = 9, o = Math.random() * TAU; for (let j = 0; j < 7; j++) c.at(b.tl + j * .29, () => { for (let i = 0; i < n; i++) { const w = o + i / n * TAU + j * .21; c.S.shoot(b.x + Math.sin(w) * 1.5, b.z + Math.cos(w) * 1.5, w, 7.6, b.dmg * .6, 'fire', { big: 1.3 }); } if (j % 2 < 1) g.sfx('zap'); }); },
+    charge(g, b, c) { b.tl = again(b, 'charge', 3) ? .45 : .8; b.pose = 'shield'; dash(g, b, c, Math.min(13, c.q + 5), { w: 2.1, v: 36, rest: .12, trail: 'fire', burn: 1, end: () => { g.blast(b.x, b.z, 'fire', 2.6); g.shake = .6; } }); },
+    // the ground bursts from the edge to the middle: stay close, then step out over the cold ring
+    inferno(g, b, c) { const x = b.x, z = b.z, R = [12, 9.2, 6.4, 3.6], st = .62; b.tl = 1; b.al = R.length * st; b.pose = 'slam'; const T = b.tl; R.forEach((r, i) => c.at(i * st, () => c.Z({ x, z, r, hole: R[i + 1] || 0, dl: T, fn: () => { c.S.round(x, z, r - 1.4, 1.25); if (!R[i + 1]) c.S.round(x, z, .8, 1); g.blast(x, z, 'fire', r); g.shake = Math.max(g.shake, .6); } }))); },
   },
 };
 
@@ -75,7 +89,7 @@ const POSE = {
 // kind: its look in foes.js. scale: how big. greet: what it does when it arrives
 export const BODY = {
   fox: { kind: 'nine', stand: 'beast', scale: 3, tall: 5.4 }, spider: { kind: 'queen', stand: 'crawler', scale: 2.35, tall: 4.6, greet: 'rear', ghost: -.9 },
-  skeleton: { kind: 'gasha', stand: 'fighter', scale: 2.55, tall: 5.6, greet: 'roar' },
+  skeleton: { kind: 'gasha', stand: 'fighter', scale: 2.55, tall: 5.6, greet: 'roar' }, shogun: { kind: 'kuro', stand: 'fighter', scale: 2.6, tall: 5.8, greet: 'raise', ghost: .7 },
 };
 export class Body {
   constructor(g, id, d) { this.K = new Kind(g.scene, d.kind); this.c = this.K.c; this.d = d; this.pose = POSE[d.stand]; }
@@ -85,7 +99,9 @@ export class Body {
     const P = this.pose(g, b, { up, hit, w: b.w, st: b.st, T1, k: b.k, act, dt }), S = this.d.scale, y = b.y + P.y * (S / 2.5) - (1 - rise) * (this.d.tall || 5), fl = b.hp > 0 ? b.fl * .32 + (rise < 1 ? (1 - rise) * .8 : 0) : 0, K = this.K, put = (x, z, f, gn, fl2 = fl) => K.put(g, x, y, z, f, S, P.ph || 0, fl2, 0, gn, P.rx || 0, P.rz || 0, P.a, P.b, P.u, P.l, P.sy || 1, P.tail);
     if (!(gone >= 1)) put(b.x, b.z, P.f, gone); for (const q of b.trail) { q.t += dt; if (q.t < .34) put(q.x, q.z, q.f, -(.4 + q.t * 1.5), this.d.ghost ?? -1.1); } b.trail = b.trail.filter(q => q.t < .34); if (P.y2 !== undefined) b.high = P.y2;
     for (const c of b.clones || []) if (c.t > 0) put(c.x, c.z, Math.atan2(g.p.x - c.x, g.p.z - c.z), Math.max(.22, 1 - c.born * 2), .12);
-    this.more?.(g, b, dt); for (const q of b.whips) { q.t += dt; const k = q.t / q.d, e = k < .22 ? k / .22 : k > .6 ? 1 - (k - .6) / .4 : 1; if (k < 1) this.whip(g, b, q, Math.max(.05, e)); } b.whips = b.whips.filter(q => q.t < q.d);
+    // a ring of flames while it burns
+    if (b.aura > 0 && !(gone >= 1)) { const k = Math.min(1, b.aura * 2), M = g.fx.world.moving, F = g.stage.look.fire; for (let i = 0; i < 11; i++) { const w = i / 11 * TAU + T1 * 1.7, r = b.r + 1 + Math.sin(T1 * 3 + i * 2) * .15; M.push([b.x + Math.sin(w) * r, .15, b.z + Math.cos(w) * r, (1.05 + (i % 2) * .4) * k, F[0], F[1]]); } }
+    for (const q of b.whips) { q.t += dt; const k = q.t / q.d, e = k < .22 ? k / .22 : k > .6 ? 1 - (k - .6) / .4 : 1; if (k < 1) this.whip(g, b, q, Math.max(.05, e)); } b.whips = b.whips.filter(q => q.t < q.d);
   }
   // one tail, long and straight, for a moment
   whip(g, b, q, e) { const i = this.K.L.m.findIndex(d => d.tails), s = 4.4; if (i >= 0) this.c[i].add(b.x + Math.sin(q.a) * .8, .75, b.z + Math.cos(q.a) * .8, q.a, s, g.time * 9, .1, 0, 0, 1.5, 0, q.L / s * e * .98); }

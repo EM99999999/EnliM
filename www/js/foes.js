@@ -1,10 +1,10 @@
 // The enemies: what each one is made of, how it moves and what it does. Their numbers are in data.js.
 import * as T from 'three';
-import { Cast, Crowd, at, withDetail, weapon, MODELS, G, mir } from './actors.js';
+import { Cast, Crowd, at, jointAt, withDetail, weapon, MODELS, G, mir } from './actors.js';
 import { foxfire, eyes } from './spells.js';
 import * as D from './data.js';
 
-const _q = new T.Quaternion(), _q2 = new T.Quaternion(), _e = new T.Euler(), _v = new T.Vector3(), TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), ease = k => 1 - (1 - k) ** 3;
+const _q = new T.Quaternion(), _q2 = new T.Quaternion(), _e = new T.Euler(), _v = new T.Vector3(), _w = new T.Vector3(), TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), ease = k => 1 - (1 - k) ** 3;
 
 /* a fat tail that waves along its length. White at the root, coloured and shining at the tip */
 export function tails() {
@@ -75,6 +75,36 @@ Object.assign(LOOKS, {
   icegolem: { m: [['igolem', { gait: walkers.igolem, lit: 3, hi: true, tone: [0, 1.2, .78, 1] }], { parts: golemice }], move: 'march', sway: .1, max: 24 },
   gasha: { m: [{ cast: [{ name: 'gasha', hi: true, lit: 3, tone: [0, .92, 1.75, 1], tint: '#dfe8ff' }], hold: () => withDetail(1, icegear) }], max: 5 },
 });
+/* ---------- the burning castle ---------- */
+const COAL = [.55, .35, 0], LAVA = [.4, 0, 1.8], HEAT = [.4, 0, 3.4];
+// a shield with a point at the bottom. rows: [how big, how far out] from the rim to the middle
+const EDGE = [[0, .56], [.2, .5], [.4, .58], [.44, .28], [.41, 0], [.31, -.33], [.16, -.62], [0, -.84]], kite = rows => { const O = [...EDGE, ...EDGE.slice(1, -1).reverse().map(([x, y]) => [-x, y])], n = O.length, P = [], I = []; rows.forEach(([k, z]) => O.forEach(([x, y]) => P.push(x * k, y * k - (1 - k) * .06, z + (1 - Math.abs(x) / .44) * .1))); for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; I.push(a, b, a + n, b, b + n, a + n); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); const f = g.toNonIndexed(); f.computeVertexNormals(); return f; };
+const hands = c => [-1, 1].flatMap(s => carry([[G.ball(.062, 8, 6), c, [.7, 0, 0]], [G.ball(.05, 6, 5), c, [.7, 0, 0], null, [0, -.02, .06]]], [.41 * s, .83, .06], 0, .2 * s, 1.42)), hood = (c, k = 1) => [[G.ball(.15, 10, 8), '#0a0508', [.9, 0, 0], null, [0, 1.655, .02], , [.95, 1.15, .8]], ...eyes(c, .055, 1.665, .135, .033 * k)];
+const pike = () => [[G.tube(.02, .024, 1.75, 7), '#2a1a1e', WOOD, null, [0, 0, .25], F], [G.tube(.036, .03, .12, 7), '#8a5a2a', [.4, .8, .05], null, [0, 0, 1.08], F], [G.blade(.5, .16, .03, 0), '#ff6a1a', LAVA, null, [0, 0, 1.1], F], [G.blade(.38, .07, .04, 0), '#ffd27a', HEAT, null, [0, 0, 1.13], F], ...[1, -1].map(q => [G.horn(.24, .03, 1.1, 6), '#3a2a30', COAL, null, [0, .03 * q, 1.06], q > 0 ? [.5, 0, 0] : [.5, 0, 3.142], , 0, 0, '#ff8a3a'])];
+const firestaff = () => [[G.tube(.022, .03, 1.7, 7), '#2a1a1e', WOOD, null, [0, 0, .1], F], [G.ball(.075, 8, 6), '#ffb040', HEAT, null, [0, 0, 1.03]], ...[0, 1, 2].map(i => [G.horn(.3, .034, 1.5, 6), '#4a3038', COAL, null, [Math.sin(i * 2.094) * .05, Math.cos(i * 2.094) * .05, .93], [.75, 0, -i * 2.094], , 0, 0, '#ff8a3a'])];
+const skullmask = () => [[G.ball(.092, 10, 8), '#e6d8c4', [.6, 0, .05], null, [0, 1.665, .10], , [.95, 1.12, .7]], [G.cone(.045, .13, 6), '#e6d8c4', [.6, 0, .05], null, [0, 1.60, .165], [2.35, 0, 0], [1.1, 1, .8]], ...mir(s => [[G.ball(.026, 7, 5), '#140608', [.8, 0, 0], null, [.036 * s, 1.685, .152], [0, 0, .3 * s], [1.2, .8, .6]], [G.ball(.013, 6, 4), '#ffb040', [.4, 0, 6], null, [.036 * s, 1.685, .166]]])];
+// a little devil of embers: a round glowing head with horns, hands and feet of coal
+const ember = () => [[ico(.27, 1), '#3a1410', [.7, .1, .1], null, [0, .52, 0], , [1.08, .95, .98], 0, 0, '#a03010'], [G.ball(.255, 12, 9), '#d83408', [.45, 0, .75], null, [0, .505, .045], , [.98, .86, .95]], [G.ball(.15, 10, 7), '#3a1410', [.7, .1, .1], null, [0, .22, 0], , [1.1, 1.1, .9]], [G.ball(.09, 8, 6), '#ffb040', HEAT, null, [0, .23, .07]],
+  ...mir(s => [[G.horn(.3, .055, 1.3, 7), '#2c1512', COAL, null, [.2 * s, .66, 0], [-.1, 0, -1.0 * s], , 0, 0, '#ff9a4a'], [G.horn(.22, .05, .8, 6), '#3a1410', COAL, null, [.13 * s, .28, .03], [.5, 0, -2.0 * s]], [G.ball(.06, 6, 5), '#ff5a14', LAVA, null, [.31 * s, .19, .1]], [G.ball(.075, 7, 5), '#2c1512', COAL, null, [.085 * s, .05, .04], , [1, .7, 1.4]], [G.ball(.062, 8, 6), '#ffd870', [.4, 0, 2.6], null, [.1 * s, .55, .25], [0, 0, .5 * s], [1.3, .75, .5]]]), [G.ball(.1, 9, 6), '#2a0804', [.8, 0, 0], null, [0, .41, .245], , [1.5, .5, .4]], ...[-2, -1, 0, 1, 2].map(i => [G.cone(.02, .07, 4), '#ffc86a', [.4, 0, 1.4], null, [i * .05, .425 - Math.abs(i) * .004, .285], [3.142, 0, 0]])];
+const boulders = () => [[-.52, 1.7, -.08, .36, .1, .6, -.1], [.52, 1.72, -.08, .4, .1, -.6, -.1], [-.3, 1.66, -.26, .5, .12, .3, -.6], [.28, 1.68, -.28, .56, .12, -.25, -.6], [0, 1.55, -.36, .6, .13, 0, -.9], [.14, 1.3, -.36, .4, .1, -.3, -1.2], [-.16, 1.32, -.36, .42, .1, .3, -1.2]].map(([x, y, z, l, r, rz, rx]) => [G.cone(r, l, 5), '#4a1a10', COAL, null, [x - Math.sin(rz) * l * .4, y + l * .32, z + Math.sin(rx) * l * .35], [rx, 0, rz], , 0, 0, '#ff5a14']);
+// Master Kuro: a sword on fire, a shield with a burning eye, horns on the shoulders
+const hellgear = () => { const p = (z, y = 0) => [-.83, 1.47 + y, .02 + z], C = [.64, 1.55, .02], R = [-1.571, 0, 2.55], on = (g, c, s, u = 0, v = 0, w = 0, r = 0, k = 1) => { const m = g.clone(); if (r) m.rotateZ(r); m.translate(u, v, w).scale(.84 * k, .84 * k, .84 * k); return [m, c, s, 'foreL', C, R]; };
+  return [on(kite([[1, -.03], [1.01, .045], [.88, .06], [.86, .035]]), '#8d828c', [.28, .85, .05]), on(kite([[.87, .035], [.6, .05], [.02, .07]]), '#221a21', [.4, .6, 0]), on(kite([[1, -.03], [.02, -.035]]), '#1a1217', COAL), on(new T.OctahedronGeometry(.1, 0), '#ff7a1a', HEAT, 0, .03, .175), on(new T.OctahedronGeometry(.135, 0), '#a08a80', [.3, .85, .05], 0, .03, .14),
+    ...[1, -1].flatMap(s => [on(G.horn(.4, .045, 1.5 * -s, 6).rotateY(1.571), '#ff6a1a', LAVA, .10 * s, .06, .16, -.75 * s), on(G.horn(.32, .032, .8 * s, 6).rotateY(1.571), '#ff6a1a', LAVA, .05 * s, -.10, .15, -2.6 * s)]),
+    [G.tube(.022, .024, .42, 8), '#2a1418', [.8, 0, 0], 'gripR', p(-.06), F], [G.ball(.045, 8, 6), '#ff8a2a', HEAT, 'gripR', p(-.3)], [G.ball(.07, 8, 6), '#ff9a3a', HEAT, 'gripR', p(.17), , [.7, 1, 1]], [G.blade(1.5, .25, .05, 0), '#e8380a', [.4, 0, 1.5], 'gripR', p(.19), F], [G.blade(1.36, .13, .066, 0), '#ff9a2a', [.4, 0, 2.6], 'gripR', p(.2), F], [G.blade(1.1, .05, .08, 0), '#ffe6a0', HEAT, 'gripR', p(.22), F],
+    ...[1, -1].flatMap(q => [[G.horn(.34, .045, 1.2, 7), '#2a2026', [.35, .8, 0], 'gripR', p(.15, .03 * q), q > 0 ? [.35, 0, 0] : [.35, 0, 3.142], , 0, 0, '#c86a2a'], ...[.45, .75, 1.05].map((z, i) => [G.horn(.2 - i * .03, .03, .9, 5), '#ff6a14', LAVA, 'gripR', p(.2 + z, .1 * q), q > 0 ? [.75, 0, 0] : [.75, 0, 3.142]])]),
+    ...mir((s, k) => [[.26, 1.60, -.03, .40, .05, -.35, -.2], [.34, 1.57, .0, .32, .045, -.75, 0], [.2, 1.6, -.1, .28, .04, -.1, -.45]].map(([x, y, z, l, r, rz, rx]) => [G.horn(l, r, .7, 7), '#2a2026', [.35, .7, 0], 'arm' + k, [x * s, y, z], [rx, 1.571 * -s, rz * s], , 0, 0, '#ff7a24']))]; };
+const robed = [.22, -.2, .2, 6.142];
+Object.assign(LOOKS, {
+  cultist: { m: [['cowl', { gait: robed, keep: true, lit: .5, tone: [-.5, .6, 1.6, 1], tint: '#c4b2d8' }], { parts: () => [...hood('#ffa030'), ...hands('#2a1a20'), ...carry(pike(), [-.41, .83, .08], .2, -.18, 1.42)] }], move: 'march', one: 1, raise: .5 },
+  firemage: { m: [['cowl', { gait: robed, keep: true, lit: 1.2, tone: [0, 1.2, 1.25, 1] }], { parts: () => [...hood('#ffd060'), ...skullmask(), ...hands('#e6d8c4'), ...carry(firestaff(), [-.41, .83, .08], -1.15, -.18, 1.42)] }, { fire: [1.72, .48, .42, -.41] }], move: 'march', one: 1, raise: .45, max: 60 },
+  imp: { m: [['imp', { gait: [.2, .78, .7, 3], tone: [0, 1.1, 1.15, 1], lit: 1.7 }]], move: 'hop', flap: 9 },
+  firebat: { m: [['fbat', { gait: [.15, -1, .75, 3], tone: [0, 1.15, 1.25, 1], lit: 2 }]], move: 'fly', y: 1.05, beat: 15 },
+  flameling: { m: [{ parts: ember }, { fire: [.72, -.03, .62] }], move: 'hop' },
+  hellknight: { m: [['hknight', { gait: walkers.iknight, lit: 2.4, tone: [0, 1.05, 1.5, 1] }]], move: 'march', one: 1, raise: .7 },
+  firegolem: { m: [['lgolem', { gait: walkers.igolem, lit: 2.4, hi: true, tone: [0, 1, 1.25, 1] }], { parts: boulders }, { fire: [1.78, .0, .85] }], move: 'march', sway: .1, max: 24 },
+  kuro: { m: [{ cast: [{ name: 'kuro', hi: true, lit: 2.6, tone: [0, 1.05, 1.5, 1] }], hold: () => withDetail(1, hellgear) }, { fire: 1, bone: 12, along: [.5, .82, 1.14, 1.45], size: .34 }], max: 5 },
+});
 const layer = (S, d, max) => {
   if (Array.isArray(d)) return new Crowd(S, null, max, { body: { name: d[0], ...d[1] } }); if (d.tails) { tails(); return new Crowd(S, null, max * d.tails, { body: d.o }); } if (d.parts) return new Crowd(S, d.parts(), max, { shadow: d.shadow !== false }); if (d.cast) return new Cast(S, d.hold?.() || null, max, d.cast); return null;
 };
@@ -83,13 +113,14 @@ export class Kind {
   begin() { for (const c of this.c) c?.begin(); } end() { for (const c of this.c) c?.end(); } dispose() { for (const c of this.c) c?.dispose(); }
   put(g, x, y, z, ry, s, ph, fl, cut, gone, rx = 0, rz = 0, a, b, up, low, sy = 1, tl) {
     this.L.m.forEach((d, i) => { const c = this.c[i];
-      if (d.fire) { if (!cut) { const n = Math.sin(ry), q = Math.cos(ry); g.fx.world.moving.push([x + n * d.fire[1] * s, y + d.fire[0] * s, z + q * d.fire[1] * s, d.fire[2] * s * (1 - gone), ...(d.col || g.stage.look.fire)]); } return; }
+      if (d.bone) { if (cut || gone > .5) return; jointAt(d.bone, a, b, up, _v, _q2); _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')); for (const k of d.along) { _w.set(0, 0, k).applyQuaternion(_q2).add(_v).multiplyScalar(s).applyQuaternion(_q); g.fx.world.moving.push([x + _w.x, y + _w.y - .12 * s, z + _w.z, d.size * s * (1.2 - k * .35), ...(d.col || g.stage.look.fire)]); } return; }
+      if (d.fire) { if (!cut) { const n = Math.sin(ry), q = Math.cos(ry), X = d.fire[3] || 0; g.fx.world.moving.push([x + (n * d.fire[1] + q * X) * s, y + d.fire[0] * s, z + (q * d.fire[1] - n * X) * s, d.fire[2] * s * (1 - gone), ...(d.col || g.stage.look.fire)]); } return; }
       if (d.tails) { if (cut) return; const n = tl?.n ?? d.tails, fan = tl?.fan ?? this.L.fan ?? .6, lift = tl?.lift ?? 0, beat = tl?.beat ?? 1; _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')); _v.set(...d.at).multiplyScalar(s).applyQuaternion(_q); for (let j = 0; j < n; j++) { const w = n > 1 ? j / (n - 1) * 2 - 1 : 0; _q2.setFromEuler(_e.set(-.5 + Math.abs(w) * .16 + lift + Math.sin(g.time * 2.1 * beat + j * 1.3) * .08, 0, -w * fan + Math.sin(g.time * 1.5 * beat + j * 2) * .07, 'ZXY')); _e.setFromQuaternion(_q2.premultiply(_q), 'YXZ'); c.add(x + _v.x + Math.cos(ry) * w * .07 * s, y + _v.y, z + _v.z - Math.sin(ry) * w * .07 * s, _e.y, s * d.size * (1 - Math.abs(w) * .1), g.time * 2.4 + ph * .2 + j * 1.3, fl, 0, gone, _e.x, _e.z); } return; }
       if (d.cast) c.add(x, y, z, ry, s, a, b, up, low, fl, cut, gone, rx, rz); else c.add(x, y, z, ry, s, ph, fl, cut, gone, rx, rz, sy); });
   }
   draw(g, e) {
     const L = this.L, t = e.tell > 0 ? e.tell : 0, wide = e.tellD || .8, k = t ? 1 - t / wide : 0, s = e.size * 1.08, gone = Math.max(0, 1 - e.born * 1.7), fl = e.stun > 0 ? -.75 : e.slowT > 0 && e.slow > .2 ? -.35 : t ? (Math.sin(t * 30) > 0 ? .5 : 0) : Math.max(e.fl, e.elite ? .1 : 0), lu = e.lunge > 0 ? e.lunge * 2 : 0, x = e.x + Math.sin(e.f) * lu, z = e.z + Math.cos(e.f) * lu, up = (e.air > 0 ? Math.sin(e.air / e.airD * Math.PI) * 2.1 : 0) + (e.y || 0), T1 = g.time, m = L.move, hit = e.lunge > 0 ? Math.sin((1 - e.lunge / .25) * 3.1) : 0;
-    if (m === 'hop') { const fly = e.leap ? 1 : 0; return this.put(g, x, up + (fly ? 0 : Math.abs(Math.sin(e.ph)) * .13) - (t ? k * .1 * s : 0), z, e.f, s, e.ph, fl, 0, gone, fly ? -.35 + e.leap.k * .9 : t ? -.16 * k : Math.sin(e.ph) * .1 + hit * .25, 0, 0, 0, 0, 0, t ? 1 - k * .14 : 1); }
+    if (m === 'hop') { const fly = e.leap ? 1 : 0; return this.put(g, x, up + (fly ? 0 : Math.abs(Math.sin(e.ph)) * .13) - (t ? k * .1 * s : 0), z, e.f, s, L.flap ? T1 * L.flap * (fly ? 1.8 : 1) + e.ph : e.ph, fl, 0, gone, fly ? -.35 + e.leap.k * .9 : t ? -.16 * k : Math.sin(e.ph) * .1 + hit * .25, 0, 0, 0, 0, 0, t ? 1 - k * .14 : 1); }
     if (m === 'crawl') { const fly = e.leap ? 1 : 0; return this.put(g, x, up - (t ? k * .08 * s : 0), z, e.f, s, e.ph * 1.4, fl, 0, gone, fly ? -.3 + e.leap.k * .6 : t ? -.22 * k : hit * .3, 0, 0, 0, 0, 0, t ? 1 - k * .1 : 1); }
     if (m === 'float') return this.put(g, x, up + (L.y ?? .55) + Math.sin(T1 * 3 + e.ph) * .13, z, e.f, s * (t ? 1 + k * .22 + Math.sin(t * 40) * .04 : 1), T1 * 3 + e.ph, fl, 0, gone, t ? -.3 * k : .12 + hit * .3, Math.sin(T1 * 1.9 + e.ph) * .09);
     if (m === 'fly') return this.put(g, x, up + (L.y ?? 1) * (e.leap ? 1 - e.leap.dive * .75 : 1) + Math.sin(T1 * 3 + e.ph) * .16, z, e.f, s, T1 * (L.beat || 13) * (e.leap ? .3 : 1) + e.ph, fl, 0, gone, e.leap ? .45 : t ? -.4 * k : .12, Math.sin(T1 * 2.2 + e.ph) * .12);

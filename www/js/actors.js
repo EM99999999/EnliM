@@ -176,8 +176,10 @@ export async function loadModels(names, step = () => {}) {
 }
 // pieces of the wardrobe that bring only some of the usual pictures: c colour, n bumps, m shine
 const PLAIN = { suit: 'n', menpo: '', robe: 'c', ragged: 'c', coat: 'c', poncho: 'c', scarf: 'c', skullmask: 'c', kasa: 'c', blades: 'cm' };
+// bodies that share a shape and differ only in their paint
+const SAME = { lgolem: 'igolem', hknight: 'iknight' };
 const coming = {}, fetchModel = async (n, step) => {
-    const p0 = PLAIN[n], pic = (k, ...a) => p0 === undefined || p0.includes(k) ? picture(`${n}-${k}`, ...a) : null, [{ default: d }, c, nr, m] = await Promise.all([import(`../models/${n}.js`), pic('c', n !== 'kabuto', 4), pic('n', false, 2), pic('m', false, 1)]), raw = atob(d.data), u = new Uint8Array(raw.length); for (let i = 0; i < u.length; i++) u[i] = raw.charCodeAt(i);
+    const p0 = PLAIN[n], src = SAME[n] || n, pic = (k, ...a) => p0 === undefined || p0.includes(k) ? picture(`${k === 'n' ? src : n}-${k}`, ...a) : null, [{ default: d }, c, nr, m] = await Promise.all([import(`../models/${src}.js`), pic('c', n !== 'kabuto', 4), pic('n', false, 2), pic('m', false, 1)]), raw = atob(d.data), u = new Uint8Array(raw.length); for (let i = 0; i < u.length; i++) u[i] = raw.charCodeAt(i);
     let o = 0; const cut = (K, k) => { const a = new K(u.buffer.slice(o, o += k * K.BYTES_PER_ELEMENT)); return a; }, N = d.n, q = cut(Uint16Array, N * 4), nn = cut(Int8Array, N * 4), uv = cut(Uint16Array, N * 2), p = new Float32Array(N * 3); for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = d.min[k] + q[i * 4 + k] / 65535 * (d.max[k] - d.min[k]);
     const at = { position: new T.BufferAttribute(p, 3), normal: new T.BufferAttribute(nn, 4, true), uv: new T.BufferAttribute(uv, 2, true) }; if (d.skin) { at.bj = new T.BufferAttribute(cut(Uint8Array, N * 4), 4); at.bk = new T.BufferAttribute(cut(Uint8Array, N * 4), 4, true); }
     MODELS[n] = { at, hi: new T.BufferAttribute(cut(Uint16Array, d.hi), 1), lo: new T.BufferAttribute(cut(Uint16Array, d.lo), 1), c, n: nr, m, skin: !!d.skin, min: d.min, max: d.max, parts: d.parts, info: d.info }; step(n);

@@ -1,13 +1,13 @@
 // Builds a map from its plan: ground, plants, scenery, flames, sky and weather. Only what the camera can reach is drawn.
 import * as T from 'three';
-import { Crowd, uRim, withDetail, PAINT } from './actors.js';
+import { Crowd, uRim, withDetail, PAINT, G } from './actors.js';
 import { EXTRA } from './creatures.js';
 import { YARD, CAMP } from './yard.js';
 import { ARENA } from './data.js';
 import { groundMat, bakeMap, bakeGround, WHERE } from './ground.js';
 import { masonry, Flames, lotus, web } from './kit.js';
 import { plan } from './maps.js';
-import { SPIKE } from './spells.js';
+import { SPIKE, eyes } from './spells.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), col = c => ({ value: new T.Color(c) }), _c = new T.Color(), _o = new T.Object3D();
 export const canvas = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
@@ -27,6 +27,12 @@ export const KIND = {
   fir: { m: [['fir', { limb: .004 }]], tall: 1, solid: .6, shade: 2.6 }, wall: { cut: 'wall', solids: [[-1, 0, .6], [0, 0, .6], [1, 0, .6]], shades: [[-.9, 0, 1.2], [.9, 0, 1.2]] }, column: { cut: 'column', tall: 1, solid: .8, shade: 1.6 }, broken: { cut: 'broken', solid: 1, shade: 1.9 },
   icegems: { m: [['gemrock', { tone: [-.95, 1.25, 1.7, 0], glow: [.1, .8, 1.5, .13], size: 1.25 }]], glow: ['#3fa4ff', .7, 4], solid: .7, shade: 1.4 }, icespike: { more: () => SPIKE.ice(), solid: .35, shade: .9 },
   frozen: { cut: 'plinth', m: [['iknight', { tone: [0, .3, .8, 1], tint: '#a4b8e6', rough: 1.2, lit: 1.2, up: .84, size: 1.3 }]], tall: 1, solid: 1.35, shade: 2.4 },
+  // the burning castle
+  stub: { cut: 'stub', solid: .95, shade: 1.9, tall: 1 }, spur: { cut: 'spur', solid: 1, shade: 1.9, tall: 1 }, mesa: { cut: 'mesa', fire: [1.72, 1.6], solid: 1.45, shade: 2.4 },
+  spire: { cut: 'spire', more: L => [0, 1, 2, 3, 4, 5].flatMap(i => { const a = i * 1.0472; return [[G.box(.09, .62, .03), L.fire[0], [.5, 0, 2.6], null, [Math.sin(a) * .585, 1.75, Math.cos(a) * .585], [0, a, 0]], [G.box(.05, .5, .035), L.fire[1], [.5, 0, 3], null, [Math.sin(a) * .588, 1.75, Math.cos(a) * .588], [0, a, 0]]]; }), glow: ['#ff6a1a', 1.7, 2.6], solid: .95, shade: 1.8, tall: 1 },
+  chain: { more: () => { const n = 13, out = []; for (let i = 0; i < n; i++) { const k = (i + .5) / n * 2 - 1; out.push([new T.TorusGeometry(.115, .034, 4, 8), i % 2 ? '#4a4048' : '#5f535c', [.45, .7, 0], null, [k * 1.6, (k * k - 1) * .8, 0], [i % 2 * 1.571, 0, Math.atan2(2 * k * .8, 1.6)], [1.35, .9, 1]]); } return out; }, wave: 0 },
+  keep: { cut: 'keep', fire: [4.1, 1.7], fires: [[2.1, 0], [-2.1, 0], [-.85, -.85, .95, 1.15], [.05, -.9, .95, 1.4], [.9, -.85, .95, 1.1]], more: () => [[new T.PlaneGeometry(2.9, 2.5), '#8a1c04', [.6, 0, .55], null, [0, 1.9, -1.1]]], glow: ['#ff5a12', 1.8, 5], tall: 1, solids: [[2.1, 0, 1], [-2.1, 0, 1], [3.6, 0, .85], [-3.6, 0, .85], [4.9, 0, .85], [-4.9, 0, .85], [6.1, 0, .85], [-6.1, 0, .85], [0, -1.6, 1.6]], shades: [[2.1, 0, 1.9], [-2.1, 0, 1.9], [3.8, 0, 1.7], [-3.8, 0, 1.7], [5.6, 0, 1.7], [-5.6, 0, 1.7]] },
+  hooded: { cut: 'plinth', m: [['cowl', { tone: [0, .12, .8, 1], tint: '#9a8c98', rough: 1.1, metal: .2, up: .84, size: 1.45 }]], more: () => [[G.ball(.2, 10, 8), '#0c0608', [.8, 0, 0], null, [0, 3.2, .05]], ...eyes('#ff6a1a', .085, 3.24, .2, .05)], glow: ['#ff5a1a', 2.6, 2.4], solid: 1.35, shade: 2.4, tall: 1 },
   torii: { m: [['torii', { tone: [0, 1.05, 1.05, 1] }]], tall: 1, solids: both(2.55).map(p => [...p, .55]), shades: both(2.55).map(p => [...p, 1.1]) },
   sakura: { m: [['dead', { tone: [0, .9, .34, 1], tint: '#c9a08c' }], ['blossom', { limb: .007, tint: '#ff9ad2', tone: [0, 1.12, 1.32, 1], glow: [.05, .012, .035, -1] }]], tall: 1, solid: .5, shade: 1.6 },
   maple: { m: [['dead', { tone: [0, .8, .3, 1] }], ['mapleleaf', { limb: .007, tint: '#e0301a', tone: [0, 1.1, .85, 1] }]], tall: 1, solid: .5, shade: 1.5 },
@@ -79,7 +85,7 @@ export class World {
       const K = KIND[k], list = lay.items[k], many = Math.min(list.length, 340); if (!K) { console.warn('no such thing', k); continue; }
       const L1 = [...(K.m || []).map(([name, o]) => [new Crowd(S, null, many, { shadow: !K.flat, body: { name, ...o } }), o]), ...(K.cut ? [[new Crowd(S, null, many, { body: { name: masonry(`${K.cut}|${L.cut}|${L.cap || ''}`, K.cut, L.cut, L.cap), rough: 1 } }), {}]] : []), ...(K.more ? [[new Crowd(S, withDetail(.7, () => K.more(L)), many, { shadow: false }), {}]] : [])];
       for (const [c, o] of L1) { c.wave = K.wave; c.still = !o.limb && !K.wave; c.size = o.size || (K.cut ? 1 : K.m?.[0][1].size) || 1; c.up = o.up || 0; c.list = list; c.ph = []; c.tall = K.tall; w.crowds.push(c); }
-      if (K.fire) for (const [x, z, s, , y = 0] of list) { const f = K.cold ? L.fire2 || L.fire : L.fire; w.fires.list.push([x, y + K.fire[0] * s, z, K.fire[1] * s, f[0], f[1]]); gl.push([[f[0], K.fire[0] + .5, 3.6], x, z, s, y]); } if (K.glow) for (const [x, z, s, , y = 0] of list) gl.push([K.glow, x, z, s, y]);
+      if (K.fire) for (const [X, Z, s, t, y = 0] of list) for (const [a, b, h = K.fire[0], e = K.fire[1]] of K.fires || [[0, 0]]) { const x = X + (a * Math.cos(t) + b * Math.sin(t)) * s, z = Z + (b * Math.cos(t) - a * Math.sin(t)) * s, f = K.cold ? L.fire2 || L.fire : L.fire; w.fires.list.push([x, y + h * s, z, e * s, f[0], f[1]]); gl.push([[f[0], h + .5, 3.6], x, z, s, y]); } if (K.glow) for (const [x, z, s, , y = 0] of list) gl.push([K.glow, x, z, s, y]);
     }
     // a soft light around everything that burns
     const lights = L => { const g = new T.PlaneGeometry(1, 1), m = new T.InstancedMesh(g, new T.MeshBasicMaterial({ map: this.gt, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), L.length * 2); m.frustumCulled = false; m.renderOrder = 4; L.forEach(([[c, y, r], x, z, s, up = 0], i) => { _o.rotation.set(-Math.PI / 2, 0, 0); _o.position.set(x, .05, z); _o.scale.setScalar(r * 1.7 * s); _o.updateMatrix(); m.setMatrixAt(i * 2, _o.matrix); m.setColorAt(i * 2, _c.set(c).multiplyScalar(.3)); _o.rotation.set(-.75, 0, 0); _o.position.set(x, up + y * s, z + .3); _o.scale.setScalar(r * .62 * s); _o.updateMatrix(); m.setMatrixAt(i * 2 + 1, _o.matrix); m.setColorAt(i * 2 + 1, _c.multiplyScalar(1.7)); }); S.add(m); return m; };

@@ -10,8 +10,10 @@ export const foxfire = (a = '#2f8cff', b = '#7fd0ff', w = '#e4f6ff') => [[G.ball
 const gem = (l, r, c, s, rx = 1.571, p = [0, 0, 0]) => [[new T.CylinderGeometry(0, r, l * .62, 6), c, s, null, [p[0], p[1] + Math.cos(rx) * l * .31, p[2] + Math.sin(rx) * l * .31], [rx, 0, 0]], [new T.CylinderGeometry(r, 0, l * .38, 6), c, s, null, [p[0], p[1] - Math.cos(rx) * l * .19, p[2] - Math.sin(rx) * l * .19], [rx, 0, 0]]];
 
 /* parts: what flies, looking along +z. flame: [height, size] of a flame around it. r: how near it has to come. chill: seconds of slowness. spin: turns while it flies */
+// a sickle lying flat, its edge forward. R: how wide, w: how thick in the middle, arc: how far round
+const crescent = (R, w, arc, h = .07) => { const N = 14, P = [], I = []; for (let i = 0; i <= N; i++) { const t = (i / N - .5) * arc, k = Math.cos(t / arc * Math.PI) ** .7, s = Math.sin(t), c = Math.cos(t), m = R - w * k * .45; P.push(s * R, 0, c * R - R * .55, s * m, h * k, c * m - R * .55, s * (R - w * k), 0, c * (R - w * k) - R * .55, s * m, -h * k, c * m - R * .55); } for (let i = 0; i < N; i++) for (let j = 0; j < 4; j++) { const a = i * 4 + j, b = i * 4 + (j + 1) % 4; I.push(a, a + 4, b, b, a + 4, b + 4); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
 export const SHOT = {
-  fire: { parts: f => [[G.ball(.15, 10, 8), f[1], [.5, 0, 4]]], flame: [-.3, .72] },
+  fire: { parts: f => [[G.ball(.17, 10, 8), f[0], [.5, 0, 2.4]], [G.ball(.1, 8, 6), f[1], [.5, 0, 3], null, [0, .08, 0]]], flame: [-.3, .72] },
   spirit: { parts: () => foxfire(), flame: [-.18, 1], y: .7, r: .75, size: 1.15 },
   ice: { parts: () => gem(1.25, .17, '#5cb4f4', ICE).concat(gem(.6, .1, '#e4f6ff', [.2, 0, .8], 1.571, [.17, .05, -.35]), gem(.6, .1, '#e4f6ff', [.2, 0, .8], 1.571, [-.17, -.05, -.35])), chill: 1.4 },
   web: { parts: () => [[G.ball(.26, 12, 9), '#f4f2ff', [.7, 0, .5]], ...[0, 1, 2].map(i => [G.ring(.29, .02, 6.28, 14), '#cfc6ff', SOFT, null, , [i * 1.05, i * 2, 0]]), ...[0, 1, 2, 3].map(i => [G.horn(.7, .03, .5, 4), '#ffffff', [.7, 0, .5], null, [0, 0, -.1], [-1.9, 0, i * 1.571]])], chill: 1.8, spin: 5 },
@@ -20,6 +22,7 @@ export const SHOT = {
   dark: { parts: () => [[G.ball(.2, 12, 9), '#14041f', [.3, 0, .1]], [G.ring(.27, .035, 6.28, 16), '#e04cff', HOT, null, , [.5, .3, 0]], [G.ring(.27, .03, 6.28, 16), '#8a3cff', HOT, null, , [1.6, 1, 0]], [G.horn(1, .15, .1, 6), '#8a2cff', [.5, 0, 1.6], null, [0, 0, -.1], [-1.571, 0, 0]]], spin: 0 },
   ghost: { parts: () => [[G.ball(.27, 12, 9), '#b45cff', [.4, 0, 1.6], null, [0, .3, 0]], [G.horn(.8, .25, .5, 7), '#7a34e0', [.5, 0, 1.1], null, [0, .26, -.02], [-1.9, 0, 0]], ...eyes('#ffe6ff', .1, .34, .22, .055), [G.ball(.06, 8, 6), '#1a0526', [.6, 0, 0], null, [0, .2, .24], , [1, 1.5, .5]]], y: .7, r: .7, size: 1.2, flame: [-.1, .8] },
   blade: { parts: () => [0, 1, 2].map(i => [G.horn(.85, .16, 1.5, 5), i ? '#a05cff' : '#ff4a8a', [.3, .2, 1.4], null, [Math.sin(i * 2.094) * .06, 0, Math.cos(i * 2.094) * .06], [1.571, i * 2.094, 0], [1, 1, .45]]), spin: 14, size: 1.25, r: .85 },
+  slash: { parts: f => [[crescent(1.05, .62, 2.5), f[0], [.4, 0, 1.7]], [crescent(1.0, .24, 2.2, .1), f[1], [.4, 0, 2.6]]], y: .9, r: 1.05, flame: [-.45, 1.05] },
   rock: { parts: f => [[new T.IcosahedronGeometry(.26, 0), '#2a1a18', [.8, 0, 0]], [G.ball(.2, 8, 6), f[0], [.6, 0, 2.4], null, [0, -.05, .1]]], flame: [-.3, .95], spin: 3 },
 };
 /* what grows out of the ground for a moment. Tip up, about one unit tall */
@@ -44,7 +47,7 @@ const PRE = { transparent: true, depthWrite: false, blending: T.CustomBlending, 
 /* marks that stay on the ground. slow: how much they hold you back. hurt: damage each half second, as a part of the caster's */
 export const FIELD = {
   web: { n: 0, a: '#ffffff', b: '#b8a4ff', slow: .55 }, curse: { n: 1, a: '#ff4cd8', b: '#7a2cff', slow: .3, hurt: .3 }, venom: { n: 2, a: '#8cff2a', b: '#1c5a12', slow: .2, hurt: .25 }, acid: { n: 2, a: '#d85cff', b: '#3a0c5a', slow: .2, hurt: .25 },
-  frost: { n: 3, a: '#b4dcf4', b: '#2f86dc', slow: .45 }, fire: { n: 4, a: '#ffb040', b: '#ff3a0a', hurt: .3 }, foxfire: { n: 4, a: '#a8e4ff', b: '#1f5cff', hurt: .3 }, void: { n: 5, a: '#ff5ad0', b: '#5a1cff', slow: .35, hurt: .3 },
+  frost: { n: 3, a: '#b4dcf4', b: '#2f86dc', slow: .45 }, fire: { n: 4, a: '#ff7418', b: '#d02404', hurt: .3 }, foxfire: { n: 4, a: '#a8e4ff', b: '#1f5cff', hurt: .3 }, void: { n: 5, a: '#ff5ad0', b: '#5a1cff', slow: .35, hurt: .3 },
 };
 const fieldMat = () => new T.ShaderMaterial({ ...PRE, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uA: { value: 0 }, uS: { value: 0 }, c1: { value: new T.Color() }, c2: { value: new T.Color() } }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: NOISE + `varying vec2 vU; uniform float uT,uK,uA,uS; uniform vec3 c1,c2;
