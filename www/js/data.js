@@ -56,9 +56,10 @@ export const STAGES = [
     foes: { purplebat: [7, 0], clawimp: [7, 0], redbat: [4, 20], wingimp: [2.8, 35], mauler: [3, 50], gargoyle: [1.2, 85] }, minion: 'clawimp', chief: ['gargoyle', 'A stone fiend hunts you'], uses: { shot: ['dark', 'blade'], spike: 'claw' },
     story: ['The storm above this mountain is older than your clan.', 'A black dragon lives in it. It guarded the gate before people did, and it does not think much of the change.'],
     after: 'The dragon bows its head before it falls. Behind it the sky is torn open, and red light runs out.' },
-  { id: 'other', name: 'The Other Side', big: 'Endless map', bad: 'Demon lords', col: '#ff3a5e', mult: 24, hit: 4, size: 76, pay: 20, cost: { coins: 400000, usd: 16.99, ads: 80 }, boss: 'enma', hazard: 'fire', models: ['shuten', 'skull', 'crystal', 'skel', 'spiderling', 'drake'],
-    look: { sky: '#7a1a3c', sky2: '#0a0414', fog: '#241022', thick: .018, amb: '#46243c', light: '#ffd2c0', sunI: 2.7, hemi: ['#8f7ab8', '#2a1420', 1.15], rim: '#ff5a8a', g1: '#1c141c', g2: '#322632', stone: '#544a5a', crack: '#ff1f4a', paved: .28, wet: 0, glow: 1.15, grass: [800, '#1c0a14', '#8a2a4a', .55], shaft: .05, sun: '#ff3a4a', sunK: 2.2, hill: '#2c0a1c', tint: '#ffe8ec', lamp: 8, weather: 'ember', wcol: '#ff4a72' },
-    foes: { skel: [7, 0], hound: [5, 0], fiend: [1.7, 0], spiderling: [4, 20], reaper: [5, 30], drake: [3, 50], lich: [1.5, 70], captain: [1.5, 90] },
+  { id: 'other', name: 'The Other Side', big: 'Endless map', bad: 'Demon lords', col: '#ff3a5e', mult: 24, hit: 4, size: 76, pay: 20, cost: { coins: 400000, usd: 16.99, ads: 80 }, boss: 'enma', hazard: 'fire', models: ['ryu', 'dling', 'kaiju', 'degg', 'dskull', 'lgolem', 'hound', 'mauler', 'skull'],
+    look: { sky: '#c02a10', sky2: '#120406', fog: '#30110e', thick: .017, amb: '#40282c', light: '#ffdcc0', sunI: 2.5, hemi: ['#a898ac', '#30161a', 1.05], rim: '#ff7a2a', g1: '#1c0f10', g2: '#3a2020', stone: '#48424a', crack: '#ff5a08', paved: .3, wet: 0, glow: 1, shaft: .04, sun: '#ff5a1a', sunK: 2.4, hill: '#2a0806', tint: '#fff0e4', lamp: 0, weather: 'ember', wcol: '#ff6a1a',
+      floor: 'floor', sign: 'dragon', plain: 1, court: '#5a545e', inlay: '#ff6a14', signR: 3.3, signLight: 1.2, slab: .1, flat: .4, creep: 0, cut: '#3e3238', cap: '#665458', pool: ['lava', '#ff4c08', '#3a1410', '#ff8c1e'], fire: ['#ff4c0e', '#ffd070'], far: ['skull', 0, -46, 1] },
+    foes: { dragonling: [6, 0], hound: [7, 0], clawdemon: [3.4, 25], dragonegg: [1.6, 35], flamegolem: [2.2, 55], magmabeast: [1.2, 85] }, minion: 'hound', chief: ['magmabeast', 'A magma beast hunts you'], uses: { shot: ['fire'], spike: 'lava', fall: ['meteor'] },
     story: ['This is where the gate was always leading.', 'Enma has sat here since the beginning, writing down names. Yours is the last one on the page.'],
     after: 'Enma closes his book. "Then you keep the gate," he says, "from this side." And for the first time in three hundred years, nothing knocks.' },
 ];
@@ -94,6 +95,13 @@ export const FOES = {
   flameling:  { do: 'bomb', cast: 'fire', hp: 22, spd: 3.8, dmg: 19, r: .5, xp: 2, size: 1.05 },
   hellknight: { do: 'charge', hp: 72, spd: 2.5, dmg: 17, r: .7, xp: 4, size: 1.18, kb: .3 },
   firegolem:  { do: 'slam', cast: 'fire', split: 'flameling', hp: 150, spd: 2.1, dmg: 22, r: 1.1, xp: 9, size: 1.55, kb: .2 },
+  // the lair of the red dragon
+  dragonling: { do: 'shoot', shot: 'fire', far: 9, v: 9.5, hp: 36, spd: 3.2, dmg: 15, r: .5, xp: 2, size: 1.05 },
+  hound:      { do: 'charge', hp: 34, spd: 4.4, dmg: 15, r: .55, xp: 1, size: 1.1 },
+  clawdemon:  { do: 'leap', hp: 110, spd: 3, dmg: 21, r: .85, xp: 3, size: 1.05, kb: .4 },
+  dragonegg:  { do: 'egg', into: 'dragonling', n: 3, hatch: 7, cast: 'fire', hp: 70, spd: 0, dmg: 0, r: .7, xp: 4, size: 1, kb: 0 },
+  flamegolem: { do: 'slam', cast: 'fire', hp: 145, spd: 2.3, dmg: 23, r: 1, xp: 5, size: 1.25, kb: .3 },
+  magmabeast: { do: ['slam', 'shoot'], cast: 'fire', shot: 'fire', bolts: 5, far: 9, v: 9, hp: 200, spd: 2.6, dmg: 25, r: 1.1, xp: 10, size: 1.75, kb: .2 },
   // the peak of the demon claws
   purplebat: { do: 'bat', hp: 27, spd: 4.4, dmg: 13, r: .45, xp: 1, size: .95 },
   redbat:    { do: 'dive', hp: 34, spd: 4.2, dmg: 17, r: .5, xp: 2, size: 1.15 },
@@ -124,7 +132,6 @@ export const FOES = {
   oni:     { hp: 95, spd: 1.9, dmg: 18, r: 1, xp: 7, size: 1.55 },
   // stronger ones. as: whose habits they share
   guard:   { as: 'bandit', hp: 32, spd: 2.6, dmg: 12, r: .52, xp: 2, size: 1.06 },
-  hound:   { as: 'fox', hp: 22, spd: 4.8, dmg: 11, r: .55, xp: 2, size: 1.05 },
   reaper:  { as: 'ghost', hp: 44, spd: 2.6, dmg: 15, r: .6, xp: 3, size: 1.02 },
   lich:    { as: 'archer', hp: 70, spd: 1.8, dmg: 13, r: .6, xp: 6, size: 1.1, bolts: 3 },
   were:    { as: 'oni', hp: 120, spd: 3, dmg: 20, r: .85, xp: 8, size: 1.25 },
@@ -144,7 +151,7 @@ export const BOSSES = {
   tengu:    { name: 'Karasu', title: 'The Shadow Wizard', hp: 28000, r: 1.6, spd: 3.6, part: 'pride', acts: { blast: 'Dark Blast', clone: 'Shadow Clone', curse: 'Curse Field', spirits: 'Summon Spirits' }, rage: { wave: 'Death Wave', chains: 'Soul Chains', graves: 'Raise the Dead' } },
   serpent:  { name: 'Orochi', title: 'The Giant Snake', hp: 30000, r: 2.2, spd: 3.4, part: 'scales', her: 1, acts: { spray: 'Poison Spray', tail: 'Tail Slam', summon: 'Summon Snakes', pool: 'Venom Pool' }, rage: { strike: 'Venom Strike', clouds: 'Poison Clouds', coils: 'Crushing Coils' } },
   dragon:   { name: 'Raiga', title: 'The Demon Claws', hp: 32000, r: 1.8, spd: 4.4, part: 'claw', acts: { swipe: 'Claw Swipe', shadow: 'Shadow Dash', shock: 'Area Shock', minions: 'Demon Minions' }, rage: { blades: 'Void Blades', rift: 'Space Rift', annihilate: 'Annihilation' } },
-  enma:     { name: 'Enma', title: 'Lord of the Other Side', hp: 35000, r: 2.1, spd: 4, moves: ['lanes', 'slam', 'cross', 'summon', 'breath', 'ring'], minion: 'skel', part: 'horn' },
+  enma:     { name: 'Enma', title: 'The Red Dragon', hp: 35000, r: 2.1, spd: 4, part: 'horn', acts: { breath: 'Fire Breath', dive: 'Dragon Dive', storm: 'Meteor Storm', fury: 'Dragon Rage' }, rage: { roar: 'Dragon Roar', eruption: 'Eruption', hatch: 'Call the Brood' } },
 };
 
 // The samurai, cheapest first. str multiplies damage and (partly) health. cost: coins, real money, or ads watched. hp, spd and dmg multiply the HERO numbers. body, tone and bits are how they look; cloth is the scarf.

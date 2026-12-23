@@ -116,6 +116,21 @@ ACTS.dragon = {
   annihilate(g, b, c) { const x = b.x, z = b.z, R = 8.8; b.tl = 1.75; b.al = .9; b.pose = 'raise'; c.S.field(x, z, 3, 'void', 2, {}); c.Z({ x, z, r: R, dl: b.tl, d: b.dmg * 1.5, fn: () => { g.blast(x, z, 'dark', R); for (let q = 1.5; q < R; q += 1.7) c.S.round(x, z, q, 1.25); g.shake = 1.4; g.sfx('boom'); g.sfx('roar'); } }); },
 };
 
+ACTS.enma = {
+  // a river of fire that follows the turning head
+  breath(g, b, c) { const n = c.rage ? 14 : 10, d = Math.random() < .5 ? 1 : -1, W = .15; b.tl = .85 * c.F; b.al = n * .1 + .3; b.pose = 'breath'; b.sweep = d * W * (n - 1) / 2; for (let i = 0; i < n; i++) { const a = c.a + d * (i - (n - 1) / 2) * W; c.Z({ x: b.x, z: b.z, ang: a, len: 12.5, w: 2.1, dl: b.tl + i * .1, d: b.dmg * .85, on: () => g.burn(b.dmg * .3), fn: () => { for (let j = 0; j < 9; j++) { const w = a + rnd(-.09, .09), o = 1.8 + j * .75; c.S.shoot(b.x + Math.sin(w) * o, b.z + Math.cos(w) * o, w, 15, b.dmg * .25, 'fire', { t: (12 - o) / 15, big: .8 + j * .16 + rnd(0, .3), grow: 1.2, top: 3 }); } if (i % 3 === 1) { const q = rnd(4, 9.5); c.S.field(b.x + Math.sin(a) * q, b.z + Math.cos(a) * q, 1.8, 'fire', 3.6, { dmg: b.dmg }); } if (i % 3 < 1) g.sfx('boom'); g.shake = Math.max(g.shake, .25); } }); } },
+  // up, out of sight, and down on your head
+  dive(g, b, c) { const i = again(b, 'dive', c.rage ? 2 : 1), T = 1.15, R = 3.8, [x, z] = c.lead(.5); b.tl = i ? .3 : .6; b.pose = 'low'; c.Z({ x, z, r: R, dl: b.tl + T, d: b.dmg * 1.2, fn: () => { g.blast(x, z, 'fire', R); for (const r of [1.4, 3]) c.S.round(x, z, r, 1.2); for (let k = 0; k < 12; k++) c.S.shoot(x, z, k / 12 * TAU, 9.5, b.dmg * .55, 'fire', { t: 1.3 }); c.S.field(x, z, 2.6, 'fire', 4, { dmg: b.dmg }); g.shake = 1.2; } }); leap(g, b, c, x, z, T, 13); },
+  storm(g, b, c) { const n = c.rage ? 22 : 15; b.tl = .8 * c.F; b.al = 1.5; b.pose = 'roar'; g.sfx('evolve'); for (let i = 0; i < n; i++) c.at(.2 + i * .15, () => { const a = Math.random() * TAU, o = rnd(2, 7), [px, pz] = c.lead(.6), x = i % 3 ? c.p.x + Math.sin(a) * o : px, z = i % 3 ? c.p.z + Math.cos(a) * o : pz, k = i % 5 === 4 ? 1.5 : 1, dl = 1.05; c.free({ x, z, r: 1.9 * k, dl, fn: () => { g.blast(x, z, 'rock', 1.9 * k); c.S.field(x, z, 1.7 * k, 'fire', 3.4, { dmg: b.dmg }); g.shake = Math.max(g.shake, .4 * k); } }); c.S.fall(x, z, dl, 'meteor', 1.1 * k); }); },
+  // it burns, it is faster, and rings of fire run out from it
+  fury(g, b, c) { const D = c.rage ? 9 : 6.5; b.tl = .85 * c.F; b.al = .5; b.pose = 'roar'; c.Z({ x: b.x, z: b.z, r: 4.2, dl: b.tl, fn: () => { g.blast(b.x, b.z, 'fire', 4.2); c.S.round(b.x, b.z, 3, 1.1); g.shake = .8; } }); b.act = () => { b.aura = D; b.cd = 0; g.sfx('roar'); }; for (let i = 0; i < D / 1.6; i++) c.at(b.tl + .8 + i * 1.6, () => { if (!(b.aura > 0) || b.y > 1) return; for (let k = 0; k < 14; k++) c.S.shoot(b.x, b.z, k / 14 * TAU + i * .22, 7.5, b.dmg * .5, 'fire', { t: 1.7 }); g.sfx('zap'); }); },
+  // angry: the voice alone throws you back
+  roar(g, b, c) { b.tl = .9; b.al = 1.9; b.pose = 'roar'; for (let j = 0; j < 4; j++) c.at(b.tl + j * .5, () => { const gap = Math.random() * 24 | 0; for (let i = 0; i < 24; i++) if ((i - gap + 24) % 24 > 4) c.S.shoot(b.x, b.z, i / 24 * TAU, 9, b.dmg * .65, 'fire', { t: 2.4, big: 1.25 }); const p = c.p, dx = p.x - b.x, dz = p.z - b.z, q = Math.hypot(dx, dz) || 1; if (q < 11) { p.x += dx / q * .9; p.z += dz / q * .9; } g.fx.arc?.(b.x, b.z, 0, 6.28, 5); g.blast(b.x, b.z, 'fire', 3.2, 1); g.shake = 1; g.sfx('roar'); }); },
+  // the ground breaks open in lines that run towards you
+  eruption(g, b, c) { const n = 5; b.tl = .8; b.al = 1.7; b.pose = 'slam'; for (let j = 0; j < 3; j++) c.at(j * .6, () => { const a0 = Math.atan2(c.p.x - b.x, c.p.z - b.z), x = b.x, z = b.z; for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * .5 + (j % 2 ? .25 : 0); c.Z({ x, z, ang: a, len: 13, w: 1.35, dl: b.tl, fn: () => { c.S.row(x, z, a, 13, 1.3); if (!i) { g.shake = Math.max(g.shake, .7); g.sfx('boom'); } } }); } }); },
+  hatch(g, b, c) { b.tl = .8; b.al = .8; b.pose = 'roar'; b.act = () => { kids(g, b, 'dragonegg', 5, 5.2); kids(g, b, 'dragonling', 4, 3.6); g.shake = .6; }; },
+};
+
 /* ---------- standing, walking, striking ---------- */
 // moves of a body with bones: [clip, how far it goes while it warns, where it ends]
 const CLIP = { raise: ['chop', .42, .85], sweep: ['cut1', .34, .9], stab: ['stab', .34, .8], cast: ['cast', .42, .8], slam: ['slam', .48, 1], shield: ['block', .5, .6], throw: ['shoot', .45, .8], punch: ['punch', .35, .85], roar: ['cast', .42, .5], crouch: ['leap', .16, .3] };
@@ -124,6 +139,10 @@ const POSE = {
   fighter(g, b, v) { const { up, w, st, T1, act, k } = v, K = CLIP[b.pose] || CLIP.raise, on = st < .3 && (b.dash || b.jump || up > 0 || act) ? 1 : 0, idle = at(b.body.d.idle || 'idle', T1 * .7), walk = at('walk', b.step * .1); b.o = (b.o || 0) + (on - (b.o || 0)) * Math.min(1, v.dt * 12);
     if (st >= .3) b.row = at('hit', .35); else if (b.dash) b.row = b.pose === 'shield' ? at('block', T1) : at('dash', .3 + .5 * b.dash.d / b.dash.L); else if (b.jump) b.row = at('leap', .3 + .45 * b.jump.t / b.jump.T); else if (up > 0) b.row = at(K[0], K[1] * up); else if (act) b.row = at(K[0], K[1] + (K[2] - K[1]) * Math.min(1, k * 1.6)); const q = Math.max(b.o, st), S = b.body.d.scale;
     const H = b.body.d.hover || 0, up1 = H * (1.3 + Math.sin(T1 * 1.6)) * (1 - st); if (q < .03) return { y: up1, f: b.f, rx: H ? w * .16 : 0, ph: b.step, a: idle, b: walk, u: H ? 0 : w, l: H ? 0 : w }; return { y: up1 - st * .12, f: b.f, rx: st * .1 + (b.dash ? .16 : 0), rz: st * .07 + Math.sin(T1 * 9) * st * .01, ph: b.step, a: w > .15 || b.dash ? at(b.dash ? 'sprint' : 'walk', b.step * .1) : idle, b: b.row, u: q, l: b.dash ? .25 : q * .9 }; },
+  // wings and a neck
+  dragon(g, b, v) { const { up, w, st, T1, act, k } = v, P = b.pose, K = b.body.c[0].mesh.material.userData.gait.value, on = Math.max(up, act ? 1 : 0), air = b.jump ? 1 : 0, e = b.jump ? b.jump.t / b.jump.T : 0; let n = Math.sin(T1 * 1.4) * .05, y = Math.sin(T1 * .8) * .14, f = .2 + w * .22, rx = w * .06;
+    if (P === 'breath') { n = act ? .16 : -.42 * up; y = (b.sweep || 0) * (act ? k * 2 - 1 : -up); f = .45; rx = act ? .04 : -.14 * up; } if (P === 'roar') { n = -.38 * on; y += Math.sin(T1 * 32) * .03 * on; f = .3 + .6 * on; rx = -.22 * on; } if (P === 'low') { n = .2 * up; f = .75; rx = air ? (e < .5 ? -.55 : .75) : .12 * up; } if (P === 'slam') { rx = act ? .2 * (1 - k) : -.34 * up; n = act ? .3 : -.1; f = .6; } if (st > .02) { n = n * (1 - st) + .75 * st; f *= 1 - st * .8; }
+    const q = Math.min(1, v.dt * (act ? 14 : 7)); K.x += (n - K.x) * q; K.y += (y * (1 - st) - K.y) * q; K.z += (f - K.z) * q; b.flap = (b.flap || 0) + v.dt * (3 + (f - .2) * 11 + air * 5); return { y: Math.abs(Math.sin(b.step * .9)) * w * .18, f: b.f, rx: rx + st * .12, rz: Math.sin(b.step * .9) * .05 * w + st * .08, ph: b.flap }; },
   // coiled up, with a long neck
   snake(g, b, v) { const { up, w, st, T1, act, k } = v, P = b.pose, K = b.body.c[0].mesh.material.userData.gait.value, on = Math.max(up, act ? 1 : 0); let n = Math.sin(T1 * 1.3) * .05 + w * .12, y = Math.sin(T1 * .9) * .16;
     if (P === 'spit') { n = act ? .24 : -.3 * up; y = (b.sweep || 0) * (act ? k * 2 - 1 : -up); } if (P === 'roar') { n = act ? .3 * pulse(k * 2) - .1 : -.36 * up; y += Math.sin(T1 * 30) * .03 * on; } if (P === 'tail') { n = act ? .3 * (1 - k) : -.16 * up; y = .5 * up; } if (P === 'strike') n = b.dash ? .74 : -.34 * up; n = n * (1 - st) + st * (.95 + Math.sin(T1 * 2) * .04);
@@ -137,6 +156,7 @@ const POSE = {
 };
 // kind: its look in foes.js. scale: how big. greet: what it does when it arrives
 export const BODY = {
+  enma: { kind: 'ryu', stand: 'dragon', scale: 2.9, tall: 6, greet: 'roar', ghost: .6 },
   dragon: { kind: 'raiga', stand: 'fighter', scale: 2.75, tall: 6, greet: 'roar', ghost: -.2 },
   serpent: { kind: 'orochi', stand: 'snake', scale: 2.7, tall: 5.2, greet: 'roar', ghost: 0 },
   fox: { kind: 'nine', stand: 'beast', scale: 3, tall: 5.4 }, spider: { kind: 'queen', stand: 'crawler', scale: 2.35, tall: 4.6, greet: 'rear', ghost: -.9 },

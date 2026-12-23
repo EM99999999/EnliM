@@ -85,7 +85,10 @@ float tw = 0., tp = 0., lf = vFx.x > 99. ? vFx.x - (vFx.x > 199. ? 200. : 100.) 
 {
 #ifdef TEX
 float up1 = max(0., position.y); P.x += sin(vFx.x+position.z*.7)*up1*up1*uLimb; P.z += cos(vFx.x*.8+position.x*.9)*up1*up1*uLimb*.7; float limb = 0., pivot = uGait.y;
-if (uGait.w > 8.5) { // a long neck that bends. gait: [forward, from which height, to the side, 9]
+if (uGait.w > 9.5) { // a dragon: wings beat, the neck aims. gait: [neck down, neck to the side, how far the wings swing, 10]
+float wn = smoothstep(.36,.80,position.z)*smoothstep(.52,.34,abs(position.x))*smoothstep(.62,.86,position.y), pa = uGait.x*wn, ya = uGait.y*wn, cp = cos(pa), sp = sin(pa), cy = cos(ya), sy = sin(ya), dy = P.y-1.08, dz = P.z-.34; P.y = 1.08+dy*cp-dz*sp; dz = dy*sp+dz*cp; P.z = .34+dz*cy-P.x*sy; P.x = P.x*cy+dz*sy;
+float ox = max(0., abs(position.x)-.34), fl = sin(vFx.x-ox*.8)*uGait.z; P.y += ox*fl; P.x -= sign(position.x)*ox*abs(fl)*.35; P.z -= cos(vFx.x)*ox*uGait.z*.3; P.x += sin(vFx.x*.4)*max(0., -.35-position.z)*.16; }
+else if (uGait.w > 8.5) { // a long neck that bends. gait: [forward, from which height, to the side, 9]
 float wn = smoothstep(uGait.y-.12, uGait.y+.72, position.y)*smoothstep(.66,.4,abs(position.x)), ya = (uGait.z+sin(vFx.x)*.05)*wn, cy = cos(ya), sy = sin(ya); tw = (uGait.x+sin(vFx.x*.7)*.03)*wn; tp = uGait.y; P.xz = vec2(P.x*cy+P.z*sy, P.z*cy-P.x*sy); }
 else if (uGait.w > 5.5) { // walks on two legs and swings its arms. gait: [how far, hips, where the arms begin, 6 + shoulders / 10]. A phase over 100 lifts both arms, over 200 the right one
 float sh = (uGait.w-6.)*10., sd = position.x > 0. ? 1. : -1., x0 = uGait.z+max(0., sh-position.y)*.18, ax = smoothstep(x0-.05, x0+.05, abs(position.x))*smoothstep(sh+.16, sh-.02, position.y), lg = smoothstep(uGait.y+.06, uGait.y-.1, position.y)*smoothstep(0., .05, abs(position.x))*(1.-ax), s0 = vFx.x > 99. ? 0. : sin(vFx.x)*uGait.x;

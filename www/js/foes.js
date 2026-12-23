@@ -150,6 +150,16 @@ Object.assign(LOOKS, {
   gargoyle: { m: [['gargo', { gait: [.42, .55, .1, 1], tone: [0, 1.15, 1.35, 1], lit: 1.6, hi: true }]], move: 'hop', max: 24 },
   raiga: { m: [{ cast: [{ name: 'raiga', hi: true, lit: 1.8, tone: [0, 1.15, 1.6, 1] }], hold: () => withDetail(1, fiendgear) }, ['dwings', { on: 2, pin: [0, 1.30, -.06], at: [0, .02, -.1], size: 1.75, beat: 3, gait: [.12, -1, .32, 3], tone: [0, 1.15, 1.5, 1], lit: 1.3, hi: true }], { fire: [.05, -.1, .6, .2] }, { fire: [.05, .05, .5, -.22] }], max: 9 },
 });
+/* ---------- the lair of the red dragon ---------- */
+Object.assign(LOOKS, {
+  dragonling: { m: [['dling', { gait: [.2, .55, .8, 3], tone: [0, 1.1, 1.2, 1], lit: 1.6 }]], move: 'fly', y: .55, beat: 11 },
+  hound: { m: [['hound', { gait: [.62, .56, .1, 1], tone: [0, 1.2, 1.7, 1], glow: [1.6, .55, .1, .2] }], { fire: [1.02, .5, .5] }, { fire: [1, .1, .45] }], move: 'hop' },
+  clawdemon: { m: [['mauler', { gait: [.55, .34, .46, 6.115], tone: [0, .12, 2.6, 1], tint: '#ff4a2c', lit: 1.9 }]], move: 'march', raise: .5 },
+  dragonegg: { m: [['degg', { lit: 2.2 }]], move: 'sit', max: 60 },
+  flamegolem: { m: [['lgolem', { gait: walkers.igolem, lit: 2.4, tone: [0, 1.1, 1, 1] }], { fire: [1.78, .0, .95] }], move: 'march', sway: .1 },
+  magmabeast: { m: [['kaiju', { gait: [.42, .6, .46, 6.13], lit: 2.2, tone: [0, 1.1, 1.3, 1], hi: true }], { fire: [1.7, .1, .6] }], move: 'march', raise: .6, max: 24 },
+  ryu: { m: [['ryu', { gait: [0, 0, .25, 10], lit: 1.8, tone: [0, 1.12, 1.15, 1], hi: true }], { fire: [.02, .1, .6, .3] }, { fire: [.02, .1, .6, -.3] }], max: 9 },
+});
 const layer = (S, d, max) => {
   if (Array.isArray(d)) return new Crowd(S, null, max, { body: { name: d[0], ...d[1] } }); if (d.tails) { tails(); return new Crowd(S, null, max * d.tails, { body: d.o }); } if (d.parts) return new Crowd(S, d.parts(), max, { shadow: d.shadow !== false }); if (d.cast) return new Cast(S, d.hold?.() || null, max, d.cast); return null;
 };
