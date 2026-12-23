@@ -23,10 +23,19 @@
     for (const s of [-1, 1]) { b.box(.045, .016, z1 - z0, 1.5 + s * .8, Y, (z0 + z1) / 2, '#d9ab45', 'brass').box(.03, .03, L, 1.5 + s * 1.255, -.33, n + 2.6 + L / 2, '#ffc65a', 'hot'); const P = [1.9, 3.05, 4.2, 5.3].map(q => n + q), x = 1.5 + s * 1.06; P.forEach((z, i) => { b.cyl(.14, .16, .03, x, Y, z, '#d9a94e', 'brass', { seg: 26 }).cyl(.024, .024, .86, x, Y, z, '#d9a94e', 'brass', { seg: 14 }).ball(.055, .055, .055, x, Y + .9, z, '#e8bf6a', 'brass', { seg: 20, rows: 14 }); if (i < 3) b.add(Models.tube(Array.from({ length: 13 }, (_, k) => { const t = k / 12; return [x, Y + .8 - Math.sin(t * PI) * .24, z + t * (P[i + 1] - z)]; }), [.032, .032], { n: 30, seg: 10, flat: 1, out: [1, 0, 0] }), '#a01530', 'velvet'); }); }
     V.bits.add(b.build(Models.SOLID));
   };
-  F.flashes = (list, every = 5) => {
+  // The whole scene flashes only on the beat, twice a second; in between there are only small sparkles. More than three big flashes in a second can harm people who react to strobe light
+  F.flashes = (list, beat = 14) => {
     const star = cv(256, 256, (x, w) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, w); const g = x.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, '#fff'); g.addColorStop(.05, 'rgba(255,255,255,.75)'); g.addColorStop(.2, 'rgba(190,205,255,.12)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); x.globalCompositeOperation = 'lighter'; for (const [a, l] of [[0, 1], [PI / 2, .6], [.785, .3], [-.785, .3]]) { x.save(); x.translate(128, 128); x.rotate(a); const q = x.createLinearGradient(-124 * l, 0, 124 * l, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(.5, '#fff'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.beginPath(); x.ellipse(0, 0, 124 * l, 2.6, 0, 0, 7); x.fill(); x.restore(); } });
     const L = list.map(([x, y, z]) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), glow('#e6ecff', 3, { map: star })); m.position.set(x, y, z); m.renderOrder = 9; m.visible = false; V.fx.add(m); return m; }), lamps = [0, 1].map(() => F.lamp('#dfe6ff', 0, [0, 1.6, 0], 7));
-    return f => { let n = 0, sum = 0; for (const l of lamps) l.intensity = 0; L.forEach((m, i) => { const c = Math.floor(f / every), on = R(i * 7.7 + c * 3.1) > .56 ? Math.floor(R(i * 5 + c) * (every - 1)) : 99, d = f - c * every - on, k = d === 0 ? 1 : d === 1 ? .4 : d === 2 ? .1 : 0; m.visible = false; if (!k) return; sum += k; if (n < 2) { lamps[n].position.copy(m.position); lamps[n].intensity = 1.5 * k; n++; } const far = m.position.distanceTo(V.cam.position); if (far < 1.3) return; m.visible = true; m.scale.setScalar(.45 + .5 * k); m.material.opacity = k; m.quaternion.copy(V.cam.quaternion); }); return sum; };
+    const half = L.length >> 1;
+    return f => {
+      const b = Math.floor(f / beat), big = b ? [1, .5, .2, .06][f - b * beat] || 0 : 0, pick = [(b * 3) % half, half + (b * 3 + 2) % half]; lamps.forEach((l, j) => { l.position.copy(L[pick[j]].position); l.intensity = 1.6 * big; });
+      L.forEach((m, i) => {
+        const c = Math.floor(f / 8), on = R(i * 7.7 + c * 3.1) > .4 ? Math.floor(R(i * 5 + c) * 6) : 99, d = f - c * 8 - on, main = big > 0 && pick.includes(i), k = main ? big : d === 0 ? .8 : d === 1 ? .35 : d === 2 ? .1 : 0; m.visible = k > 0 && m.position.distanceTo(V.cam.position) > 1.3; if (!m.visible) return;
+        m.scale.setScalar(main ? .45 + .55 * k : .3 + .24 * k); m.material.opacity = k; m.quaternion.copy(V.cam.quaternion);
+      });
+      return big;
+    };
   };
 
   // ---------- the last picture: a brick wall, a big neon sign, a door with the party behind it ----------
