@@ -192,7 +192,7 @@
       this.room++; this.addXp(40); this.relayout(); this.say('expand', { name: nx.name }); return true;
     }
     addStaff(role, skill) {
-      const m = this.agent('staff', { skin: Math.floor(this.rng() * 5), hair: HAIRC[Math.floor(this.rng() * 3)], hs: role === 'bouncer' ? 'bald' : HAIRS[Math.floor(this.rng() * 5)], fit: role === 'bartender' || role === 'cleaner' ? 'shirt' : 'jacket', big: role === 'bouncer', top: { bartender: '#e9e4da', bouncer: '#0c0b0e', cleaner: '#34343b', manager: '#10233f' }[role], bot: '#0c0b0e', acc: role === 'bouncer' ? 'shades' : '' }, DOOR_X + .5, this.grid.size - .5);
+      const m = this.agent('staff', { skin: Math.floor(this.rng() * 5), hair: HAIRC[Math.floor(this.rng() * 3)], hs: role === 'bouncer' ? 'bald' : HAIRS[Math.floor(this.rng() * 5)], fit: role === 'bartender' ? 'vest' : role === 'cleaner' ? 'shirt' : 'jacket', big: role === 'bouncer', top: { bartender: '#121116', bouncer: '#0c0b0e', cleaner: '#34343b', manager: '#10233f' }[role], bot: '#0c0b0e', acc: role === 'bouncer' ? 'shades' : '' }, DOOR_X + .5, this.grid.size - .5);
       Object.assign(m, { role, skill, px: 1, ticket: null, t: 0, speed: 1.6 + skill * .2 }); this.staff.push(m); this.assignBars(); return m;
     }
     hire(role) {
@@ -290,10 +290,10 @@
     // ---------- guest state machine ----------
     spawn() {
       const vip = this.rng() < this.kind('vip').reduce((m, o) => Math.max(m, this.stat(o.id).share), 0), r = () => this.rng();
-      const any = l => l[Math.floor(r() * l.length)], fit = any(['jacket', 'shirt', 'shirt', 'dress', 'dress']), dress = fit === 'dress';
+      const any = l => l[Math.floor(r() * l.length)], fem = r() < .5, fit = any(fem ? ['dress', 'dress', 'sequin', 'crop'] : ['jacket', 'shirt', 'shirt', 'leather', 'vest']);
       const look = {
-        skin: Math.floor(r() * 5), hair: any(HAIRC), hs: any(dress ? ['long', 'long', 'bob', 'bun', 'afro'] : ['short', 'short', 'quiff', 'long', 'bun', 'afro', 'mohawk', 'bald']), fit,
-        top: vip ? any(['#b18a4a', '#e9e4da', '#121116']) : any(COLORS), bot: dress ? '#121116' : any(['#121116', '#121116', '#34343b', '#10233f', '#4a3327']), acc: vip ? any(['shades', 'chain']) : r() < .3 ? any(dress ? ['earrings'] : ['shades', 'hat', 'chain']) : '',
+        skin: Math.floor(r() * 5), hair: any(HAIRC), hs: any(fem ? ['long', 'long', 'bob', 'bun', 'afro', 'fringe', 'curls', 'pony', 'braids'] : ['short', 'short', 'quiff', 'slick', 'shag', 'afro', 'mohawk', 'bald']), fit,
+        top: vip ? any(['#b18a4a', '#e9e4da', '#121116']) : any(COLORS), bot: fem ? '#121116' : any(['#121116', '#121116', '#34343b', '#10233f', '#4a3327']), acc: vip ? any(['shades', fem ? 'earrings' : 'chain']) : r() < .45 ? any(fem ? ['earrings', 'earrings', 'shades'] : ['shades', 'hat', 'chain', 'beard', 'beard']) : '',
       };
       const g = this.agent('guest', look, DOOR_X + .5 + 6, this.grid.size + 1.2);
       Object.assign(g, {

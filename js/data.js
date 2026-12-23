@@ -121,10 +121,10 @@
   ];
   const STARS = [
     { id: 'elvin', name: 'Elvin Parsley', cost: 400, lvl: 2, fame: 45, genre: '80s', item: 'plant', look: { skin: 1, hair: '#0c0a0c', hs: 'quiff', fit: 'jacket', top: '#e9e4da', bot: '#e9e4da', acc: 'shades' } },
-    { id: 'marilyn', name: 'Marilyn Monrow', cost: 700, lvl: 3, fame: 80, genre: 'Latin', item: 'sofa', look: { skin: 0, hair: '#e6cf96', hs: 'bob', fit: 'dress', top: '#efe9e0', bot: '#efe9e0', acc: 'earrings' } },
-    { id: 'googoo', name: 'Lady Gala', cost: 1200, lvl: 5, fame: 140, genre: 'House', item: 'ball', look: { skin: 0, hair: '#e9e2d2', hs: 'long', fit: 'dress', top: '#aeb4bd', bot: '#15141a', acc: 'shades', metal: 1 } },
+    { id: 'marilyn', name: 'Marilyn Monrow', cost: 700, lvl: 3, fame: 80, genre: 'Latin', item: 'sofa', look: { skin: 0, hair: '#e6cf96', hs: 'curls', fit: 'dress', top: '#efe9e0', bot: '#efe9e0', acc: 'earrings' } },
+    { id: 'googoo', name: 'Lady Gala', cost: 1200, lvl: 5, fame: 140, genre: 'House', item: 'ball', look: { skin: 0, hair: '#e9e2d2', hs: 'fringe', fit: 'dress', top: '#aeb4bd', bot: '#15141a', acc: 'shades', metal: 1 } },
     { id: 'freddie', name: 'Freddie Mercurial', cost: 2000, lvl: 6, fame: 230, genre: '80s', item: 'speaker', look: { skin: 2, hair: '#0c0a0c', hs: 'short', fit: 'jacket', top: '#d8a51e', bot: '#e9e4da', acc: 'stache' } },
-    { id: 'mick', name: 'Mick Jaguar', cost: 3200, lvl: 8, fame: 360, genre: 'Hip-hop', item: 'neon', look: { skin: 1, hair: '#3a2417', hs: 'long', fit: 'shirt', top: '#a3142a', bot: '#121116', acc: 'chain' } },
+    { id: 'mick', name: 'Mick Jaguar', cost: 3200, lvl: 8, fame: 360, genre: 'Hip-hop', item: 'neon', look: { skin: 1, hair: '#3a2417', hs: 'shag', fit: 'shirt', top: '#a3142a', bot: '#121116', acc: 'chain' } },
     { id: 'cleo', name: 'Cleo Patrick', cost: 5000, lvl: 10, fame: 560, genre: 'Latin', item: 'statue', look: { skin: 3, hair: '#0a090b', hs: 'bob', fit: 'dress', top: '#c79a3c', bot: '#c79a3c', acc: 'crown', metal: 1 } },
   ];
   // light = the two colours that light the club in that city
@@ -137,11 +137,11 @@
   ];
   const WALLS = [['House concrete', '', 0], ['Black brick', '#17161a', 200], ['Oxblood velvet', '#4a0d18', 200], ['Brass slats', '#6e5224', 600], ['Midnight panels', '#0f1a30', 600]];
   const FLOORS = [['Black marble', '#0d0c10', 0], ['Raw concrete', '#2a2a2d', 200], ['Dark oak', '#24140c', 200], ['Checker marble', '#1b1a1f', 600], ['Emerald marble', '#06211a', 600]];
-  const SKINS = ['#e3b698', '#c98f68', '#9c6440', '#6d4028', '#432515'];
-  const HAIRS = ['short', 'quiff', 'long', 'bob', 'bun', 'afro', 'mohawk', 'bald'];
+  const SKINS = ['#dba888', '#c98f68', '#9c6440', '#6d4028', '#432515'];
+  const HAIRS = ['short', 'quiff', 'long', 'bob', 'bun', 'afro', 'mohawk', 'bald', 'slick', 'fringe', 'curls', 'shag', 'pony', 'braids'];
   const HAIRC = ['#0c0a0c', '#24160f', '#4a2b1a', '#7a4a24', '#c9a765', '#e4dccb', '#5c1a12'];
-  const FITS = ['jacket', 'shirt', 'dress'];
-  const ACCS = ['', 'shades', 'hat', 'chain', 'earrings'];
+  const FITS = ['jacket', 'shirt', 'dress', 'leather', 'vest', 'sequin', 'crop'];
+  const ACCS = ['', 'shades', 'hat', 'chain', 'earrings', 'beard', 'phones'];
   const COLORS = ['#121116', '#34343b', '#e9e4da', '#7d1022', '#b8182f', '#10233f', '#0f3a30', '#b18a4a', '#8d929b', '#4a3327'];
   // Hype tiers: name, minimum hype, tip multiplier
   const HYPE = [['Quiet', 0, 1], ['Warm', 25, 1.5], ['Hot', 50, 2], ['On fire', 80, 3]];

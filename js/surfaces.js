@@ -1,9 +1,17 @@
 // Animated surfaces: the lit dance floors and the LED walls behind DJs. Each is one quad with its own shader.
 (function (root) {
-  const T = THREE, lin = c => new T.Color(c).convertSRGBToLinear();
-  const HEAD = 'uniform float t, on, S, uRef; uniform vec3 A, B; uniform sampler2D tRef; varying vec2 p; varying vec4 vRef; varying vec3 vV;\n' +
-    'float hash(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }\n' +
-    'float noise(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }\n';
+  const T = THREE, lin = (c, k = 1) => new T.Color(c).convertSRGBToLinear().multiplyScalar(k);
+  const NOISE = '\n#ifndef NOISE\n#define NOISE\nfloat hash(vec2 q){ vec3 p = fract(vec3(q.xyx) * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\n' +
+    'float noise(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }\n#endif\n';
+  const HEAD = 'uniform float t, on, S, uRef; uniform vec3 A, B; uniform sampler2D tRef; varying vec2 p; varying vec4 vRef; varying vec3 vV;\n' + NOISE;
+  const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; };
+  const radial = canvas(128, 128, x => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.3, '#8f8f8f'); g.addColorStop(.65, '#2e2e2e'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
+  // Adds code to a standard material just before it is lit. vW is the world position. In the second part, tRef at vRef is the mirrored room.
+  function mirror(s, ref, code, always = '', uniforms = {}, declare = '') {
+    Object.assign(s.uniforms, ref, uniforms);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uTex; varying vec4 vRef; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 atW = modelMatrix * vec4(position, 1.); vW = atW.xyz; vRef = uTex * atW;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRef; uniform float uRef; varying vec4 vRef; varying vec3 vW;\n' + declare + NOISE).replace('#include <lights_physical_fragment>', always + (code ? 'if (uRef > .5) { ' + code + ' }' : '') + '\n#include <lights_physical_fragment>');
+  }
   // Each body sets c (light given off) and k (how mirror-like it is). t counts beats.
   const FLOOR = {
     // Big frosted tiles that switch colour on the beat
@@ -56,5 +64,5 @@
     }
     return out;
   }
-  root.Surfaces = { dress };
+  root.Surfaces = { dress, lin, canvas, radial, mirror, NOISE };
 })(this);

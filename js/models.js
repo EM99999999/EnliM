@@ -1,21 +1,34 @@
-// 3D models. Every object is one merged mesh: colour, metalness, roughness and glow are stored per vertex.
-// People are skinned meshes with an 11-bone skeleton, so each one is a single draw call.
+// 3D models. Every object is one merged mesh: colour, metalness, roughness, glow and surface pattern are stored per vertex.
 (function (root) {
-  const T = THREE, { ITEMS, SKINS } = D, col = new T.Color();
+  const T = THREE, { ITEMS } = D, col = new T.Color();
   const RIM = { value: new T.Color('#ff1f3d') };
 
+  // Surface patterns, chosen by the fourth finish value. q = flat coordinates on the face, grain runs along q.y.
+  const DETAIL = `int pt = int(vM.w + .5); if (pt > 0) {
+      vec2 q = abs(vO.y) > .6 ? vL.zx : vec2(vL.x + vL.z, vL.y); float edge = 1. - saturate(normal.z);
+      if (pt == 1) { float a = atan(vL.x, vL.z + .012) * 21., s = .62 * noise(vec2(a, vL.y * 11.)) + .38 * noise(vec2(a * 3.1, vL.y * 17.)); diffuseColor.rgb *= .5 + s; normal = normalize(normal + vec3((s - .5) * 1.1, 0., 0.)); roughnessFactor = .33 + .2 * s; }
+      else if (pt == 2) { vec2 g = vec2(atan(vL.x, vL.z) * 6.5, vL.y * 62.); g.x += .5 * mod(floor(g.y), 2.); vec2 i = floor(g), f = fract(g) - .5; float d = smoothstep(.52, .36, length(f)); vec2 k = vec2(hash(i), hash(i + 41.)) - .5; normal = normalize(normal + vec3(k * 1.15, 0.)); diffuseColor.rgb *= .35 + .9 * d; roughnessFactor = .22; metalnessFactor = .85; }
+      else if (pt == 3) { float g = .6 * noise(q * vec2(46., 2.6)) + .4 * noise(q * vec2(120., 7.)), k = noise(q * vec2(5., 1.1) + 13.); diffuseColor.rgb *= .5 + .75 * g + .3 * k; roughnessFactor = clamp(roughnessFactor + (g - .5) * .35, .08, 1.); }
+      else if (pt == 4) { float g = noise(q * 420.); diffuseColor.rgb *= .92 + .16 * g; totalEmissiveRadiance += diffuseColor.rgb * edge * edge * .12; }
+      else if (pt == 5) { float g = noise(q * vec2(9., 5.)) * .6 + noise(q * 26.) * .4; diffuseColor.rgb *= .72 + .56 * g; totalEmissiveRadiance += vColor * (edge * edge * .5 + .05 * g); }
+      else if (pt == 6) { float g = noise(q * vec2(240., 9.)); roughnessFactor = clamp(roughnessFactor + (g - .5) * .2 + (noise(q * 5.) - .5) * .12, .06, 1.); diffuseColor.rgb *= .88 + .24 * g; }
+      else if (pt == 7) { vec2 w = vec2(noise(q * 2.3), noise(q * 2.3 + 7.)); float v = abs(noise(q * 2.1 + w * 1.9) - .5), u = abs(noise(q * 4.6 - w * 2.4 + 3.) - .5), l = dot(vColor, vec3(.33)); vec3 c = l > .25 ? vColor * vec3(.42, .4, .42) : vColor * 3.2 + vec3(.075, .06, .042); diffuseColor.rgb = mix(diffuseColor.rgb * (.85 + .3 * w.x), c, .75 * exp(-v * 34.) * w.y + .35 * exp(-u * 46.) * w.x); }
+      else if (pt == 8) { totalEmissiveRadiance += vColor * vec3(.16, .055, .04) * edge * edge; }
+      else if (pt == 9) { float g = noise(q * 34.) * .55 + noise(q * 90.) * .45; normal = normalize(normal + vec3(g - .5, noise(q * 34. + 9.) - .5, 0.) * .34); roughnessFactor = .3 + .2 * g; diffuseColor.rgb *= .8 + .4 * g; }
+    }
+    `;
   function material(opts = {}, rim = .5) {
     const m = new T.MeshStandardMaterial({ vertexColors: true, envMapIntensity: .6, ...opts });
     m.onBeforeCompile = s => {
       s.uniforms.uRim = RIM; s.uniforms.uRimK = { value: rim };
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aM; varying vec3 vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM = aM;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vM; uniform vec3 uRim; uniform float uRimK;')
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aM; varying vec4 vM; varying vec3 vL, vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM = aM; vL = position; vO = normal;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vM; varying vec3 vL, vO; uniform vec3 uRim; uniform float uRimK;\n' + Surfaces.NOISE)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vM.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vM.x;')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * vM.z + uRim * uRimK * pow(1. - saturate(normal.z), 3.) * (1. - step(.01, vM.z));');
+        .replace('#include <emissivemap_fragment>', DETAIL + 'totalEmissiveRadiance += vColor * vM.z + uRim * uRimK * pow(1. - saturate(normal.z), 3.) * (1. - step(.01, vM.z));');
     };
     m.customProgramCacheKey = () => 'club' + rim; return m;
   }
-  const SOLID = material({}, .18), SKIN = material({ skinning: true }, .5);
+  const SOLID = material({}, .18);
 
   // Stack of elliptical rings [y, rx, rz, cx, cz]. sq < 1 squares the ring off for upholstery.
   function loft(rings, seg = 10, sq = 1) {
@@ -27,11 +40,11 @@
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
   }
 
-  // Finishes: metalness, roughness, glow
-  const F = { matte: [0, .85, 0], wool: [0, .72, 0], silk: [.15, .4, 0], satin: [.1, .45, 0], gloss: [.3, .12, 0], brass: [1, .26, 0], steel: [1, .35, 0], velvet: [0, .95, 0], skin: [0, .64, 0], hair: [0, .55, 0], glow: [0, 1, 1.6], soft: [0, 1, .55], hot: [0, 1, 3] };
+  // Finishes: metalness, roughness, glow, pattern (1 hair, 2 sequins, 3 wood, 4 cloth, 5 velvet, 6 brushed metal, 7 marble, 8 skin, 9 leather)
+  const F = { matte: [0, .85, 0, 0], cloth: [0, .8, 0, 4], wool: [0, .72, 0, 4], silk: [.15, .4, 0, 4], satin: [.1, .45, 0, 0], gloss: [.3, .12, 0, 0], brass: [1, .26, 0, 6], steel: [1, .35, 0, 6], velvet: [0, .95, 0, 5], skin: [0, .52, 0, 8], hair: [0, .45, 0, 1], sequin: [.85, .22, 0, 2], wood: [.05, .42, 0, 3], plank: [0, .75, 0, 3], marble: [.12, .13, 0, 7], leather: [.1, .38, 0, 9], glow: [0, 1, 1.6, 0], soft: [0, 1, .55, 0], hot: [0, 1, 3, 0] };
   class Builder {
     constructor() { this.p = []; }
-    add(geo, c, f = 'matte', bone) { this.p.push([geo.index ? geo.toNonIndexed() : geo, c, F[f] || f, bone]); return this; }
+    add(geo, c, f = 'matte', bone) { this.p.push([geo.index ? geo.toNonIndexed() : geo, c, F[f] || [f[0], f[1], f[2], f[3] || 0], bone]); return this; }
     turn(g, x, y, z, o = {}) { if (o.rx) g.rotateX(o.rx); if (o.rz) g.rotateZ(o.rz); if (o.ry) g.rotateY(o.ry); return g.translate(x, y, z); }
     box(w, h, d, x, y, z, c, f, o) { return this.add(this.turn(new T.BoxGeometry(w, h, d), x, y + h / 2, z, o), c, f, o && o.bone); }
     cyl(a, b, h, x, y, z, c, f, o = {}) { return this.add(this.turn(new T.CylinderGeometry(a, b, h, o.seg || 16), x, y + h / 2, z, o), c, f, o.bone); }
@@ -41,102 +54,22 @@
     // Upholstered block with rounded edges
     pad(w, h, d, x, y, z, c, f = 'velvet') { const e = Math.min(.06, h / 3), a = w / 2, b = d / 2; return this.add(loft([[0, a - e, b - e], [e * .4, a - e * .3, b - e * .3], [e, a, b], [h - e, a, b], [h - e * .3, a - e * .3, b - e * .3], [h, a - e, b - e]], 28, .28).translate(x, y, z), c, f); }
     geometry(skinned) {
-      const n = this.p.reduce((s, [g]) => s + g.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), M = new Float32Array(n * 3);
+      const n = this.p.reduce((s, [g]) => s + g.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), M = new Float32Array(n * 4);
       const S = skinned && new Uint16Array(n * 4), W = skinned && new Float32Array(n * 4); let i = 0;
       for (const [g, c, f, bone = 0] of this.p) {
-        const pos = g.attributes.position, m = pos.count; P.set(pos.array, i * 3); N.set(g.attributes.normal.array, i * 3); col.set(c).convertSRGBToLinear();
+        const pos = g.attributes.position, m = pos.count; P.set(pos.array, i * 3); N.set(g.attributes.normal.array, i * 3); const vary = typeof c === 'function'; if (!vary) col.set(c).convertSRGBToLinear(); // a colour, or a function of the position
         for (let j = 0; j < m; j++) {
-          C.set([col.r, col.g, col.b], (i + j) * 3); M.set(f, (i + j) * 3);
+          if (vary) col.copy(c(pos.getX(j), pos.getY(j), pos.getZ(j))); C.set([col.r, col.g, col.b], (i + j) * 3); M.set(f, (i + j) * 4);
           if (skinned) { // bone: index, or [lower, upper, y0, y1] to blend across a joint
             if (typeof bone === 'number') { S[(i + j) * 4] = bone; W[(i + j) * 4] = 1; } else { let k = Math.max(0, Math.min(1, (pos.getY(j) - bone[2]) / (bone[3] - bone[2]))); k = k * k * (3 - 2 * k); S.set([bone[0], bone[1]], (i + j) * 4); W.set([1 - k, k], (i + j) * 4); }
           }
         }
         i += m; g.dispose();
       }
-      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(N, 3)); geo.setAttribute('color', new T.BufferAttribute(C, 3)); geo.setAttribute('aM', new T.BufferAttribute(M, 3));
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(N, 3)); geo.setAttribute('color', new T.BufferAttribute(C, 3)); geo.setAttribute('aM', new T.BufferAttribute(M, 4));
       if (skinned) { geo.setAttribute('skinIndex', new T.BufferAttribute(S, 4)); geo.setAttribute('skinWeight', new T.BufferAttribute(W, 4)); } return geo;
     }
     build(mat = SOLID) { const m = new T.Mesh(this.geometry(), mat); m.castShadow = m.receiveShadow = true; return m; }
-  }
-
-  // ---------- people: 1.45 units tall, facing +z ----------
-  const HIP = 0, CHEST = 1, HEAD = 2, AL = 3, FL = 4, AR = 5, FR = 6, TL = 7, SL = 8, TR = 9, SR = 10;
-  function person(look, finish) {
-    const b = new Builder(), dress = look.fit === 'dress', jacket = look.fit === 'jacket', w = look.big ? 1.2 : dress ? .82 : 1, skin = finish ? look.top : SKINS[look.skin] || SKINS[2], hair = look.hair;
-    const top = look.top, cloth = finish || (look.metal ? 'steel' : jacket ? 'wool' : dress ? 'silk' : 'matte'), fs = finish || 'skin', fh = finish || 'hair', body = [HIP, CHEST, .84, 1], H = { bone: HEAD };
-    // head, neck, face
-    b.loft([[1.222, .024, .03, 0, .03], [1.24, .045, .05, 0, .022], [1.275, .063, .073, 0, .01], [1.325, .074, .088], [1.375, .075, .092, 0, -.004], [1.42, .06, .076, 0, -.008], [1.442, .03, .04, 0, -.01]], skin, fs, H);
-    b.cyl(.036, .046, .12, 0, 1.14, -.004, skin, fs, { bone: [CHEST, HEAD, 1.18, 1.24], seg: 10 });
-    b.ball(.011, .022, .016, 0, 1.318, .087, skin, fs, { ...H, seg: 6, rows: 5 }).ball(.022, .008, .01, 0, 1.272, .075, dress ? '#8c2331' : '#7a4638', fs, { ...H, seg: 8, rows: 4 });
-    for (const s of [-1, 1]) { b.ball(.0135, .0065, .008, s * .03, 1.342, .0785, '#d9d2ca', finish || 'gloss', { ...H, seg: 8, rows: 5 }).ball(.0062, .0066, .005, s * .03, 1.342, .0845, '#120c0a', finish || 'gloss', { ...H, seg: 7, rows: 5 }).box(.03, .004, .01, s * .03, 1.348, .082, '#0c0809', finish || 'matte', H).box(.034, .007, .012, s * .031, 1.36, .08, hair || '#111', fh, { ...H, rz: -s * .08 }).ball(.01, .022, .016, s * .075, 1.33, 0, skin, fs, { ...H, seg: 6, rows: 5 }); }
-    // hair
-    if (look.hs === 'bald') { if (look.big) b.loft([[1.222, .03, .035, 0, .032], [1.245, .053, .056, 0, .022], [1.27, .066, .074, 0, .012]], '#1a100c', fh, H); }
-    else if (look.hs === 'afro') b.ball(.135, .13, .135, 0, 1.4, -.035, hair, 'matte', { ...H, seg: 16, rows: 12 });
-    else {
-      b.ball(.081, .068, .1, 0, 1.396, -.02, hair, fh, { ...H, rx: -.4, seg: 16, rows: 12 }).loft([[1.27, .06, .035, 0, -.055], [1.32, .078, .05, 0, -.05], [1.39, .08, .07, 0, -.035]], hair, fh, H);
-      if (look.hs === 'quiff') b.ball(.06, .034, .05, 0, 1.452, .045, hair, fh, { ...H, rx: -.35 });
-      if (look.hs === 'mohawk') b.loft([[1.42, .03, .1, 0, -.02], [1.47, .02, .095, 0, -.02], [1.51, .006, .07, 0, -.02]], hair, fh, H);
-      if (look.hs === 'bun') b.ball(.045, .042, .045, 0, 1.47, -.075, hair, fh, H);
-      if (look.hs === 'bob') b.loft([[1.225, .088, .055, 0, -.035], [1.24, .097, .07, 0, -.03], [1.32, .095, .075, 0, -.028], [1.4, .075, .07, 0, -.02]], hair, fh, H);
-      if (look.hs === 'long') b.loft([[1.0, .05, .018, 0, -.095], [1.04, .085, .03, 0, -.092], [1.2, .092, .042, 0, -.075], [1.32, .09, .062, 0, -.05], [1.4, .075, .07, 0, -.025]], hair, fh, H);
-    }
-    if (look.acc === 'shades') { for (const s of [-1, 1]) b.box(.052, .03, .012, s * .033, 1.33, .088, '#050506', 'gloss', H).box(.006, .008, .09, s * .074, 1.348, .045, '#050506', 'gloss', H); b.box(.03, .006, .01, 0, 1.352, .09, '#050506', 'gloss', H); }
-    if (look.acc === 'stache') b.box(.05, .012, .014, 0, 1.285, .082, '#0c0a0c', 'hair', H);
-    if (look.acc === 'hat') b.cyl(.155, .16, .01, 0, 1.4, -.01, '#0d0c10', 'velvet', { ...H, seg: 24 }).loft([[1.41, .088, .1, 0, -.01], [1.49, .078, .088, 0, -.01], [1.5, .05, .07, 0, -.01]], '#0d0c10', 'velvet', { ...H, seg: 16 }).loft([[1.41, .09, .102, 0, -.01], [1.43, .089, .1, 0, -.01]], '#7d1022', 'satin', { ...H, seg: 16 });
-    if (look.acc === 'crown') b.loft([[1.385, .092, .108, 0, -.012], [1.405, .092, .108, 0, -.012]], '#d9ab45', 'brass', { ...H, seg: 18 }).ball(.012, .022, .012, 0, 1.425, .094, '#d9ab45', 'brass', H);
-    if (look.acc === 'chain') b.ring(.084, .0055, 0, 1.166, .026, '#d9ab45', 'brass', { rx: Math.PI / 2 + .7, seg: 20, bone: CHEST });
-    if (look.acc === 'earrings') for (const s of [-1, 1]) b.ball(.007, .02, .007, s * .078, 1.295, .004, '#d9ab45', 'brass', { ...H, seg: 6, rows: 4 });
-    // torso
-    if (dress) {
-      b.loft([[.5, .118, .1], [.6, .122, .104], [.72, .118, .096], [.8, .108, .084], [.92, .078, .062], [1.02, .096, .076, 0, .004], [1.09, .1, .076, 0, .004], [1.13, .085, .055]], top, cloth, { bone: body, seg: 14 });
-      b.loft([[1.1, .098, .058], [1.14, .13, .056], [1.172, .102, .047], [1.205, .046, .04]], skin, fs, { bone: CHEST });
-    } else {
-      b.loft([[.7, .1 * w, .078], [.8, .11 * w, .08], [.92, .108 * w, .075], [1.04, .135 * w, .088], [1.1, .152 * w, .088], [1.15, .15 * w, .074], [1.182, .112 * w, .058], [1.212, .052, .044]], top, cloth, { bone: body, seg: 14 });
-      if (jacket) { // shirt in the V of the jacket, lapels along its edges
-        const shirt = finish ? top : look.big || top === '#e9e4da' ? '#141318' : '#cfc8bc', lapel = finish ? top : '#' + new T.Color(top).multiplyScalar(.72).getHexString();
-        b.loft([[.95, .003, .006, 0, .078], [1.05, .026, .01, 0, .083], [1.13, .044, .012, 0, .077], [1.18, .05, .02, 0, .045], [1.215, .044, .044, 0, .004]], shirt, finish || 'matte', { bone: CHEST });
-        for (const s of [-1, 1]) b.loft([[.93, .008, .006, s * .006, .08], [1.05, .017, .008, s * .036, .087], [1.13, .021, .009, s * .058, .078], [1.18, .017, .014, s * .062, .05], [1.215, .01, .03, s * .046, .0]], lapel, cloth, { bone: CHEST, seg: 8 });
-      } else b.loft([[1.196, .05, .046], [1.216, .046, .043]], top, cloth, { bone: CHEST, seg: 14 });
-      b.loft([[.735, .112 * w, .083], [.765, .113 * w, .084]], '#0c0b0e', finish || 'gloss', { bone: HIP, seg: 14 }).box(.03, .026, .01, 0, .737, .084, '#c9ced6', finish || 'steel', { bone: HIP });
-    }
-    // limbs
-    for (const s of [-1, 1]) {
-      const x = s * .068 * w, L = s < 0, leg = [L ? SL : SR, L ? TL : TR, .33, .45], sh = s * (dress ? .142 : .152) * (look.big ? 1.2 : 1), arm = [L ? FL : FR, L ? AL : AR, .88, .98], foot = L ? SL : SR;
-      if (dress) b.loft([[.05, .02, .024, x], [.14, .026, .03, x], [.24, .036, .042, x, -.006], [.39, .037, .042, x], [.58, .055, .058, x]], skin, fs, { bone: leg }).loft([[0, .012, .012, x, -.04], [.06, .022, .025, x, -.03]], '#0b0a0d', 'gloss', { bone: foot }).loft([[0, .026, .05, x, .045], [.03, .024, .05, x, .035], [.06, .018, .03, x, .01]], '#0b0a0d', 'gloss', { bone: foot });
-      else b.loft([[.04, .042, .048, x], [.2, .041, .047, x], [.39, .05, .056, x], [.58, .066, .072, x], [.74, .074 * w, .078, x]], look.bot, finish || 'matte', { bone: leg }).loft([[0, .038, .085, x, .035], [.03, .037, .082, x, .033], [.06, .03, .045, x, .005]], '#0b0a0d', 'gloss', { bone: foot });
-      const bare = dress, short = look.fit === 'shirt' && !look.big;
-      b.loft([[.69, .023, .026, sh], [.8, .031, .034, sh], [.93, .034, .037, sh], [1.04, .038, .043, sh], ...(short ? [[1.07, .036, .04, sh]] : [[1.1, .044, .05, sh * .98], [1.145, .041, .046, sh * .93], [1.17, .026, .034, sh * .84]])], bare || short ? skin : top, bare || short ? fs : cloth, { bone: arm });
-      if (short) b.loft([[.99, .045, .05, sh], [1.09, .048, .054, sh * .99], [1.145, .043, .05, sh * .93], [1.174, .027, .036, sh * .83]], top, cloth, { bone: L ? AL : AR });
-      b.ball(.02, .045, .03, sh, .655, .004, skin, fs, { bone: L ? FL : FR, seg: 8, rows: 6 });
-    }
-    const ax = (dress ? .142 : .152) * (look.big ? 1.2 : 1), bones = Array.from({ length: 11 }, () => new T.Bone()), at = [[0, .76, 0], [0, .92, 0], [0, 1.2, 0], [-ax, 1.125, 0], [-ax, .93, 0], [ax, 1.125, 0], [ax, .93, 0], [-.068 * w, .74, 0], [-.068 * w, .39, 0], [.068 * w, .74, 0], [.068 * w, .39, 0]], up = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9];
-    bones.forEach((k, i) => { const p = up[i] < 0 ? [0, 0, 0] : at[up[i]]; k.position.set(at[i][0] - p[0], at[i][1] - p[1], at[i][2] - p[2]); if (up[i] >= 0) bones[up[i]].add(k); });
-    const mesh = new T.SkinnedMesh(b.geometry(true), SKIN), g = new T.Group(); mesh.add(bones[0]); mesh.updateMatrixWorld(true); mesh.bind(new T.Skeleton(bones)); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; g.add(mesh);
-    g.userData = { bones, mesh, h0: bones[0].position.clone() }; return g;
-  }
-
-  const GLASS = new Builder().cyl(.026, .018, .06, 0, 0, 0, '#ff9a3c', 'soft', { seg: 8 }).geometry();
-  function pose(g, mode, ph, id, holding) {
-    const { bones: B, h0 } = g.userData, s = Math.sin(ph), c = Math.cos(ph), s2 = Math.sin(ph * 2), R = (i, x = 0, y = 0, z = 0) => B[i].rotation.set(x, y, z);
-    let dx = 0, dy = 0, knee = 0, hz = 0, hy = 0, cz = 0, cy = 0, cx = 0, nx = 0, ny = 0, aL = [.02, 0, -.05], aR = [.02, 0, .05], fL = -.18, fR = -.18, tL = 0, tR = 0, kL = 0, kR = 0;
-    if (mode === 'walk') { tL = -s * .48; tR = s * .48; kL = Math.max(0, c) * .75 + .06; kR = Math.max(0, -c) * .75 + .06; aL[0] = s * .4; aR[0] = -s * .4; fL = fR = -.35; dy = -Math.abs(s) * .025; cy = s * .1; hy = -s * .08; }
-    else if (mode === 'sit') { B[0].position.set(0, .5, -.12); R(0, -.12); R(1, .02); R(2, .06, Math.sin(ph * .25) * .3); R(TL, -1.4, 0, -.06); R(TR, -1.4, 0, .06); R(SL, 1.42); R(SR, 1.42); R(AL, -.5, 0, -.12); R(AR, -.45, 0, .12); R(FL, -.75); R(FR, holding ? -1.5 : -.75); return; }
-    else if (mode === 'dance' || mode === 'dj') {
-      knee = .16 + s2 * .13; nx = .08 + s2 * .09;
-      switch (mode === 'dj' ? 9 : id % 5) {
-        case 0: dx = s * .035; hz = s * .1; cz = -s * .13; aL = [-.55 + c * .2, 0, -.25]; aR = [-.55 - c * .2, 0, .25]; fL = -1.5 - s * .25; fR = -1.5 + s * .25; break;
-        case 1: dx = s * .025; hz = s * .07; cz = -s * .08; aR = [-2.65 + s2 * .12, 0, .15]; fR = -.35 - s2 * .15; aL = [-.35, 0, -.18]; fL = -1.2; ny = s * .2; break;
-        case 2: dx = s * .075; hy = s * .22; cy = -s * .3; tL = s * .12; tR = -s * .12; aL = [-.3 + s * .4, 0, -.2]; aR = [-.3 - s * .4, 0, .2]; fL = fR = -1.05; break;
-        case 3: dx = s * .045; hz = s * .13; cz = -s * .16; aL = [-2.35, 0, -.35 + s * .1]; aR = [-2.35, 0, .35 + s * .1]; fL = fR = -1.25; ny = c * .25; break;
-        case 4: cy = s * .32; hy = -s * .12; cx = .1; aL = [-.7, 0, -.35]; aR = [-.7, 0, .35]; fL = fR = -1.35 + s2 * .15; break;
-        default: cx = .16; nx = .16 + s2 * .12; aL = [-.85, 0, -.08]; aR = [-.8 + s * .05, 0, .08]; fL = -.75 + s * .1; fR = -.75 - s * .1; if (Math.sin(ph / 16) > .5) { aR = [-2.7 + s2 * .1, 0, .1]; fR = -.25; } knee *= .6;
-      }
-    } else if (mode === 'work') { aL = [-.8 + s * .12, 0, -.05]; aR = [-.8 - s * .12, 0, .05]; fL = -1.2; fR = -1.2 + Math.sin(ph * 3) * .25; nx = .22; }
-    else { const q = Math.sin(ph * .22 + id); dx = q * .015; hz = q * .035; cz = -q * .035; ny = Math.sin(ph * .13 + id * 2) * .5; }
-    if (holding && mode !== 'work') { aR = [-.35, 0, .12]; fR = -1.55 - (Math.sin(ph * .3 + id) > .85 ? .7 : 0); }
-    B[0].position.set(h0.x + dx, h0.y + dy - .7 * (1 - Math.cos(knee)), h0.z);
-    R(0, 0, hy, hz); R(1, cx, cy, cz); R(2, nx - cx, ny, -cz * .5); R(AL, ...aL); R(AR, ...aR); R(FL, fL); R(FR, fR);
-    R(TL, tL - knee, 0, -hz * .9 - dx * .9); R(TR, tR - knee, 0, -hz * .9 - dx * .9); R(SL, kL + knee * 2); R(SR, kR + knee * 2);
   }
 
   // ---------- furniture: local coordinates 0..w by 0..d, front faces +z. u = upgrades and city light colours ----------
@@ -155,36 +88,36 @@
   const M = {
     // ----- bars -----
     bar(b, u) { // pub counter: planks, beer taps, a fridge
-      b.box(3, 1.25, .12, 1.5, 0, .08, '#2a1a10', 'matte'); for (let i = 0; i < 15; i++) b.box(.18, 1.2, .02, .11 + i * .199, .02, .145, i % 3 ? '#3a2414' : '#2f1c10', 'matte');
-      b.box(1.7, .05, .26, 2.05, 1.02, .27, '#5a3a20', 'satin'); bottles(b, 1.3, 2.8, 1.07, .28, 9, 0); b.box(1.1, .55, .03, 2.05, 1.35, .1, '#15201a', 'matte').box(1.18, .63, .02, 2.05, 1.31, .08, '#4a2f1a', 'matte'); for (let i = 0; i < 4; i++) b.box(.5 + (i % 2) * .25, .025, .01, 1.98, 1.76 - i * .11, .12, '#c9c4b8', 'soft');
+      b.box(3, 1.25, .12, 1.5, 0, .08, '#2a1a10', 'plank'); for (let i = 0; i < 15; i++) b.box(.18, 1.2, .02, .11 + i * .199, .02, .145, i % 3 ? '#4a2e1a' : '#3a2414', 'plank');
+      b.box(1.7, .05, .26, 2.05, 1.02, .27, '#6a4426', 'wood'); bottles(b, 1.3, 2.8, 1.07, .28, 9, 0); b.box(1.1, .55, .03, 2.05, 1.35, .1, '#15201a', 'matte').box(1.18, .63, .02, 2.05, 1.31, .08, '#5a3a20', 'wood'); for (let i = 0; i < 4; i++) b.box(.5 + (i % 2) * .25, .025, .01, 1.98, 1.76 - i * .11, .12, '#c9c4b8', 'soft');
       b.box(.95, .86, .34, .6, 0, .24, '#1b1a1f', 'steel').box(.83, .66, .02, .6, .1, .415, '#bfe0ff', 'soft'); bottles(b, .28, .95, .14, .42, 6, 1); b.box(.03, .5, .04, 1.03, .18, .43, '#8d929c', 'steel');
-      b.box(2.9, .86, .46, 1.5, 0, 1.5, '#2b190e', 'matte'); for (let i = 0; i < 16; i++) b.box(.172, .84, .04, .13 + i * .183, .01, 1.74, ['#5b3a20', '#4a2d18', '#543419'][i % 3], 'matte');
-      b.box(3, .08, .72, 1.5, .87, 1.5, '#6d4626', 'satin').box(2.8, .012, .02, 1.5, .84, 1.79, u.A, 'glow');
+      b.box(2.9, .86, .46, 1.5, 0, 1.5, '#2b190e', 'plank'); for (let i = 0; i < 16; i++) b.box(.172, .84, .04, .13 + i * .183, .01, 1.74, ['#5b3a20', '#4a2d18', '#543419'][i % 3], 'plank');
+      b.box(3, .08, .72, 1.5, .87, 1.5, '#8a5a30', 'wood').box(2.8, .012, .02, 1.5, .84, 1.79, u.A, 'glow');
       for (const [x, c] of [[1.2, '#a8231f'], [1.38, '#d9a02a'], [1.56, '#2c6b3a'], [1.74, '#e8e3da']]) b.cyl(.016, .016, .24, x, 1.02, 1.42, BR, 'brass', { seg: 8 }).cyl(.022, .012, .13, x, 1.24, 1.44, c, 'gloss', { rx: .25, seg: 8 }); b.box(.76, .1, .12, 1.47, .95, 1.42, BR, 'brass');
       for (const [x, z] of [[.5, 1.55], [2.35, 1.6], [2.55, 1.45]]) b.cyl(.045, .038, .13, x, .95, z, '#d98a1a', 'soft', { seg: 10 }).cyl(.046, .046, .025, x, 1.08, z, '#f4ead6', 'soft', { seg: 10 });
     },
     bar_cocktail(b, u) { // backlit bottles, black marble, neon edge
       b.box(3, 2.05, .2, 1.5, 0, .1, BLK, 'satin').box(2.74, 1.1, .02, 1.5, .78, .21, '#ff8a2e', 'soft');
       for (const y of [.78, 1.16, 1.54]) { b.box(2.8, .03, .24, 1.5, y, .3, BR, 'brass'); bottles(b, .24, 2.8, y + .03, .32, 13, y * 5 | 0); } for (const x of [.12, 1.04, 1.96, 2.88]) b.box(.03, 1.14, .24, x, .78, .3, BR, 'brass');
-      b.box(2.94, .86, .5, 1.5, 0, 1.5, WOOD, 'satin'); for (let i = 0; i < 24; i++) b.box(.055, .74, .03, .1 + i * .1217, .06, 1.755, '#2e1a10', 'satin');
-      b.box(3, .05, .74, 1.5, .9, 1.5, MAR, 'gloss').box(3, .02, .02, 1.5, .868, 1.86, u.A, 'hot').box(2.94, .02, .02, 1.5, .02, 1.79, u.A, 'glow').box(2.9, .02, .03, 1.5, 2.05, .2, u.A, 'hot');
+      b.box(2.94, .86, .5, 1.5, 0, 1.5, '#3a2014', 'wood'); for (let i = 0; i < 24; i++) b.box(.055, .74, .03, .1 + i * .1217, .06, 1.755, '#4e2c18', 'wood');
+      b.box(3, .05, .74, 1.5, .9, 1.5, MAR, 'marble').box(3, .02, .02, 1.5, .868, 1.86, u.A, 'hot').box(2.94, .02, .02, 1.5, .02, 1.79, u.A, 'glow').box(2.9, .02, .03, 1.5, 2.05, .2, u.A, 'hot');
       b.cyl(.018, .018, 2.9, 1.5, .2 - 1.45, 1.86, BR, 'brass', { rz: Math.PI / 2, seg: 8 }).cyl(.13, .1, .16, .4, .95, 1.45, '#b9bec7', 'steel').cyl(.035, .04, .24, .4, .97, 1.45, '#0c2a18', 'gloss', { rz: .25, seg: 8 });
       for (const [x, c] of [[1.0, '#ff5a78'], [1.16, '#ffb066'], [2.4, '#7fe3c0']]) glass(b, x, .95, 1.42, c);
     },
     bar_copper(b, u) { // speakeasy: arched shelves, copper drum front, pendant lamps
-      b.box(3, 2.2, .16, 1.5, 0, .08, '#0d1f18', 'satin');
+      b.box(3, 2.2, .16, 1.5, 0, .08, '#0d1f18', 'leather');
       for (const x of [.52, 1.5, 2.48]) { const g = new T.Shape(); g.moveTo(-.4, 0); g.lineTo(-.4, .8); g.absarc(0, .8, .4, Math.PI, 0, true); g.lineTo(.4, 0); g.closePath(); b.add(new T.ShapeGeometry(g, 20).translate(x, .75, .17), '#ff9c4a', 'soft'); b.add(new T.TorusGeometry(.42, .03, 8, 24, Math.PI).translate(x, 1.55, .19), '#b8703c', 'brass'); for (const s of [-.42, .42]) b.box(.055, .82, .06, x + s, .74, .19, '#b8703c', 'brass'); for (const y of [.75, 1.08, 1.41]) { b.box(.8, .025, .2, x, y, .28, '#b8703c', 'brass'); bottles(b, x - .32, x + .36, y + .025, .29, 4, x * 7 + y * 9 | 0); } }
-      b.box(2.9, .86, .46, 1.5, 0, 1.48, '#1a0f0a', 'satin'); for (let i = 0; i < 9; i++) b.cyl(.158, .158, .74, .18 + i * .33, .07, 1.62, '#c47a44', [1, .3, .02], { seg: 18 }); for (const y of [.05, .8]) b.box(2.98, .04, .52, 1.5, y, 1.54, '#8a4f2a', 'brass');
-      b.box(3.02, .07, .8, 1.5, .88, 1.48, '#26140c', 'gloss').box(3.04, .03, .82, 1.5, .87, 1.48, '#c47a44', 'brass').box(2.9, .016, .02, 1.5, .015, 1.8, u.A, 'glow');
+      b.box(2.9, .86, .46, 1.5, 0, 1.48, '#2a170e', 'wood'); for (let i = 0; i < 9; i++) b.cyl(.158, .158, .74, .18 + i * .33, .07, 1.62, '#c47a44', [1, .28, .02, 6], { seg: 18 }); for (const y of [.05, .8]) b.box(2.98, .04, .52, 1.5, y, 1.54, '#8a4f2a', 'brass');
+      b.box(3.02, .07, .8, 1.5, .88, 1.48, '#4a2816', [.05, .2, 0, 3]).box(3.04, .03, .82, 1.5, .87, 1.48, '#c47a44', 'brass').box(2.9, .016, .02, 1.5, .015, 1.8, u.A, 'glow');
       for (const x of [.6, 1.5, 2.4]) b.cyl(.008, .008, .55, x, 2.05, 1.3, '#1a1a1e', 'satin', { seg: 5 }).cyl(.05, .17, .16, x, 1.92, 1.3, '#c47a44', 'brass', { seg: 20 }).ball(.055, .055, .055, x, 1.91, 1.3, u.A, 'hot', { seg: 10 }); b.box(2.3, .04, .04, 1.5, 2.58, 1.3, '#8a4f2a', 'brass'); for (const x of [.4, 2.6]) b.box(.04, .04, 1.22, x, 2.58, .7, '#8a4f2a', 'brass').box(.04, .42, .04, x, 2.18, .12, '#8a4f2a', 'brass');
       glass(b, .9, .95, 1.5, '#d9761e'); glass(b, 2.0, .95, 1.58, '#d9761e'); b.cyl(.07, .05, .2, 2.7, .95, 1.4, '#c47a44', 'brass', { seg: 14 });
     },
     bar_champagne(b, u) { // white marble, gold lattice of bottles, ice buckets
-      b.box(4, 2.3, .14, 2, 0, .07, '#cfc8bd', 'gloss').box(3.6, 1.35, .02, 2, .75, .15, u.t || '#ffcf86', 'soft');
+      b.box(4, 2.3, .14, 2, 0, .07, '#cfc8bd', 'marble').box(3.6, 1.35, .02, 2, .75, .15, u.t || '#ffcf86', 'soft');
       for (let r = 0; r < 4; r++) for (let i = 0; i < 12; i++) { const x = .37 + i * .296, y = .9 + r * .32; b.cyl(.055, .055, .02, x, y + .02, .3, '#0f2a18', 'gloss', { rx: Math.PI / 2, seg: 12 }).cyl(.026, .03, .13, x, y, .37, '#e3b04a', 'brass', { rx: Math.PI / 2, seg: 8 }); } for (let i = 0; i < 13; i++) b.box(.018, 1.36, .1, .22 + i * .296, .75, .24, '#d9a94e', 'brass'); for (let r = 0; r < 5; r++) b.box(3.6, .018, .1, 2, .75 + r * .335, .24, '#d9a94e', 'brass');
       b.box(3.75, .08, .2, 2, 2.12, .2, '#d9a94e', 'brass'); for (const x of [.1, 3.9]) b.box(.12, 2.2, .24, x, 0, .2, '#d9a94e', 'brass');
-      b.box(3.9, .86, .42, 2, 0, 1.46, '#d8d2c8', 'satin'); for (let i = 0; i < 19; i++) b.cyl(.1, .1, .74, .11 + i * .21, .08, 1.68, '#ece6dc', 'satin', { seg: 12 });
-      b.box(4.02, .07, .84, 2, .88, 1.48, '#f0ebe2', 'gloss').box(4.05, .03, .86, 2, .865, 1.48, '#d9a94e', 'brass').box(4, .08, .6, 2, 0, 1.52, '#d9a94e', 'brass').box(3.9, .02, .02, 2, .845, 1.88, u.A, 'glow');
+      b.box(3.9, .86, .42, 2, 0, 1.46, '#d8d2c8', 'marble'); for (let i = 0; i < 19; i++) b.cyl(.1, .1, .74, .11 + i * .21, .08, 1.68, '#ece6dc', 'marble', { seg: 12 });
+      b.box(4.02, .07, .84, 2, .88, 1.48, '#f0ebe2', 'marble').box(4.05, .03, .86, 2, .865, 1.48, '#d9a94e', 'brass').box(4, .08, .6, 2, 0, 1.52, '#d9a94e', 'brass').box(3.9, .02, .02, 2, .845, 1.88, u.A, 'glow');
       for (const x of [.75, 3.0]) { b.cyl(.17, .12, .24, x, .95, 1.42, '#e3b04a', 'brass', { seg: 22 }); for (const [d, z] of [[-.06, .2], [.07, -.18]]) b.cyl(.036, .042, .26, x + d, 1.06, 1.42, '#0f2a18', 'gloss', { rz: z, seg: 8 }).cyl(.018, .02, .12, x + d - z * .19, 1.3, 1.42, '#e3b04a', 'brass', { rz: z, seg: 7 }); }
       for (let l = 0; l < 3; l++) for (let i = 0; i < 3 - l; i++) glass(b, 1.7 + i * .15 + l * .075, .95 + l * .14, 1.46, '#ffca6a');
       for (const x of [.2, 3.8]) b.cyl(.03, .05, .42, x, .95, 1.5, '#d9a94e', 'brass', { seg: 10 }).ball(.1, .1, .1, x, 1.45, 1.5, '#ffe6b8', 'glow', { seg: 14 });
@@ -209,12 +142,12 @@
     },
     dj_vinyl(b, u) { // walnut booth, two turntables, a wall of records
       const W2 = '#4a2a16', SL = ['#7a1f1c', '#1d3a4a', '#8a6a24', '#24402a', '#5a2140', '#8d8576', '#1c1b22', '#a34a1c'];
-      b.box(3, 1.95, .34, 1.5, 0, .17, '#1e110a', 'matte'); for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) { let x = .06 + k * .485, i = r * 7 + k * 3; const e = x + .43; while (x < e - .02) { const w = .018 + (i * 7 % 5) * .006; b.box(w, .36 + (i * 3 % 4) * .012, .3, x + w / 2, .06 + r * .465, .22, SL[i * 5 % 8], 'matte'); x += w + .004; i++; if (i % 11 === 5) x += .05; } }
-      for (let r = 0; r < 5; r++) b.box(3, .035, .38, 1.5, r * .465 + .015, .19, W2, 'satin'); for (let k = 0; k < 7; k++) b.box(.035, 1.9, .38, .02 + k * .493, .02, .19, W2, 'satin'); b.box(2.9, .02, .02, 1.5, 1.93, .4, u.A, 'glow');
-      b.box(1.95, .86, .56, 1.5, 0, 1.4, '#2a170c', 'satin'); for (let i = 0; i < 20; i++) b.box(.06, .8, .04, .575 + i * .0975, .03, 1.69, i % 2 ? '#6b3f20' : '#57321a', 'satin'); b.box(2.05, .05, .68, 1.5, .87, 1.4, '#6b3f20', 'gloss').box(1.9, .015, .02, 1.5, .84, 1.725, u.A, 'glow');
+      b.box(3, 1.95, .34, 1.5, 0, .17, '#2a180e', 'wood'); for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) { let x = .06 + k * .485, i = r * 7 + k * 3; const e = x + .43; while (x < e - .02) { const w = .018 + (i * 7 % 5) * .006; b.box(w, .36 + (i * 3 % 4) * .012, .3, x + w / 2, .06 + r * .465, .22, SL[i * 5 % 8], 'matte'); x += w + .004; i++; if (i % 11 === 5) x += .05; } }
+      for (let r = 0; r < 5; r++) b.box(3, .035, .38, 1.5, r * .465 + .015, .19, W2, 'wood'); for (let k = 0; k < 7; k++) b.box(.035, 1.9, .38, .02 + k * .493, .02, .19, W2, 'wood'); b.box(2.9, .02, .02, 1.5, 1.93, .4, u.A, 'glow');
+      b.box(1.95, .86, .56, 1.5, 0, 1.4, '#2a170c', 'wood'); for (let i = 0; i < 20; i++) b.box(.06, .8, .04, .575 + i * .0975, .03, 1.69, i % 2 ? '#7a4826' : '#5e3820', 'wood'); b.box(2.05, .05, .68, 1.5, .87, 1.4, '#8a5228', [.05, .24, 0, 3]).box(1.9, .015, .02, 1.5, .84, 1.725, u.A, 'glow');
       for (const [x, c] of [[.95, u.A], [2.05, u.B]]) b.box(.56, .08, .46, x, .92, 1.4, '#a9adb6', 'steel').cyl(.2, .2, .02, x - .04, 1.0, 1.4, '#5a5d66', 'steel', { seg: 28 }).cyl(.185, .185, .012, x - .04, 1.02, 1.4, '#08070a', 'gloss', { seg: 28 }).cyl(.06, .06, .008, x - .04, 1.032, 1.4, c, 'soft', { seg: 16 }).cyl(.022, .022, .07, x + .21, 1.0, 1.26, '#c9ccd4', 'steel', { seg: 8 }).box(.012, .012, .24, x + .16, 1.06, 1.38, '#c9ccd4', 'steel', { ry: -.45 });
       b.box(.3, .1, .4, 1.5, .92, 1.4, '#1b1a20', 'satin'); for (let i = 0; i < 6; i++) b.cyl(.014, .014, .02, 1.42 + (i % 3) * .08, 1.02, 1.3 + (i / 3 | 0) * .12, '#e3c07a', 'brass', { seg: 8 });
-      for (const x of [.24, 2.76]) { b.box(.44, 1.3, .46, x, 0, 1.3, '#57321a', 'satin').box(.38, 1.24, .02, x, .03, 1.535, '#14110f', 'matte'); for (const [y, r] of [[.34, .15], [.75, .12], [1.08, .06]]) b.cyl(r, r * .5, .03, x, y, 1.55, '#d9b36a', 'satin', { rx: Math.PI / 2, seg: 22 }).ball(r * .3, r * .3, .02, x, y + .015, 1.57, '#14110f', 'gloss'); }
+      for (const x of [.24, 2.76]) { b.box(.44, 1.3, .46, x, 0, 1.3, '#6a3f22', 'wood').box(.38, 1.24, .02, x, .03, 1.535, '#14110f', 'matte'); for (const [y, r] of [[.34, .15], [.75, .12], [1.08, .06]]) b.cyl(r, r * .5, .03, x, y, 1.55, '#d9b36a', 'satin', { rx: Math.PI / 2, seg: 22 }).ball(r * .3, r * .3, .02, x, y + .015, 1.57, '#14110f', 'gloss'); }
     },
     dj_club(b, u) { // LED wall, twin club stacks (the screen itself is in surfaces.js)
       b.box(3, 2.2, .1, 1.5, 0, .05, BLK, 'satin').box(1.7, .92, .52, 1.5, 0, 1.42, BLK, 'gloss').box(1.74, .02, .02, 1.5, .9, 1.69, u.B, 'hot');
@@ -249,7 +182,7 @@
     dance_disco(b, u) { b.box(2.98, .06, 2.98, 1.5, 0, 1.5, '#050506', 'gloss'); edge(b, 3, .07, '#aeb3bd', 'steel'); edge(b, 3.03, .03, u.A, 'soft'); },
     dance_led(b, u) { b.box(2.98, .06, 2.98, 1.5, 0, 1.5, '#050506', 'gloss'); edge(b, 3, .07, u.A, 'glow'); },
     dance_mirror(b, u) { b.box(2.98, .06, 2.98, 1.5, 0, 1.5, '#020203', 'gloss'); edge(b, 3, .085, '#cfd3dc', 'steel', .07); for (const x of [.06, 2.94]) for (const z of [.06, 2.94]) b.cyl(.05, .05, .13, x, 0, z, '#cfd3dc', 'steel', { seg: 12 }).ball(.045, .03, .045, x, .14, z, u.A, 'hot', { seg: 10 }); },
-    dance_gold(b, u) { b.box(3.98, .06, 3.98, 2, 0, 2, '#1a1006', 'gloss'); const g = u.t || '#e0a63c'; edge(b, 4, .1, g, [1, .22, .04], .09); edge(b, 4.04, .03, u.A, 'glow'); for (const x of [.09, 3.91]) for (const z of [.09, 3.91]) b.cyl(.07, .09, .24, x, 0, z, g, [1, .22, .04], { seg: 14 }).ball(.075, .075, .075, x, .3, z, u.A, 'glow', { seg: 12 }); },
+    dance_gold(b, u) { b.box(3.98, .06, 3.98, 2, 0, 2, '#1a1006', 'marble'); const g = u.t || '#e0a63c'; edge(b, 4, .1, g, [1, .22, .04], .09); edge(b, 4.04, .03, u.A, 'glow'); for (const x of [.09, 3.91]) for (const z of [.09, 3.91]) b.cyl(.07, .09, .24, x, 0, z, g, [1, .22, .04], { seg: 14 }).ball(.075, .075, .075, x, .3, z, u.A, 'glow', { seg: 12 }); },
     // ----- VIP lounges -----
     vip_rope(b, u) { // a carpet and black belt posts
       const c = dye(u, '#5a0f1a', .34), c2 = dye(u, '#a8222f', .75); b.box(2.96, .025, 2.96, 1.5, 0, 1.5, '#0c0b0e', 'matte').box(2.84, .03, 2.84, 1.5, 0, 1.5, c, 'velvet');
@@ -262,7 +195,7 @@
       b.pad(3.9, .3, .8, 2, .14, .52, c0).pad(3.9, .13, .6, 2, .4, .6, c2); for (const s of [0, 1]) { const x = s ? 3.48 : .52; b.pad(.8, .3, 1.1, x, .14, 1.35, c0).pad(.6, .13, 1.1, s ? 3.4 : .6, .4, 1.38, c2); }
       for (let i = 0; i < 21; i++) b.loft([[.4, .1, .07], [1.12, .1, .07], [1.24, .06, .04]], c1, 'velvet', { x: .12 + i * .188, z: .13, seg: 8 }); for (const x of [.12, 3.88]) for (let i = 0; i < 9; i++) b.loft([[.4, .07, .1], [1.12, .07, .1], [1.24, .04, .06]], c1, 'velvet', { x, z: .28 + i * .19, seg: 8 });
       b.box(3.96, .03, .06, 2, 1.24, .06, BR, 'brass').box(.06, .03, 1.86, .06, 1.24, .95, BR, 'brass').box(.06, .03, 1.86, 3.94, 1.24, .95, BR, 'brass').box(2.5, .02, .02, 2, .1, .93, u.A, 'glow');
-      b.cyl(.16, .3, .5, 2, .05, 1.5, BR, 'brass', { seg: 24 }).loft([[.55, .74, .4], [.6, .78, .44], [.63, .76, .42]], MAR, 'gloss', { x: 2, z: 1.5, seg: 36 }); bucket(b, 2.0, .63, 1.46); for (const [x, z, c] of [[1.55, 1.42, '#ffca6a'], [1.72, 1.66, '#ff8aa0'], [2.35, 1.64, '#ffca6a'], [2.5, 1.42, '#bff4ff']]) glass(b, x, .63, z, c); b.ball(.035, .035, .035, 1.4, .68, 1.52, '#ffb45a', 'hot', { seg: 8 }).ball(.035, .035, .035, 2.62, .68, 1.55, '#ffb45a', 'hot', { seg: 8 });
+      b.cyl(.16, .3, .5, 2, .05, 1.5, BR, 'brass', { seg: 24 }).loft([[.55, .74, .4], [.6, .78, .44], [.63, .76, .42]], MAR, 'marble', { x: 2, z: 1.5, seg: 36 }); bucket(b, 2.0, .63, 1.46); for (const [x, z, c] of [[1.55, 1.42, '#ffca6a'], [1.72, 1.66, '#ff8aa0'], [2.35, 1.64, '#ffca6a'], [2.5, 1.42, '#bff4ff']]) glass(b, x, .63, z, c); b.ball(.035, .035, .035, 1.4, .68, 1.52, '#ffb45a', 'hot', { seg: 8 }).ball(.035, .035, .035, 2.62, .68, 1.55, '#ffb45a', 'hot', { seg: 8 });
       for (const x of [.16, 3.84]) b.cyl(.02, .02, .55, x, 1.24, .16, BR, 'brass', { seg: 8 }).ball(.13, .13, .13, x, 1.88, .16, u.B, 'glow', { seg: 14 });
       for (const [x, z, r] of [[1.0, .36, .2], [3.05, .36, -.2]]) b.pad(.4, .34, .13, x, .54, z, dye(u, '#8a5a24', .7), 'silk');
     },
@@ -278,8 +211,8 @@
     },
     vip_royal(b, u) { // marble dais, gold columns, drapes, a throne and a chandelier
       const R = .2, G = u.t ? '#d9a94e' : '#e0ac48', gold = [1, .22, .03], c0 = dye(u, '#3a0a14', .26), c1 = dye(u, '#6a1022', .42), c2 = dye(u, '#8a1a2e', .55), W = '#d9d3c8';
-      b.box(3.98, R - .03, 3.7, 2, 0, 1.87, W, 'gloss').box(3.7, R - .022, 3.42, 2, 0, 1.87, '#17151b', 'gloss').box(3.3, .1, .3, 2, 0, 3.83, W, 'gloss'); for (const [w, d, x, z] of [[3.98, .05, 2, 3.7], [.05, 3.7, .02, 1.87], [.05, 3.7, 3.98, 1.87], [3.3, .04, 2, 3.98]]) b.box(w, .04, d, x, z > 3.9 ? .08 : R - .05, z, G, gold); b.box(1.5, R + .004, 2.9, 2, 0, 2.17, c1, 'velvet').box(1.56, R - .006, 2.96, 2, 0, 2.17, G, gold);
-      for (const x of [.16, 3.84]) for (const z of [.16, 3.5]) { b.box(.3, .12, .3, x, R - .02, z, G, gold).cyl(.075, .085, 2.1, x, R + .1, z, W, 'gloss', { seg: 14 }); for (let i = 0; i < 8; i++) b.cyl(.012, .012, 2.06, x + Math.sin(i * .785) * .08, R + .12, z + Math.cos(i * .785) * .08, G, gold, { seg: 5 }); b.cyl(.15, .08, .16, x, R + 2.16, z, G, gold, { seg: 16 }); }
+      b.box(3.98, R - .03, 3.7, 2, 0, 1.87, W, 'marble').box(3.7, R - .022, 3.42, 2, 0, 1.87, '#17151b', 'marble').box(3.3, .1, .3, 2, 0, 3.83, W, 'marble'); for (const [w, d, x, z] of [[3.98, .05, 2, 3.7], [.05, 3.7, .02, 1.87], [.05, 3.7, 3.98, 1.87], [3.3, .04, 2, 3.98]]) b.box(w, .04, d, x, z > 3.9 ? .08 : R - .05, z, G, gold); b.box(1.5, R + .004, 2.9, 2, 0, 2.17, c1, 'velvet').box(1.56, R - .006, 2.96, 2, 0, 2.17, G, gold);
+      for (const x of [.16, 3.84]) for (const z of [.16, 3.5]) { b.box(.3, .12, .3, x, R - .02, z, G, gold).cyl(.075, .085, 2.1, x, R + .1, z, W, 'marble', { seg: 14 }); for (let i = 0; i < 8; i++) b.cyl(.012, .012, 2.06, x + Math.sin(i * .785) * .08, R + .12, z + Math.cos(i * .785) * .08, G, gold, { seg: 5 }); b.cyl(.15, .08, .16, x, R + 2.16, z, G, gold, { seg: 16 }); }
       for (const z of [.16, 3.5]) b.box(3.96, .09, .1, 2, R + 2.32, z, G, gold); for (const x of [.16, 3.84]) b.box(.1, .09, 3.4, x, R + 2.32, 1.83, G, gold);
       // drapes: straight at the back, tied at the corners
       for (let i = 0; i < 17; i++) b.loft([[0, .11, .05], [1.4, .1, .035], [2.1, .11, .045]], i % 2 ? c0 : c1, 'velvet', { x: .3 + i * .212, y: R, z: .1, seg: 8 }); for (const x of [.2, 3.8]) for (let k = 0; k < 3; k++) b.loft([[0, .07, .09], [.7, .03, .035], [1.4, .08, .11, 0, .06], [2.12, .1, .16, 0, .12]], k % 2 ? c1 : c2, 'velvet', { x, y: R, z: 3.12 - k * .1, seg: 8 });
@@ -302,8 +235,8 @@
     },
     // ----- sofas -----
     sofa_pallet(b, u) { // two pallets, thin cushions
-      const W = ['#7a5836', '#6a4a2c', '#86643e'], c = dye(u, '#5b6068', .42), c2 = dye(u, '#a8522a', .7); for (const y of [0, .16]) { for (const z of [.18, .5, .82]) b.box(1.9, .07, .09, 1, y, z, W[1], 'matte'); for (let i = 0; i < 7; i++) b.box(1.92, .025, .1, 1, y + .07, .12 + i * .127, W[i % 3], 'matte'); }
-      for (let i = 0; i < 6; i++) b.box(1.92, .085, .025, 1, .3 + i * .1, .1 - i * .012, W[(i * 2) % 3], 'matte', { rx: -.12 }); for (const x of [.15, 1, 1.85]) b.box(.08, .62, .05, x, .27, .05, W[1], 'matte', { rx: -.12 });
+      const W = ['#7a5836', '#6a4a2c', '#86643e'], c = dye(u, '#5b6068', .42), c2 = dye(u, '#a8522a', .7); for (const y of [0, .16]) { for (const z of [.18, .5, .82]) b.box(1.9, .07, .09, 1, y, z, W[1], 'plank'); for (let i = 0; i < 7; i++) b.box(1.92, .025, .1, 1, y + .07, .12 + i * .127, W[i % 3], 'plank'); }
+      for (let i = 0; i < 6; i++) b.box(1.92, .085, .025, 1, .3 + i * .1, .1 - i * .012, W[(i * 2) % 3], 'plank', { rx: -.12 }); for (const x of [.15, 1, 1.85]) b.box(.08, .62, .05, x, .27, .05, W[1], 'plank', { rx: -.12 });
       for (const x of [.53, 1.47]) b.pad(.9, .12, .74, x, .31, .54, c, 'wool'); b.pad(.4, .34, .12, .36, .44, .26, c2, 'wool').pad(.34, .3, .12, 1.62, .44, .27, dye(u, '#3a3f46', .28), 'wool');
     },
     sofa_low(b, u) { // wide modular seat floating on light
@@ -315,7 +248,7 @@
       const c0 = dye(u, '#07281d', .2), c1 = dye(u, '#0c3b2a', .3), c2 = dye(u, '#125039', .42); b.box(2.9, .09, .72, 1.5, 0, .5, BR, 'brass').box(.72, .09, 1.6, .5, 0, 1.1, BR, 'brass').pad(2.94, .24, .84, 1.5, .09, .5, c0).pad(.84, .24, 1.84, .5, .09, 1.0, c0).pad(2.0, .14, .64, 1.9, .31, .56, c2).pad(.64, .14, 1.6, .56, .31, 1.06, c2);
       for (let i = 0; i < 17; i++) b.loft([[.3, .09, .08], [.86, .092, .085], [.95, .05, .05]], c1, 'velvet', { x: .1 + i * .175, z: .13, seg: 9 }); for (let i = 0; i < 10; i++) b.loft([[.3, .08, .09], [.86, .085, .092], [.95, .05, .05]], c1, 'velvet', { x: .13, z: .24 + i * .175, seg: 9 });
       b.pad(.2, .4, .82, 2.88, .12, .5, c1).pad(.82, .4, .2, .5, .12, 1.88, c1).box(2.7, .015, .02, 1.6, .075, .87, u.A, 'glow').pad(.4, .34, .13, 1.15, .45, .32, dye(u, '#a8762a', .8), 'silk').pad(.34, .3, .13, 2.55, .45, .32, dye(u, '#d8cfc0', 1), 'silk');
-      b.cyl(.03, .03, .34, 2.05, .02, 1.45, BR, 'brass', { seg: 10 }).cyl(.26, .28, .025, 2.05, 0, 1.45, BR, 'brass', { seg: 26 }).cyl(.44, .44, .035, 2.05, .36, 1.45, MAR, 'gloss', { seg: 32 }).ring(.44, .012, 2.05, .378, 1.45, BR, 'brass', { rx: Math.PI / 2 }); glass(b, 1.85, .395, 1.36, '#ffca6a'); glass(b, 2.2, .395, 1.6, '#ff8aa0'); b.ball(.035, .035, .035, 2.1, .43, 1.35, '#ffb45a', 'hot', { seg: 8 });
+      b.cyl(.03, .03, .34, 2.05, .02, 1.45, BR, 'brass', { seg: 10 }).cyl(.26, .28, .025, 2.05, 0, 1.45, BR, 'brass', { seg: 26 }).cyl(.44, .44, .035, 2.05, .36, 1.45, MAR, 'marble', { seg: 32 }).ring(.44, .012, 2.05, .378, 1.45, BR, 'brass', { rx: Math.PI / 2 }); glass(b, 1.85, .395, 1.36, '#ffca6a'); glass(b, 2.2, .395, 1.6, '#ff8aa0'); b.ball(.035, .035, .035, 2.1, .43, 1.35, '#ffb45a', 'hot', { seg: 8 });
     },
     sofa_shell(b, u) { // scallop of velvet petals edged in gold
       const c1 = dye(u, '#4a1020', .34), c2 = dye(u, '#661a2c', .48), G = '#e0ac48', gold = [1, .22, .03]; for (const [x, z] of [[.4, .22], [2.6, .22], [.55, .82], [2.45, .82]]) b.cyl(.028, .014, .2, x, 0, z, G, gold, { seg: 8 });
@@ -324,7 +257,7 @@
       for (const x of [.34, 2.66]) b.cyl(.09, .09, .5, x, .48, .32, c1, 'velvet', { rx: Math.PI / 2, seg: 14 }).cyl(.05, .05, .02, x, .73 - .02, .58, G, gold, { rx: Math.PI / 2, seg: 14 });
     },
     // ----- tables -----
-    table_barrel(b) { b.loft([[0, .25, .25], [.2, .3, .3], [.42, .32, .32], [.64, .3, .3], [.84, .25, .25]], '#5c3b20', 'matte', { x: .5, z: .5, seg: 18 }); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; b.box(.008, .26, .008, .5 + Math.sin(a) * .312, .29, .5 + Math.cos(a) * .312, '#2f1c0e', 'matte'); } for (const [y, r] of [[.07, .272], [.24, .31], [.58, .312], [.76, .272]]) b.cyl(r, r, .045, .5, y, .5, '#6d7078', 'steel', { seg: 20 }); b.cyl(.35, .35, .035, .5, .84, .5, '#7a5430', 'satin', { seg: 22 }); for (const [x, z] of [[.36, .42], [.62, .36], [.58, .66]]) b.cyl(.042, .036, .12, x, .875, z, '#d98a1a', 'soft', { seg: 10 }).cyl(.043, .043, .022, x, .995, z, '#f4ead6', 'soft', { seg: 10 }); b.cyl(.06, .06, .008, .4, .876, .62, '#d9d2c2', 'matte', { seg: 14 }); },
+    table_barrel(b) { b.loft([[0, .25, .25], [.2, .3, .3], [.42, .32, .32], [.64, .3, .3], [.84, .25, .25]], '#6e4828', 'plank', { x: .5, z: .5, seg: 18 }); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; b.box(.008, .26, .008, .5 + Math.sin(a) * .312, .29, .5 + Math.cos(a) * .312, '#2f1c0e', 'plank'); } for (const [y, r] of [[.07, .272], [.24, .31], [.58, .312], [.76, .272]]) b.cyl(r, r, .045, .5, y, .5, '#6d7078', 'steel', { seg: 20 }); b.cyl(.35, .35, .035, .5, .84, .5, '#8f6238', 'wood', { seg: 22 }); for (const [x, z] of [[.36, .42], [.62, .36], [.58, .66]]) b.cyl(.042, .036, .12, x, .875, z, '#d98a1a', 'soft', { seg: 10 }).cyl(.043, .043, .022, x, .995, z, '#f4ead6', 'soft', { seg: 10 }); b.cyl(.06, .06, .008, .4, .876, .62, '#d9d2c2', 'matte', { seg: 14 }); },
     table_led(b, u) { // lit cube
       b.box(.56, .05, .56, .5, 0, .5, BLK, 'gloss').add(loft([[0, .27, .27], [.03, .3, .3], [.67, .3, .3], [.7, .27, .27]], 28, .28).translate(.5, .06, .5), u.A, [0, .25, .45]).box(.66, .03, .66, .5, .78, .5, '#0c0c10', 'gloss').box(.68, .012, .68, .5, .77, .5, '#cfd6e0', 'steel');
       glass(b, .36, .81, .4, '#bff4ff'); glass(b, .64, .81, .44, '#ff8aa0'); glass(b, .5, .81, .68, '#ffca6a');
@@ -335,11 +268,11 @@
     table_crystal(b, u) { // cut crystal under a gold top
       const cr = (k, g) => ['#' + new T.Color(u.A).lerp(new T.Color('#ffffff'), k).multiplyScalar(.8).getHexString(), [.15, .05, g]], G = '#e0ac48', gold = [1, .2, .04], facet = (r1, r2, h, x, y, z, k, g, o = {}) => { let q = new T.CylinderGeometry(r1, r2, h, 6).toNonIndexed(); if (o.rz) q.rotateZ(o.rz); if (o.rx) q.rotateX(o.rx); q.translate(x, y + h / 2, z); q.computeVertexNormals(); b.add(q, ...cr(k, g)); };
       b.cyl(.27, .3, .04, .5, 0, .5, G, gold, { seg: 28 }); facet(.05, .21, .42, .5, .04, .5, .35, .4); facet(.27, .05, .4, .5, .44, .5, .55, .28); for (let i = 0; i < 6; i++) { const a = i * 1.047; facet(.004, .055, .26 + (i % 3) * .1, .5 + Math.sin(a) * .18, .03, .5 + Math.cos(a) * .18, .2 + (i % 3) * .2, .5, { rz: -Math.sin(a) * .35, rx: Math.cos(a) * .35 }); }
-      b.cyl(.39, .39, .035, .5, .85, .5, G, gold, { seg: 36 }).cyl(.35, .35, .01, .5, .885, .5, '#f3eee4', 'gloss', { seg: 32 }); bucket(b, .5, .895, .46, 1); for (const [x, z] of [[.26, .58], [.42, .76], [.72, .66]]) glass(b, x, .895, z, '#ffca6a');
+      b.cyl(.39, .39, .035, .5, .85, .5, G, gold, { seg: 36 }).cyl(.35, .35, .01, .5, .885, .5, '#f3eee4', 'marble', { seg: 32 }); bucket(b, .5, .895, .46, 1); for (const [x, z] of [[.26, .58], [.42, .76], [.72, .66]]) glass(b, x, .895, z, '#ffca6a');
     },
     // ----- plants -----
     plant_fern(b, u) { b.loft([[0, .15, .15], [.24, .2, .2], [.25, .22, .22], [.31, .22, .22], [.31, .18, .18]], dye(u, '#8a4a2c', .55), 'matte', { x: .5, z: .5, seg: 18 }); for (let i = 0; i < 20; i++) { const a = i * 2.4, k = .34 + (i % 4) * .07, up = .5 + (i % 5) * .16; for (let j = 0; j < 3; j++) { const t = (j + .5) / 3; b.add(new T.SphereGeometry(1, 5, 4).scale(.05 * (1 - t * .5), .012, k * .24).rotateX(-1.25 + t * 1.5 * (1 - up * .4)).translate(0, .3 + Math.sin(t * 2) * k * up, .05 + t * k).rotateY(a).translate(.5, 0, .5), i % 3 ? '#24592c' : '#357a3a', 'satin'); } } },
-    plant_monstera(b, u) { const W = dye(u, '#d6d0c4', .8); b.loft([[0, .2, .2], [.06, .24, .24], [.42, .29, .29], [.46, .28, .28], [.46, .24, .24]], W, 'satin', { x: .5, z: .5, seg: 28 }); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; b.cyl(.018, .015, .36, .5 + Math.sin(a) * .265, .06, .5 + Math.cos(a) * .265, W, 'satin', { seg: 5 }); } b.cyl(.24, .24, .02, .5, .43, .5, '#1a120c', 'matte', { seg: 20 });
+    plant_monstera(b, u) { const W = dye(u, '#d6d0c4', .8); b.loft([[0, .2, .2], [.06, .24, .24], [.42, .29, .29], [.46, .28, .28], [.46, .24, .24]], W, 'marble', { x: .5, z: .5, seg: 28 }); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; b.cyl(.018, .015, .36, .5 + Math.sin(a) * .265, .06, .5 + Math.cos(a) * .265, W, 'marble', { seg: 5 }); } b.cyl(.24, .24, .02, .5, .43, .5, '#1a120c', 'matte', { seg: 20 });
       for (let i = 0; i < 16; i++) { const a = i * 2.4, h = .3 + (i * 5 % 16) * .075, r = .2 + (i % 4) * .08 + (h < .7 ? .08 : 0), x = .5 + Math.sin(a) * r, z = .5 + Math.cos(a) * r, L = Math.hypot(r, h), s = .25 + (i % 3) * .04; b.add(new T.CylinderGeometry(.009, .014, L, 5).translate(0, L / 2, 0).rotateX(Math.atan2(r, h)).rotateY(a).translate(.5, .43, .5), '#2c5a2e', 'satin');
         const f = new T.Shape(); f.moveTo(0, -.55); f.bezierCurveTo(-.5, -1.0, -1.15, -.35, -.9, .2); f.lineTo(-.45, .12); f.lineTo(-.72, .55); f.lineTo(-.28, .4); f.lineTo(0, 1.15); f.lineTo(.28, .4); f.lineTo(.72, .55); f.lineTo(.45, .12); f.lineTo(.9, .2); f.bezierCurveTo(1.15, -.35, .5, -1.0, 0, -.55); const lf = new T.ExtrudeGeometry(f, { depth: .05, bevelEnabled: false, curveSegments: 5 }).scale(s, s, s).rotateX(1.05 + (i % 3) * .16).rotateY(a).translate(x, .43 + h, z); b.add(lf, ['#1f5c33', '#2a7040', '#184a2a'][i % 3], [.05, .32, .03]); } },
     plant_cactus(b, u) { // dark body with lit ribs
@@ -359,7 +292,7 @@
       b.pad(1.92, .2, .82, 1, .14, .5, c0).pad(1.92, .62, .24, 1, .2, .14, c1).pad(.22, .42, .8, .13, .18, .52, c1).pad(.22, .42, .8, 1.87, .18, .52, c1).pad(.76, .13, .58, .61, .32, .55, c2).pad(.76, .13, .58, 1.39, .32, .55, c2);
       for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) b.ball(.012, .012, .008, .26 + i * .185 + r * .09, .55 + r * .13, .265, BR, 'brass', { seg: 5, rows: 4 }); for (const [x, z] of [[.14, .14], [1.86, .14], [.14, .86], [1.86, .86]]) b.cyl(.025, .015, .14, x, 0, z, BR, 'brass', { seg: 8 }); b.box(1.7, .01, .6, 1, .1, .5, u.A, 'soft');
     },
-    table(b) { b.cyl(.24, .26, .025, .5, 0, .5, BR, 'brass', { seg: 24 }).cyl(.022, .022, .84, .5, .02, .5, BR, 'brass', { seg: 10 }).cyl(.34, .34, .035, .5, .86, .5, MAR, 'gloss', { seg: 28 }).cyl(.035, .03, .07, .46, .895, .5, '#ff9a3c', 'glow', { seg: 10 }).cyl(.028, .02, .09, .64, .895, .42, '#c9642a', 'soft', { seg: 8 }).cyl(.028, .02, .09, .55, .895, .68, '#8a1626', 'soft', { seg: 8 }); },
+    table(b) { b.cyl(.24, .26, .025, .5, 0, .5, BR, 'brass', { seg: 24 }).cyl(.022, .022, .84, .5, .02, .5, BR, 'brass', { seg: 10 }).cyl(.34, .34, .035, .5, .86, .5, MAR, 'marble', { seg: 28 }).cyl(.035, .03, .07, .46, .895, .5, '#ff9a3c', 'glow', { seg: 10 }).cyl(.028, .02, .09, .64, .895, .42, '#c9642a', 'soft', { seg: 8 }).cyl(.028, .02, .09, .55, .895, .68, '#8a1626', 'soft', { seg: 8 }); },
     plant(b, u) { b.loft([[0, .2, .2], [.42, .27, .27], [.44, .25, .25]], BLK, 'gloss', { x: .5, z: .5, seg: 20 }).ring(.25, .012, .5, .44, .5, u.B, 'glow', { rx: Math.PI / 2 }); for (let i = 0; i < 13; i++) { const a = i * 2.4, k = .45 + (i % 4) * .14, g = new T.SphereGeometry(1, 6, 6).scale(.075, k * .62, .014).translate(0, k * .55, 0).rotateX(.25 + (i % 3) * .24).rotateY(a).translate(.5, .42, .5); b.add(g, i % 2 ? '#0d3320' : '#154a2c', 'satin'); } },
     speaker(b, u) { b.box(.8, .62, .7, .5, 0, .5, '#0b0a0d', 'satin').box(.72, 1.15, .6, .5, .65, .5, '#0d0c10', 'satin'); for (const [y, r] of [[.31, .24], [.98, .2], [1.42, .2], [1.7, .06]]) b.cyl(r, r, .02, .5, y - .01, y < .5 ? .855 : .805, '#1c1b21', 'gloss', { rx: Math.PI / 2, seg: 24 }).ball(r * .38, r * .38, .04, .5, y, y < .5 ? .865 : .815, '#2a2930', 'satin').ring(r + .012, .006, .5, y, y < .5 ? .86 : .81, u.A, y > .5 && y < 1.6 ? 'glow' : 'soft'); },
     speaker_line(b, u) {
@@ -374,9 +307,9 @@
       b.box(2.94, .45, .8, 1.5, 0, .5, BLK, 'gloss').box(2.86, 1.35, .6, 1.5, .47, .47, '#03132b', [0, .15, .5]).box(2.94, .08, .8, 1.5, 1.82, .5, BLK, 'gloss').box(2.8, .02, .02, 1.5, 1.8, .82, '#4aa8ff', 'glow').box(2.8, .02, .02, 1.5, .47, .82, '#4aa8ff', 'glow');
       [[.5, 1.35, '#7ad8ff'], [1.05, .95, '#ff6ab0'], [1.6, 1.42, '#9ab4ff'], [2.1, 1.05, '#7ad8ff'], [2.55, 1.4, '#ff6ab0']].forEach(([x, y, c], i) => { const r = .11 + (i % 3) * .025; b.loft([[0, r, .03], [r * .5, r * .9, .03], [r * .9, r * .45, .02], [r, .01, .01]], c, 'glow', { x, y, z: .79, seg: 14 }); for (let k = -2; k <= 2; k++) b.box(.008, .16 + (k & 1) * .1, .008, x + k * r * .35, y - .2 - (k & 1) * .06, .79, c, 'soft'); });
     },
-    tower(b) { b.cyl(.4, .4, .03, .5, .62, .5, MAR, 'gloss', { seg: 28 }).cyl(.05, .2, .62, .5, 0, .5, BR, 'brass'); [[9, .28], [6, .18], [3, .09], [1, 0]].forEach(([n, r], l) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + l * .3, x = .5 + Math.sin(a) * r, z = .5 + Math.cos(a) * r, y = .65 + l * .22; b.cyl(.03, .03, .01, x, y, z, '#fff', 'gloss', { seg: 8 }).cyl(.006, .006, .09, x, y, z, '#fff', 'gloss', { seg: 4 }).cyl(.075, .03, .1, x, y + .09, z, '#f0b04a', 'soft', { seg: 10 }); } }); },
+    tower(b) { b.cyl(.4, .4, .03, .5, .62, .5, MAR, 'marble', { seg: 28 }).cyl(.05, .2, .62, .5, 0, .5, BR, 'brass'); [[9, .28], [6, .18], [3, .09], [1, 0]].forEach(([n, r], l) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + l * .3, x = .5 + Math.sin(a) * r, z = .5 + Math.cos(a) * r, y = .65 + l * .22; b.cyl(.03, .03, .01, x, y, z, '#fff', 'gloss', { seg: 8 }).cyl(.006, .006, .09, x, y, z, '#fff', 'gloss', { seg: 4 }).cyl(.075, .03, .1, x, y + .09, z, '#f0b04a', 'soft', { seg: 10 }); } }); },
     statue(b, u) {
-      b.box(1.3, .9, 1.3, 1, 0, 1, BLK, 'gloss').box(1.4, .05, 1.4, 1, .9, 1, MAR, 'gloss').box(1.32, .015, 1.32, 1, .03, 1, u.A, 'glow'); const k = 3.6, y0 = 1.2, R = r => r.map(([y, rx, rz, cx = 0, cz = 0]) => [1.55 + (y - y0) * k, rx * k, rz * k, cx * k, cz * k]);
+      b.box(1.3, .9, 1.3, 1, 0, 1, '#15141a', 'marble').box(1.4, .05, 1.4, 1, .9, 1, MAR, 'marble').box(1.32, .015, 1.32, 1, .03, 1, u.A, 'glow'); const k = 3.6, y0 = 1.2, R = r => r.map(([y, rx, rz, cx = 0, cz = 0]) => [1.55 + (y - y0) * k, rx * k, rz * k, cx * k, cz * k]);
       b.loft([[.95, .3, .26], [1.1, .34, .28], [1.25, .52, .3], [1.42, .46, .25], [1.52, .2, .17]], '#121117', 'gloss', { x: 1, z: 1, seg: 20 }).cyl(.15, .19, .4, 1, 1.42, 1, '#121117', 'gloss');
       b.loft(R([[1.222, .024, .03, 0, .03], [1.24, .045, .05, 0, .022], [1.275, .063, .073, 0, .01], [1.325, .074, .088], [1.375, .075, .092, 0, -.004], [1.42, .06, .076, 0, -.008], [1.442, .03, .04, 0, -.01]]), '#121117', 'gloss', { x: 1, z: 1, seg: 20 }).ball(.04, .09, .06, 1, 1.97, 1.31, '#121117', 'gloss').ball(.09, .03, .04, 1, 1.8, 1.27, BR, 'brass').loft(R([[1.36, .079, .096], [1.41, .07, .088], [1.45, .03, .04]]), BR, 'brass', { x: 1, z: .985, seg: 20 });
       for (const s of [-1, 1]) b.box(.16, .025, .03, 1 + s * .115, 2.09, 1.29, BR, 'brass');
@@ -388,6 +321,12 @@
   function furniture(id, u, mat) {
     const it = ITEMS[id], b = new Builder(); M[id](b, u || accent(id, 0, ['#ff1f3d', '#2f6bff'])); const m = b.build(mat); m.geometry.translate(-it.w / 2, 0, -it.d / 2);
     const g = new T.Group(); g.add(m); return g;
+  }
+  // Edge round an upgraded piece: bronze, silver, gold, diamond
+  const TRIM = {}, METAL = [0, ['#b8733a', [1, .34, .02]], ['#dfe4ec', [1, .26, .03]], ['#f2b63c', [1, .22, .1]], ['#c8f0ff', [.6, .1, .5]]];
+  function trim(w, d, k) {
+    const key = [w, d, k].join(); if (!TRIM[key]) { const b = new Builder(), [c, f] = METAL[k], t = .03 + k * .008, h = .03 + k * .01, X = w / 2, Z = d / 2; for (const s of [-1, 1]) { b.box(w, h, t, 0, 0, s * (Z - t / 2), c, f).box(t, h, d, s * (X - t / 2), 0, 0, c, f); if (k > 2) b.box(w - .1, .012, .012, 0, h, s * (Z - t / 2), k > 3 ? '#a8e6ff' : '#ffc552', 'hot').box(.012, .012, d - .1, s * (X - t / 2), h, 0, k > 3 ? '#a8e6ff' : '#ffc552', 'hot'); for (const q of [-1, 1]) { b.box(.1, h + .03, .1, s * (X - .05), 0, q * (Z - .05), c, f); if (k > 1) b.ball(.035, .035, .035, s * (X - .05), h + .055, q * (Z - .05), k > 3 ? '#e8faff' : c, k > 3 ? 'glow' : f, { seg: 8, rows: 6 }); } } TRIM[key] = b.geometry(); }
+    const m = new T.Mesh(TRIM[key], SOLID); m.userData.shared = true; m.receiveShadow = true; return m;
   }
   // ---------- street ----------
   function car(color) {
@@ -420,5 +359,5 @@
     s.background = new T.Color('#050508'); put('#ffffff', 5, 3, 1, 2, 8, 3); put(A, 9, 1.2, 9, 8, 2, -3); put(B, 9, 1.2, 9, -3, 2, 8); put('#ffb066', 5, 4, 1, -8, 2, -2); put('#ffffff', 2.5, 1, 4, 6, 3, 6);
     const p = new T.PMREMGenerator(renderer), t = p.fromScene(s, .02).texture; p.dispose(); s.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); return t;
   }
-  root.Models = { Builder, person, pose, furniture, accent, material, environment, car, iconModel, ICONS: Object.keys(ICONS), RIM, SOLID, GLASS, FR };
+  root.Models = { Builder, furniture, trim, accent, material, environment, car, iconModel, ICONS: Object.keys(ICONS), RIM, SOLID };
 })(this);
