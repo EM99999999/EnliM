@@ -1,18 +1,19 @@
 // Every sound is synthesised: taiko, plucked strings, steel.
-let ac, out, noise, on = true, mode = 'home', step = 0, nextT = 0, walk = 3;
-export const setSound = v => { on = v; if (out) out.gain.value = v ? .8 : 0; };
+let ac, out, bus, mus, eff, noise, on = true, vol = [.8, .8], mode = 'home', step = 0, nextT = 0, walk = 3;
+export const setSound = v => { on = v; if (out) out.gain.value = v ? 1 : 0; };
+export const setVolume = (m, f) => { vol = [m, f]; if (mus) { mus.gain.value = m; eff.gain.value = f; } };
 export const setMusic = m => { mode = m; };
 export function wake() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
   try {
     ac = new AudioContext(); const c = ac.createDynamicsCompressor(); out = ac.createGain();
-    out.gain.value = on ? .8 : 0; out.connect(c).connect(ac.destination);
+    out.gain.value = on ? 1 : 0; out.connect(c).connect(ac.destination); mus = ac.createGain(); eff = ac.createGain(); mus.connect(out); eff.connect(out); bus = eff; setVolume(...vol);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     nextT = ac.currentTime + .1; setInterval(music, 60);
   } catch { ac = null; }
 }
 export const sleep = () => ac?.suspend();
-const env = (v, t, d) => { const g = ac.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); g.connect(out); return g; };
+const env = (v, t, d) => { const g = ac.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); g.connect(bus); return g; };
 function osc(f, to, d, v, type = 'sine', t = ac.currentTime) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d); o.connect(env(v, t, d)); o.start(t); o.stop(t + d); }
 function hiss(f, to, d, v, q = 1, t = ac.currentTime) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = noise; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + d); s.connect(b).connect(env(v, t, d)); s.start(t, Math.random() * .5); s.stop(t + d); }
 const drum = (f, v, t) => { osc(f * 1.9, f, .32, v, 'sine', t); hiss(900, 200, .05, v * .5, .7, t); };
@@ -44,7 +45,8 @@ export const sfx = (k, a) => { if (ac && on && ac.state === 'running') S[k]?.(a)
 const SCALE = [0, 1, 5, 7, 8, 12, 13, 17, 19, 20, 24];
 const TAIKO = { battle: 'X..x..X.x.X..xx.', boss: 'X.xxX.x.XxX.xXxx' };
 function music() {                                  // looks a little ahead so timing never stutters
-  if (!on || ac.state !== 'running') { nextT = ac.currentTime + .1; return; }
+  if (!on || !vol[0] || ac.state !== 'running') { nextT = ac.currentTime + .1; return; }
+  bus = mus;
   if (nextT < ac.currentTime - .5) nextT = ac.currentTime + .05;
   const len = mode === 'boss' ? .118 : mode === 'battle' ? .142 : .27;
   while (nextT < ac.currentTime + .15) {
@@ -56,4 +58,5 @@ function music() {                                  // looks a little ahead so t
     if (s === 0) { const f = (mode === 'boss' ? 49 : 55) * (bar % 4 === 3 ? 1.0595 : 1); osc(f, f, len * 16, .13, 'triangle', nextT); if (mode === 'boss') osc(f * 1.5, f * 1.5, len * 16, .05, 'sawtooth', nextT); }
     step++; nextT += len;
   }
+  bus = eff;
 }

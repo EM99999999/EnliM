@@ -46,7 +46,7 @@ const glowTex = () => canvas(128, 128, g => { const q = g.createRadialGradient(6
 
 export class FX {
   constructor(scene) {
-    this.scene = scene; this.t = 0; this.camp = true; garden(); yard();
+    this.scene = scene; this.t = 0; this.camp = true; this.few = 1; this.air = true; garden(); yard();
     this.arcs = this.pool(36, () => new T.Mesh(arcGeo, arcMat())); this.lines = this.pool(26, () => new T.Mesh(flat, lineMat())); this.zones = this.pool(34, () => new T.Mesh(flat, zoneMat()));
     this.zones.forEach(m => m.renderOrder = 1); this.arcs.forEach(m => m.renderOrder = 5); this.lines.forEach(m => m.renderOrder = 6);
     const bolt = canvas(64, 512, (g, w, h) => { for (const [lw, c] of [[22, 'rgba(120,160,255,.16)'], [12, 'rgba(255,220,90,.55)'], [4, '#fff']]) { g.beginPath(); g.moveTo(32, 0); [9, -12, 14, -9, 12, -14, 6, 0].forEach((x, i) => g.lineTo(32 + x, (i + 1) * h / 8)); g.strokeStyle = c; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke(); } });
@@ -87,16 +87,16 @@ export class FX {
   }
   bolt(x, z) { const m = this.take(this.bolts); m.visible = true; m.position.set(x, 7.4, z); m.scale.x = Math.random() < .5 ? -1 : 1; m.userData = { t: 0, d: .2 }; this.burst(x, .4, z, 7, '#ffe14d', 6, .22); }
   puff(x, y, z, vx, vy, vz, col, size, life, grav = 14) { const p = this.P[this.pi = (this.pi + 1) % this.N]; Object.assign(p, { x, y, z, vx, vy, vz, size, t: life, life, grav, k: 0 }); _c.set(col); p.r = _c.r; p.g = _c.g; p.b = _c.b; }
-  burst(x, y, z, n, col, v = 6, size = .22, grav = 14) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = rnd(.3, 1) * v; this.puff(x, y, z, Math.cos(a) * s, rnd(.2, 1) * v * .9, Math.sin(a) * s, col, size * rnd(.5, 1.3), rnd(.25, .65), grav); } }
+  burst(x, y, z, n, col, v = 6, size = .22, grav = 14) { n = Math.ceil(n * this.few); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = rnd(.3, 1) * v; this.puff(x, y, z, Math.cos(a) * s, rnd(.2, 1) * v * .9, Math.sin(a) * s, col, size * rnd(.5, 1.3), rnd(.25, .65), grav); } }
   // what the feet throw up, like under the samurai in the picture
-  dust(x, z, s = 1, n = 1) { for (let i = 0; i < n; i++) { this.puff(x + rnd(-.25, .25) * s, .32 * s, z + rnd(-.2, .2) * s, 0, 0, 0, this.soil || '#a08c74', .95 * s * rnd(.8, 1.2), rnd(.3, .5), 0); this.P[this.pi].k = Math.random() * .98 + .01; } }
+  dust(x, z, s = 1, n = 1) { if (this.few < .5) n = Math.min(n, 1); for (let i = 0; i < n; i++) { this.puff(x + rnd(-.25, .25) * s, .32 * s, z + rnd(-.2, .2) * s, 0, 0, 0, this.soil || '#a08c74', .95 * s * rnd(.8, 1.2), rnd(.3, .5), 0); this.P[this.pi].k = Math.random() * .98 + .01; } }
   blot(x, z, s, col = '#17110f') { const i = this.stainN++ % 150; _o.position.set(x, .02 + (i % 50) * .0006, z); _o.rotation.set(0, Math.random() * 6.3, 0); _o.scale.set(s, 1, s * rnd(.7, 1.2)); _o.updateMatrix(); this.stain.setMatrixAt(i, _o.matrix); this.stain.setColorAt(i, _c.set(col)); this.stain.count = Math.min(150, this.stainN); this.stain.instanceMatrix.needsUpdate = this.stain.instanceColor.needsUpdate = true; }
   clear() { for (const p of [this.arcs, this.lines, this.zones, this.bolts]) p.forEach(m => m.visible = false); this.stainN = 0; this.stain.count = 0; this.P.forEach(p => p.t = 0); }
   update(dt, cam, focus) {
     this.t += dt; this.fl *= Math.exp(-dt * 13); this.flash.intensity = this.fl;
     for (const [p, f] of [[this.arcs, 1], [this.lines, 1], [this.bolts, 0]]) for (const m of p) if (m.visible) { const u = m.userData; u.t += dt; if (u.t >= u.d) m.visible = false; else if (f) m.material.uniforms.uP.value = Math.max(0, u.t / u.d); else m.material.opacity = 1 - (u.t / u.d) ** 3; if (u.vx || u.vz) { m.position.x += u.vx * dt; m.position.z += u.vz * dt; } }
     const a = this.pts.geometry.attributes; this.P.forEach((p, i) => { if (p.t > 0) { p.t -= dt; p.vy -= p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < .05 && p.grav > 0) { p.y = .05; p.vx *= .8; p.vz *= .8; p.vy = 0; } a.position.setXYZ(i, p.x, p.y, p.z); a.col.setXYZ(i, p.r, p.g, p.b); } if (p.t > 0) a.vel.setXYZ(i, p.vx, p.vy, p.vz); a.dat.setXYZ(i, p.size || 0, p.t > 0 ? p.t / p.life : 0, p.k || 0); }); a.vel.needsUpdate = a.position.needsUpdate = a.col.needsUpdate = a.dat.needsUpdate = true;
-    this.world?.update(dt, focus, this.camp, this.span);
+    if (this.world) { this.world.rain.visible = this.air; this.world.update(dt, focus, this.camp, this.span); }
   }
   // soft blobs stand in when real shadows are off
   shadows(list) { let i = 0; for (const [x, z, r] of list) { if (i >= 420) break; _m.makeScale(r * 2.3, 1, r * 1.7); _m.setPosition(x + r * .35, .035, z + r * .1); this.shade.setMatrixAt(i++, _m); } this.shade.count = i; this.shade.instanceMatrix.needsUpdate = true; }

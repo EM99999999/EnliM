@@ -11,14 +11,17 @@ import { FX } from './fx.js';
 import { YARD } from './yard.js';
 import { sfx, setMusic } from './audio.js';
 import * as D from './data.js';
+import { Auto, ratio } from './quality.js';
+import { BASE } from './options.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = k => 1 - (1 - k) ** 3, turn = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 
 export class Game {
-  constructor(gl, over, ui) {
-    this.ui = ui; this.cv = gl; this.ov = over; this.g2 = over.getContext('2d');
-    this.r = new T.WebGLRenderer({ canvas: gl, antialias: false, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap; this.r.info.autoReset = false; this.post = new Post(this.r); this.level = matchMedia('(pointer:coarse)').matches ? 1 : 2;
+  // set: what the player has chosen, see options.js. mem: what Auto remembers about this device
+  constructor(gl, over, ui, set = { ...BASE }, mem = {}) {
+    this.ui = ui; this.set = set; this.auto = new Auto(mem); this.rate = 60; this.cv = gl; this.ov = over; this.g2 = over.getContext('2d');
+    this.r = new T.WebGLRenderer({ canvas: gl, antialias: false, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap; this.r.info.autoReset = false; this.post = new Post(this.r);
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(38, 1, .5, 240);
     this.scene.add(this.hemi = new T.HemisphereLight('#fff', '#888', 1)); this.sun = new T.DirectionalLight('#fff', 3); this.sunDir = new T.Vector3(-.62, .74, .26).normalize(); this.sun.castShadow = true; Object.assign(this.sun.shadow.camera, { left: -17, right: 17, top: 19, bottom: -19, near: 1, far: 70 }); this.sun.shadow.normalBias = .035; this.sun.shadow.bias = -.0006; this.scene.add(this.sun, this.sun.target);
     this.fx = new FX(this.scene);
@@ -26,7 +29,7 @@ export class Game {
     this.drop = {}; for (const [k, n] of [['gem', 420], ['big', 120], ['coin', 80], ['food', 20], ['chest', 12]]) this.drop[k] = k === 'chest' ? new Crowd(this.scene, null, n, { body: { name: 'chest', tone: [0, 1.1, 1.2, 1] } }) : new Crowd(this.scene, withDetail(k === 'coin' ? .6 : 1, DROP[k]), n, { shadow: false });
     withDetail(.7, () => { for (const [f, k, n] of [['starC', 'star', 160], ['fireC', 'fire', 24], ['twistC', 'twist', 4], ['galeC', 'gale', 6], ['orbC', 'orb', 6], ['dragC', 'dragon', 34], ['dragH', 'dragonHead', 1], ['meteorC', 'meteor', 8]]) this[f] = new Crowd(this.scene, KIT[k](), n, { shadow: false, receive: false }); });
     this.hero = new Hero(); this.hero.root.scale.setScalar(1.18); this.scene.add(this.hero.root, this.hero.scarf); this.shadows = [];
-    this.nums = []; this.mode = 'home'; this.time = 0; this.camP = new T.Vector3(0, 3, 9); this.camL = new T.Vector3(); this.shake = 0; this.moodV = 0; this.v3 = new T.Vector3(); this.input = { x: 0, z: 0 }; this.quality = 1; this.slowFrames = 0;
+    this.nums = []; this.mode = 'home'; this.time = 0; this.camP = new T.Vector3(0, 3, 9); this.camL = new T.Vector3(); this.shake = 0; this.moodV = 0; this.v3 = new T.Vector3(); this.input = { x: 0, z: 0 };
     this.foes = []; this.allies = []; this.view = { a: .35, to: .35, zoom: 0, near: 0 }; this.resize();
   }
   // the war banner and the golden army of the seventh samurai
@@ -38,12 +41,19 @@ export class Game {
   stageFoes(st) {
     if (this.foesOf === st.id) return; this.foesOf = st.id; for (const k in this.foeC) this.foeC[k].dispose(); this.sp?.dispose(); this.foeC = {}; this.sp = new Spells(this, st); for (const k of new Set([...Object.keys(st.foes), st.chief[0], st.minion, ...(st.more || [])])) { const c = this.foeC[k] = new Kind(this.scene, k); c.begin(); c.end(); }
   }
+  // what the picture is made of: the player's own choice, or what Auto has found out
+  get pic() { return this.set.gfx === 'auto' ? this.auto.step : this.set; }
   resize() {
-    const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, [1.25, 1.75, 2][this.level]) * this.quality; this.W = w; this.H = h;
-    this.r.setPixelRatio(d); this.r.setSize(w, h, false); this.post.size(Math.round(w * d), Math.round(h * d), [0, 2, 4][this.level]); this.fx.uScale.value = h * d * 1.18; this.cam.fov = h > w ? 46 : 40; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.post.out.uniforms.asp.value = w / h; if (this.r.capabilities) this.sun.castShadow = this.level > 0; const m = [512, 1024, 2048][this.level]; if (this.sun.shadow.mapSize.x !== m) { this.sun.shadow.mapSize.set(m, m); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } this.fx.shade.visible = !this.level; const g = this.fx.world?.grass; if (g) g.geometry.instanceCount = this.stage.look.grass[0] * [.35, .7, 1][this.level];
-    this.od = Math.min(devicePixelRatio || 1, 2); this.ov.width = w * this.od; this.ov.height = h * this.od;
+    const w = innerWidth, h = innerHeight, Q = this.drawn = this.pic, own = devicePixelRatio || 1, d = ratio(Q.res, w, h, own), R = Math.round; this.W = w; this.H = h; this.dots = [R(w * d), R(h * d)]; this.dpr = d;
+    this.r.setPixelRatio(d); this.r.setSize(w, h, false); this.post.size(...this.dots, Q.aa, Q.glow); const u = this.post.out.uniforms; u.asp.value = w / h; u.crisp.value = Math.min(.65, .2 + (1 - d / own) * .9); this.lensOf(this.fov || (h > w ? 46 : 40));
+    this.sun.castShadow = Q.sun > 0; const m = [512, 1024, 2048, 3072][Q.sun]; if (this.sun.shadow.mapSize.x !== m) { this.sun.shadow.mapSize.set(m, m); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } this.fx.shade.visible = !Q.sun; this.fx.world?.sow(Q.grass);
+    this.od = Math.min(own, d > 1.9 ? 3 : 2); this.ov.width = R(w * this.od); this.ov.height = R(h * this.od);
   }
-  look(i) { const s = D.STAGES[i], L = s.look; this.stage = s; D.setArena(s.size); this.fx.setWorld(s, this.r); this.stageFoes(s); this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.hemi[2]; this.sun.color.set(L.light); this.sun.intensity = L.sunI; const u = this.post.out.uniforms; u.tint.value.set(L.tint); u.exp.value = L.exp || 1; this.fx.lamp.color.set('#ffb468'); if (this.fx.world.grass) this.fx.world.grass.geometry.instanceCount = L.grass[0] * [.35, .7, 1][this.level]; }
+  // how wide the camera sees. Sparks are sized in dots, so they have to know
+  lensOf(fov) { this.fov = fov; this.cam.fov = fov; this.cam.aspect = this.W / this.H; this.cam.updateProjectionMatrix(); this.fx.uScale.value = this.dots[1] / (2 * Math.tan(fov * Math.PI / 360)); }
+  // takes over the choices that need no new picture
+  tune() { const o = this.set, u = this.post.out.uniforms, L = this.stage?.look || {}; u.gain.value = o.light; u.sat.value = (L.sat ?? 1.14) * o.colour; this.fx.few = [.35, .65, 1][o.sparks]; this.fx.air = !!o.air; this.still = !o.shake || matchMedia('(prefers-reduced-motion:reduce)').matches; }
+  look(i) { const s = D.STAGES[i], L = s.look; this.stage = s; D.setArena(s.size); this.fx.setWorld(s, this.r); this.stageFoes(s); this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.hemi[2]; this.sun.color.set(L.light); this.sun.intensity = L.sunI; const u = this.post.out.uniforms; u.tint.value.set(L.tint); u.exp.value = L.exp || 1; this.fx.lamp.color.set('#ffb468'); this.fx.world.sow(this.pic.grass); this.tune(); }
   dress(sw, lv, who, look) { if (who) { this.who = who; this.look1 = look; this.hero.setBody(who, look); const run = this.mode === 'run'; this.hero.root.scale.setScalar((run ? 1.38 : 1.18) * (who.size || 1)); this.hero.pop(run ? 1 : 0); this.fx.world.uni.uP.value.y = run ? 1 : 0; } const a = D.formOf(sw, lv); this.hero.setSword(sw.style, a.col, lv, a.rank, a.art); this.art = a.art; this.swCol = a.col; this.rank = a.rank; }
 
   /* ---------- home ---------- */
@@ -51,8 +61,8 @@ export class Game {
   end() { if (this.armyC) for (const c of [this.flagC, this.armyC]) c.begin(), c.end(); if (this.boss) { this.boss.body.dispose(); this.boss = null; } this.sp?.clear(); this.ring = null; if (this.fx.world) this.fx.world.uni.uB.value.w = 0; for (const a of this.allies || []) this.scene.remove(a.rig.root, a.rig.scarf), a.rig.dispose(); this.allies = []; this.foes = []; this.corpses = []; this.orbs = []; if (this.shade) this.shade.rig.root.visible = this.shade.rig.scarf.visible = false; this.shade = null; this.stars = []; this.items = []; this.zones = []; this.twists = []; this.later = []; this.dragon = null; this.flag = null; this.army = null; this.meteors = []; this.nums = []; this.fx.clear(); this.state = ''; this.aiming = null; }
 
   /* ---------- start a run ---------- */
-  start({ stage, diff, hero = D.HEROES[0], look, sword, lv, edge, grip, charm, tool, level, hunt, boosts = [] }) {
-    this.end(); this.fx.camp = false; this.look(stage); this.mode = 'run'; this.state = 'play'; this.si = stage; this.di = diff; this.df = D.DIFFS[diff]; this.hunt = !!hunt;
+  start({ stage, diff, hero = D.HEROES[0], look, sword, lv, edge, grip, charm, tool, level, hunt, boosts = [], own }) {
+    this.end(); this.fx.camp = false; this.look(stage); this.mode = 'run'; this.state = 'play'; this.si = stage; this.di = diff; this.df = diff === D.OWN && own ? D.mixOf(own) : D.DIFFS[diff]; this.hunt = !!hunt;
     const st = D.STYLES[sword.style], pow = D.powOf(sword, lv), ab = new Set(D.formOf(sword, lv).abs);
     Object.assign(this, { boosts, sword, st, edge, grip, charm, tool, ab, fk: ab.has('calm') ? 1.4 : 1, time: 0, kills: 0, coins: 0, best: 0, combo: 0, comboT: 0, taken: 0, spawnT: 0, eliteT: hunt ? 1e9 : 62, spawned: false, won: false });
     this.dress(sword, lv, hero, look); this.pw = { base: pow };
@@ -81,7 +91,7 @@ export class Game {
     const want = (14 + t * .42) * this.df.count * (1 + .35 * Math.sin(t / 60 * TAU - 1.2)), pool = Object.entries(S.foes).filter(([, [, f]]) => t >= f);
     this.spawnT -= dt;
     if (this.spawnT <= 0 && this.foes.length < Math.min(want, 190)) { this.spawnT = .5; const n = Math.min(9, Math.ceil((want - this.foes.length) / 5)); for (let i = 0; i < n; i++) { let s = pool.reduce((a, [, [w]]) => a + w, 0) * Math.random(); this.spawn(pool.find(([, [w]]) => (s -= w) < 0)?.[0] || pool[0][0]); } }
-    this.eliteT -= dt; if (this.eliteT <= 0 && t < D.RUN_SECONDS - 20) { this.eliteT = 58; const n = this.di >= 2 ? 2 : 1; for (let i = 0; i < n; i++) this.spawn(pool[(Math.random() * pool.length) | 0][0], undefined, undefined, true); this.ui.say(S.chief[1], 1); sfx('roar'); }
+    this.eliteT -= dt; if (this.eliteT <= 0 && t < D.RUN_SECONDS - 20) { this.eliteT = 58; const n = this.df.coins > 3.4 ? 2 : 1; for (let i = 0; i < n; i++) this.spawn(pool[(Math.random() * pool.length) | 0][0], undefined, undefined, true); this.ui.say(S.chief[1], 1); sfx('roar'); }
     if (!this.circled && t > 150) { this.circled = 1; this.ui.say('You are surrounded', 1); for (let i = 0; i < 34; i++) { const a = i / 34 * TAU; this.spawn(pool[0][0], this.p.x + Math.sin(a) * 12, this.p.z + Math.cos(a) * 12); } } if (t < 1) this.circled = 0;
     if (t > D.RUN_SECONDS && !this.spawned) this.summonBoss();
     if (S.hazard && t > 25 && (this.hazT = (this.hazT ?? 4) - dt) <= 0) { this.hazT = rnd(5, 8); for (let i = 0; i < 4; i++) { const w = Math.random() * TAU, q = i ? rnd(3, 9) : rnd(0, 2.5); this.hazard(this.p.x + Math.sin(w) * q, this.p.z + Math.cos(w) * q, 1.3 + i * .16); } }
@@ -268,7 +278,7 @@ export class Game {
   chest() { const n = Math.random() < .12 ? 5 : Math.random() < .35 ? 3 : 1, got = []; for (let i = 0; i < n; i++) { const c = this.choices()[0]; if (!c) break; this.take(c); got.push(c); } const gold = Math.round(rnd(12, 24)) * n; this.coins += gold; this.ui.chest(got, gold); }
 
   /* ---------- the boss ---------- */
-  bossParts(b) { const q = 1 - b.hp / b.max; while (b.broke < 3 && q > [.25, .5, .75][b.broke] && b.hp > 0) { b.broke++; b.stunT = 2.6; b.s = 'stun'; b.k = 0; b.next = null; b.chain = 0; b.clones = []; for (const z of b.zs || []) z.off = 1; b.zs = []; this.stop = .12; this.shake = 1; this.moodV = .9; sfx('cut'); this.fx.burst(b.x, 2, b.z, 40, GOLD, 12, .35); this.fx.blot(b.x, b.z, 7, '#2e0407'); this.ui.say(`You broke ${b.d.her ? 'her' : 'his'} ${b.d.part}`, 2); this.coins += 15; for (let i = 0; i < 10; i++) this.item('big', b.x + rnd(-3, 3), b.z + rnd(-3, 3), 4); if (b.broke === 2) { b.ph = 2; b.bag = null; } if (b.broke === 3 && this.di === 3) b.ph = 3; if (b.broke === 1 || b.broke === 3) this.item('food', b.x + rnd(-3, 3), b.z + 3); } }
+  bossParts(b) { const q = 1 - b.hp / b.max; while (b.broke < 3 && q > [.25, .5, .75][b.broke] && b.hp > 0) { b.broke++; b.stunT = 2.6; b.s = 'stun'; b.k = 0; b.next = null; b.chain = 0; b.clones = []; for (const z of b.zs || []) z.off = 1; b.zs = []; this.stop = .12; this.shake = 1; this.moodV = .9; sfx('cut'); this.fx.burst(b.x, 2, b.z, 40, GOLD, 12, .35); this.fx.blot(b.x, b.z, 7, '#2e0407'); this.ui.say(`You broke ${b.d.her ? 'her' : 'his'} ${b.d.part}`, 2); this.coins += 15; for (let i = 0; i < 10; i++) this.item('big', b.x + rnd(-3, 3), b.z + rnd(-3, 3), 4); if (b.broke === 2) { b.ph = 2; b.bag = null; } if (b.broke === 3 && this.df.coins > 5.5) b.ph = 3; if (b.broke === 1 || b.broke === 3) this.item('food', b.x + rnd(-3, 3), b.z + 3); } }
   zone(o) { o.t = 0; o.m = this.fx.zone(o.x, o.z, o); this.zones.push(o); if (o.b && this.boss) (this.boss.zs ||= []).push(o); return o; }
   // the look of something that lands or bursts
   blast(x, z, k = 'dust', r = 2.6, small) { const F = this.stage.look.fire || ['#ff7a2a', '#ffd08a'], [c1, c2, stain, snd] = { fire: [F[0], F[1], '#14090a', 'boom'], spirit: [F[0], F[1], 0, 'zap'], rock: ['#ff7a2a', '#ffc060', '#1a0c08', 'boom'], ice: ['#6fc4ff', '#d4f0ff', 0, 'zap'], dark: ['#a03cff', '#ff6ae0', '#160522', 'zap'], ghost: ['#a03cff', '#ff6ae0', 0, 'zap'], blade: ['#ff4a9a', '#a05cff', 0, 'zap'], venom: ['#8cff2a', '#d8ff7a', '#16300f', 'boom'], goo: ['#8cff2a', '#d8ff7a', '#16300f', 'boom'], acid: ['#c04cff', '#f08cff', '#200a30', 'boom'], web: ['#f4f2ff', '#c8b8ff', 0, 'swing'], dust: ['#6b5a44', '#0c0a0c', '#120d0c', 'boom'] }[k] || [F[0], F[1], 0, 'boom']; this.fx.burst(x, .4, z, small ? 6 : 16, c1, small ? 4 : 9, small ? .2 : .32, 3); if (small) return; this.fx.burst(x, .4, z, 7, c2, 7, .24, 2); if (k !== 'dust') this.fx.arc(x, z, 0, { arc: TAU, r0: r * .3, r1: r, col: c1, d: .36 }); if (stain) this.fx.blot(x, z, r * 1.5, stain); sfx(snd); }
@@ -346,14 +356,16 @@ export class Game {
   corpseStep(dt) { this.corpses = this.corpses.filter(c => { c.t += dt; c.x += c.vx * dt; c.z += c.vz * dt; return c.t < c.d; }); }
 
   /* ---------- a frame ---------- */
-  frame(real, paused) {
+  // gap: seconds since the picture before, uncut
+  frame(real, paused, gap = real) {
     this.real = real; const run = this.mode === 'run'; let dt = 0;
     if (run && !paused) {
       if (this.stop > 0) this.stop -= real; else { let ts = 1; if (this.aiming) { this.aiming.t += real; ts = .06; if (this.aiming.t > 3.4) this.slash(); } if (this.state === 'dead') ts = .35; if (this.state === 'win') ts = this.winT < .5 ? .25 : 1; this.warm = Math.max(0, this.warm - real); dt = Math.min(real, .05) * ts; this.step(dt); }
       this.shake = Math.max(0, this.shake - real * 2.6); if (!(this.stop > 0)) this.moodV = Math.max(this.aiming ? Math.min(.85, this.moodV + real * 5) : 0, this.moodV - real * 2.4); this.fx.mood(this.moodV);
     }
-    if (!paused && document.visibilityState === 'visible') { this.slowFrames = real > .027 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - .4); if (this.slowFrames > 60 && (this.level > 0 || this.quality > .6)) { if (this.level > 0) this.level--; else this.quality -= .15; this.slowFrames = 0; this.resize(); } } // give up shadows and resolution before frames. before drawing, because a new size empties the picture
-    if (!paused) this.draw(run ? dt : real, real); if (run) this.ui.hud(this);
+    // a new size empties the picture, so it comes before drawing
+    const A = this.auto; if (paused) A.idle(gap); else { this.rate += (1 / Math.max(.004, gap) - this.rate) * .06; if (this.set.gfx === 'auto') { A.use(this.mode); A.drew(gap, this.set.fps ? 1 / this.set.fps : 0); } if (this.pic !== this.drawn) this.resize(); this.draw(run ? dt : real, real); }
+    if (run) this.ui.hud(this);
   }
   draw(dt, real) {
     const H = this.hero, c = this.cam, tall = this.H > this.W, run = this.mode === 'run', sh = [], tgt = this.v3;
@@ -388,8 +400,8 @@ export class Game {
       else { let x = p.x, z = p.z; if (b && b.hp > 0) { x += clamp((b.x - p.x) * .28, -3, 3); z += clamp((b.z - p.z) * .28, -3.5, 3.5); D0 *= 1.12; } if (this.state === 'win') { x = b.x; z = b.z; D0 *= .62; } if (this.aiming) D0 *= .9; k = this.warm > 0 ? 1 - Math.exp(-real * 3.5) : k; this.camP.lerp(tgt.set(x, D0 * .77, z + D0 * .62), k); this.camL.lerp(tgt.set(x, .6, z - .6), k); }
       this.fx.span = this.state === 'intro' || this.state === 'win' ? [32, 46, 18] : tall ? [15, 27, 13] : [27, 27, 12]; this.fx.world.lens = this.state === 'intro' && this.here ? this.camP : null; this.fx.update(dt, c, this.camL);
     }
-    if (this.frostM) this.frostM.visible = run && this.p.frost > 0; for (const k in this.foeC) this.foeC[k].end(); this.boss?.body.K.end(); for (const k in this.drop) this.drop[k].end(); for (const k of ['starC', 'fireC', 'twistC', 'galeC', 'orbC', 'dragC', 'dragH', 'meteorC']) this[k].end(); if (!this.level) this.fx.shadows(sh);
-    this.scene.fog.density = this.stage.look.thick * (run && this.state !== 'intro' ? .5 : 1); const s = this.still ? 0 : this.shake * .32; c.position.copy(this.camP); c.position.x += rnd(-s, s); c.position.y += rnd(-s, s); c.lookAt(this.camL); const W = this.fx.world; W.back.position.set(c.position.x * .85, 0, run ? c.position.z - 8 : 0); W.back.visible = !run || this.state === 'intro';
+    if (this.frostM) this.frostM.visible = run && this.p.frost > 0; for (const k in this.foeC) this.foeC[k].end(); this.boss?.body.K.end(); for (const k in this.drop) this.drop[k].end(); for (const k of ['starC', 'fireC', 'twistC', 'galeC', 'orbC', 'dragC', 'dragH', 'meteorC']) this[k].end(); if (!this.pic.sun) this.fx.shadows(sh);
+    this.scene.fog.density = this.stage.look.thick * (run && this.state !== 'intro' ? .5 : 1); const s = this.still ? 0 : this.shake * .32 * this.set.shake; c.position.copy(this.camP); c.position.x += rnd(-s, s); c.position.y += rnd(-s, s); c.lookAt(this.camL); const W = this.fx.world; W.back.position.set(c.position.x * .85, 0, run ? c.position.z - 8 : 0); W.back.visible = !run || this.state === 'intro';
     if (this.rank > 2 && Math.random() < (this.rank > 3 ? .5 : .25) * Math.min(1, real * 60)) { const o = this.hero.root.position, r = this.hero.root.rotation.y - .9; this.fx.puff(o.x + Math.sin(r) * rnd(.5, 1.5), o.y + rnd(.7, 1.8), o.z + Math.cos(r) * rnd(.5, 1.5), rnd(-.3, .3), rnd(.6, 1.6), 0, this.swCol, rnd(.06, .14), rnd(.4, .8), 0); }
     // the sun's shadow window follows the fight, moving in whole texels so edges don't crawl
     const f = run ? this.camL : _z, S = this.sun, q = 38 / S.shadow.mapSize.x; S.target.position.set(Math.round(f.x / q) * q, 0, Math.round((f.z - 3) / q) * q); S.position.copy(S.target.position).addScaledVector(this.sunDir, 36); const pl = this.hero.root.position; this.fx.lamp.position.set(pl.x + .6, 2.6, pl.z + 1.2); this.fx.lamp.intensity = Math.max(run ? 4.5 : 0, this.stage.look.lamp);

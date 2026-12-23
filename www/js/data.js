@@ -9,7 +9,18 @@ export const DIFFS = [
   { id: 'samurai', name: 'Samurai', hp: 1.9, dmg: 1.5, spd: 1.06, count: 1.15, coins: 2, note: 'Stronger elites' },
   { id: 'oni', name: 'Oni', hp: 3.3, dmg: 2.1, spd: 1.12, count: 1.3, coins: 3.5, note: 'Elites hunt in pairs' },
   { id: 'shogun', name: 'Shogun', hp: 5.6, dmg: 2.8, spd: 1.18, count: 1.45, coins: 6, note: 'The boss gains a third phase' },
+  { id: 'novice', name: 'Novice', hp: .65, dmg: .5, spd: .94, count: .85, coins: .5, note: 'Gentle enemies for a relaxed round' },
+  { id: 'own', name: 'Own', hp: 1, dmg: 1, spd: 1, count: 1, coins: 1, note: 'You decide how hard it is' },
 ];
+// from easy to hard, the way the menu shows them. Saves count on the order of the list above, so new levels go to its end
+export const LEVELS = [4, 0, 1, 2, 3, 5], OWN = 5;
+// the sliders of a level of your own
+export const MIX = { hp: { name: 'Enemy health', from: .5, to: 6, by: .1 }, dmg: { name: 'Enemy strength', from: .25, to: 3.5, by: .05 }, spd: { name: 'Enemy speed', from: .8, to: 1.3, by: .02 }, count: { name: 'Number of enemies', from: .6, to: 1.6, by: .05 } };
+// what a level of your own pays. Set to the numbers of a fixed level it pays the same as that one
+export const mixOf = m => { const c = Math.exp(.62 * Math.log(m.hp) + .55 * Math.log(m.dmg) + .5 * Math.log(m.spd) + .2 * Math.log(m.count)); return { ...DIFFS[OWN], ...m, coins: Math.max(.2, c < 1 ? Math.round(c * 20) / 20 : Math.round(c * 10) / 10) }; };
+// far: how much of the way you made, 0 to 1. A win always pays in full, and running into a hard fight just to fall pays little more than an easy one
+export const earns = (df, far) => df.coins < 1 ? df.coins : 1 + (df.coins - 1) * far;
+export const learns = df => 1 + Math.log(df.coins) / Math.log(6) * .9;
 
 // foes: [weight, seconds before that enemy starts to appear]. mult: enemy health. hit: how hard they strike (worked out from mult when left out). models: what this map needs on top of the basics, loaded when you go there
 export const STAGES = [
@@ -377,5 +388,9 @@ Object.assign(I, {
   echo: 'M2 16C5 8 10 3 18 1 13 6 10 11 8 17 7 13 8 11 9 9 6 11 4 13 2 16zM6 23c3-8 8-13 16-15-5 5-8 10-10 16-1-4 0-6 1-8-3 2-5 4-7 7z',
   ice: I.frost, crit: I.keen, reach: I.thrust, calm: I.slash, fortune: I.coin, quake: I.stomp, wave: I.wind, soul: I.orb, exec: I.skull, ward: I.iron, burst: I.thorn, stars: I.star });
 Object.assign(I, { sandals: I.swift, drum: I.rhythm, tornado: I.wind, heaven: I.storm, nine: I.foxes, rainfall: I.star, winter: I.frost, legion: I.clone });
+Object.assign(I, {
+  gear: 'M9.8 4.1L10.1 1.0L13.9 1.0L14.2 4.1L16.0 4.9L18.5 2.9L21.1 5.5L19.1 8.0L19.9 9.8L23.0 10.1L23.0 13.9L19.9 14.2L19.1 16.0L21.1 18.5L18.5 21.1L16.0 19.1L14.2 19.9L13.9 23.0L10.1 23.0L9.8 19.9L8.0 19.1L5.5 21.1L2.9 18.5L4.9 16.0L4.1 14.2L1.0 13.9L1.0 10.1L4.1 9.8L4.9 8.0L2.9 5.5L5.5 2.9L8.0 4.9zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', pic: 'M2 4h20v16H2zM4.500 6.500v9l5-5 4 4 2.500-2.500 3.500 3.500v-9zM16 7.500a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z', cam: 'M2 6h13v12H2zM16.500 10l5.500-4v12l-5.500-4z', screen: 'M2 3h20v14H2zM4.500 5.500v9h15v-9zM8 19h8v2H8zM6.500 7.500h6v2h-6zM6.500 11h3.500v1.800H6.500z',
+  hand: 'M7 6h10c4 0 6 5 5 10-1 3-4 3-6 0H8c-2 3-5 3-6 0C1 11 3 6 7 6zM6.200 8.500v2H4.200v2h2v2h2v-2h2v-2h-2v-2zM16 8.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3zM18.500 11.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3z', note: 'M9 3l12-2v15a3.500 3.500 0 1 1-2.500-3.300V6l-7 1.200V18A3.500 3.500 0 1 1 9 14.700z',
+  dodge: 'M2 4l8 8-8 8h4.500l8-8-8-8zM10.500 4l8 8-8 8H15l8-8-8-8z', guard: 'M12 1l9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V4zM5.200 17.500L18.800 5.200l1 1.500L6.300 19z' });
 export const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${I[id] || I.slash}"/></svg>`;
 export const TINT = { fire: '#ff6a2b', wind: '#7fe0c4', storm: '#ffd93b', foxes: '#58b6ff', star: '#cdd6e4', frost: '#8fdcff', clone: '#9a86c9', iron: '#d8a25a', swift: '#9ad66b', keen: '#ff5a5a', rhythm: '#f0a0c8', lure: '#6fe39b', tornado: '#ff8b2b', heaven: '#ffe14d', nine: '#4da3ff', rainfall: '#ffffff', winter: '#bfeaff', legion: '#b79cff' };
