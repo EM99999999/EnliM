@@ -83,6 +83,33 @@ The calendar button on the right opens "Goals and rewards", with three pages: To
 
 Cash rewards are set in minutes of play (`worth` in `js/sim.js`), so they stay useful in a small club and small in a rich one. The targets, the bonus and the gift of one day together come to about 3 to 6 minutes of what the club earns.
 
+## The film
+
+`ad/` makes the 28-second "Coming soon" film, wide (16:9) and tall (9:16). It runs on the game's own scripts. Every club in it is built with the real placing rules and prices, so a player can build all of them, and "Club worth" is what the pieces really cost.
+
+| File | What it does |
+|---|---|
+| `ad/plan.js` | The cut and the words. One beat is 14 frames, so every shot starts on a beat of the music |
+| `ad/clubs.js` | The clubs built for the film |
+| `ad/shots.js` | What happens in each shot: camera, lights, people |
+| `ad/set.js`, `ad/look.js`, `ad/lens.js`, `ad/crowd.js`, `ad/props.js` | The camera, soft focus and motion blur, faces for close-ups, the crowd, and the pieces that exist only in the film |
+| `ad/film.js` | Saves the frames of a shot as pictures |
+| `ad/music.py` | The track and all the sounds, made from scratch |
+| `ad/titles.js`, `ad/finish.py` | Draw the words, then put pictures, words and sound together |
+
+Only in the film: the city landmarks, the jumping crowd, the confetti, sparks and falling cash, the carpet over the street and the brick wall at the end.
+
+It needs Playwright for Node, ffmpeg, and numpy, scipy and opencv for Python. For the wide version:
+
+```
+node ad/film.js wide wide 3840 night1 night7 night30 ...    (every shot in ad/plan.js)
+node ad/titles.js words wide 3840
+python3 ad/music.py music.wav
+python3 ad/finish.py wide words music.wav film.mp4 film-small.mp4 1920
+```
+
+For the tall version use `tall`, 2160 and 1080 instead. `ad/film.js` also takes part of a shot (`star:0-27`) or single frames (`star:10,20`). Film `build` in one piece.
+
 ## Tests
 
 The simulation has no graphics code, so it can be tested on its own: `node --test test/sim.test.js`
