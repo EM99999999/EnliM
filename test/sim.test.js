@@ -1,0 +1,45 @@
+const test = require('node:test'), assert = require('node:assert');
+const { Sim } = require('../js/sim.js'), { Grid, footprint, anchors } = require('../js/grid.js'), D = require('../js/data.js');
+const seeded = (s = 1) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+const run = (sim, secs, each) => { for (let i = 0; i < secs * 20; i++) { sim.step(.05); if (each) each(i); sim.events.length = 0; } };
+
+test('multi-tile items occupy and rotate', () => {
+  assert.deepEqual(footprint('dj', 2, 3, 0).length, 6);
+  const f = footprint('bar', 0, 0, 1); assert.ok(f.every(([x, y]) => x >= 0 && x < 2 && y >= 0 && y < 3));
+  for (let r = 0; r < 4; r++) for (const [x, y] of anchors({ id: 'bar', x: 5, y: 5, r })) assert.ok(!footprint('bar', 5, 5, r).some(([a, b]) => a === x && b === y));
+});
+test('placement rejects overlap, outside and blocked routes', () => {
+  const s = new Sim(); s.cash = 1e5;
+  assert.ok(s.whyNot('table', 0, 0, 0)); assert.ok(s.whyNot('sofa', 9, 5, 0)); assert.ok(s.whyNot('table', 1, 9, 0));
+  assert.ok(s.place('table', 0, 8, 0)); assert.equal(s.whyNot('table', 1, 8, 0), ''); assert.ok(s.place('table', 1, 8, 0));
+  assert.match(s.whyNot('table', 2, 9, 0), /block/);
+});
+test('A* goes round furniture', () => {
+  const g = new Grid(); g.rebuild([{ uid: 1, id: 'aquarium', x: 0, y: 5, r: 0 }], 10);
+  const p = g.path(1, 9, 1, 2); assert.ok(p.every(([x, y]) => g.walk(x, y))); assert.deepEqual(p.at(-1), [1, 2]);
+});
+test('a night runs: drinks sell, nobody walks through furniture, claims do not leak', () => {
+  const s = new Sim(null, { rng: seeded(7) }); let bad = 0, served = 0, start = s.stock;
+  run(s, 300, () => { for (const g of s.guests) if (g.state !== 'queue' && g.y < 9.99 && !s.grid.walk(Math.floor(g.x), Math.floor(g.y))) bad++; if (s.stock < 10) { served += s.maxStock - s.stock; s.restock(); } });
+  assert.equal(bad, 0); assert.ok(served + start - s.stock > 25, 'sold drinks'); assert.ok(s.cash > 500);
+  const ids = new Set(s.guests.map(g => g.id)); for (const v of s.claims.values()) assert.ok(ids.has(v));
+});
+test('no stock means angry guests', () => {
+  const s = new Sim(null, { rng: seeded(3) }); s.stock = 0; s.cash = 0; let angry = 0;
+  run(s, 120, () => { angry = Math.max(angry, s.sour); s.cash = 0; }); assert.ok(angry > 5);
+});
+test('selling the bar mid-service is safe', () => {
+  const s = new Sim(null, { rng: seeded(5) }); run(s, 60); s.sell(s.items.find(o => o.id === 'bar').uid);
+  assert.equal(s.tickets.length, 0); run(s, 60);
+});
+test('save round trip, and hostile saves', () => {
+  const s = new Sim(); s.cash = 9e4; s.place('table', 4, 7, 0); s.hire('cleaner'); s.expand();
+  const j = JSON.parse(JSON.stringify(s)); assert.deepEqual(JSON.parse(JSON.stringify(new Sim(j))).items, j.items);
+  const h = new Sim({ items: [{ itemID: '__proto__' }, null, { itemID: 'bar', gridX: 99 }], staff: [{ role: 'constructor' }], avatar: { hair: '<b>' }, cash: 'x' });
+  assert.equal(h.avatar.hair, '#1c1420'); run(h, 5);
+});
+test('moving city restarts but keeps avatar and archive', () => {
+  const s = new Sim(); s.viral = true; s.cash = 9e5; s.level = 9; s.nextCity();
+  assert.equal(s.city, 1); assert.equal(s.level, 1); assert.equal(s.cash, 500); assert.equal(s.archive.length, 1);
+});
+module.exports = { seeded, run };

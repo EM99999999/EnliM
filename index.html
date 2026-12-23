@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Velvet Rope</title>
+<meta name="claude:search" content="A 3D nightclub management game. The player builds and decorates a club on a tile grid, sells drinks, collects tips, hires staff, expands the room, books celebrity look-alikes and moves on to a new city. Colourful low-poly isometric look, in the spirit of classic social tycoon and club builder games.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="stage" aria-label="Your club">
+    <canvas id="view" tabindex="0" aria-label="3D view of the club. Tap tips, litter and troublemakers, or tap the floor to walk."></canvas>
+    <header id="hud">
+      <div class="who"><h1 id="name"></h1><p id="where"></p></div>
+      <div class="cash" id="cash" aria-label="Cash"></div>
+      <div class="stats">
+        <div><span id="lvl"></span><i><b id="xp"></b></i></div>
+        <div><span id="rate"></span><i><b id="rateb"></b></i></div>
+        <div><span id="fame"></span><i><b id="fameb"></b></i></div>
+        <div id="feverbox"><span id="fever"></span><i><b id="feverb"></b></i></div>
+      </div>
+    </header>
+    <div id="float" aria-hidden="true"></div>
+    <div id="toasts" role="status"></div>
+    <div id="tools">
+      <button id="snd" data-act="sound" aria-pressed="false">Music off</button>
+      <button data-act="zoom" data-v="1.3" aria-label="Zoom in">+</button>
+      <button data-act="zoom" data-v="0.77" aria-label="Zoom out">−</button>
+    </div>
+    <div id="card" hidden></div>
+  </section>
+  <aside id="panel">
+    <button id="stock" data-act="restock"><span id="stockt"></span><i><b id="stockb"></b></i></button>
+    <p id="hint"></p>
+    <nav id="tabs"></nav>
+    <div id="body"></div>
+  </aside>
+</main>
+<dialog id="dlg"></dialog>
+<script src="vendor/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/grid.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/models.js"></script>
+<script src="js/view.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
