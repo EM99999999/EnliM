@@ -66,7 +66,7 @@ test('old upgrade levels become furniture models', () => {
 test('swap trades in the old piece, keeps its colour, one DJ booth only', () => {
   const s = new Sim(null, { rng: seeded(6) }); s.level = 9; s.cash = 5e4; run(s, 40); const dj = s.kind('dj')[0]; s.tint(dj.uid, 5);
   assert.match(s.whyNot('dj_club', 0, 5, 0), /Only 1/); const c = s.cash, v = s.sellValue(dj); assert.ok(s.swap(dj.uid, 'dj_club', dj.x, dj.y, dj.r)); assert.equal(s.cash, c - 2400 + v); assert.equal(s.kind('dj').length, 1); assert.equal(s.kind('dj')[0].c, 5);
-  const bar = s.kind('bar')[0]; assert.ok(s.swap(bar.uid, 'bar_champagne', 0, 0, 0)); assert.equal(s.maxStock, 90); run(s, 60); s.level = 1; assert.ok(!s.swap(bar.uid, 'bar_ice', 0, 0, 0));
+  const bar = s.kind('bar')[0]; assert.ok(s.swap(bar.uid, 'bar_champagne', 0, 0, 0)); assert.equal(s.maxStock, 55); run(s, 60); s.level = 1; assert.ok(!s.swap(bar.uid, 'bar_ice', 0, 0, 0));
 });
 test('better floors and bars earn more', () => {
   const income = ids => { let sum = 0; for (const seed of [3, 11, 29, 47]) { const s = new Sim(null, { rng: seeded(seed) }); s.level = 9; for (const id in ids) { const o = s.kind(id)[0]; s.cash = 1e5; assert.ok(s.swap(o.uid, ids[id], o.x, o.y, o.r)); } s.stock = 1e6; s.cash = 0; run(s, 240); sum += s.cash + s.tipTotal; } return sum; };
@@ -87,4 +87,53 @@ test('guests use sofas, tables and lounge seats, and sit on the piece itself', (
 test('a club saved before the new furniture keeps every piece', () => {
   const items = [['bar_copper', 0, 0], ['dj', 5, 0], ['dance_led', 5, 3], ['vip', 9, 9], ['sofa', 9, 9], ['table', 11, 11], ['table', 12, 12], ['plant', 9, 0], ['speaker', 10, 0]].map(([itemID, gridX, gridY]) => ({ itemID, gridX, gridY, rotation: 0, color: 0 }));
   const s = new Sim({ v: 2, room: 1, level: 7, items }); assert.deepEqual(s.items.map(o => o.id), items.map(o => o.itemID)); run(s, 30);
+});
+// ---------- upgrade levels ----------
+const MIN = 6e4, clock = (t = 1e12) => ({ t, now() { return this.t; } }), timed = (save, seed = 5) => { const c = clock(), s = new Sim(save || null, { rng: seeded(seed), now: () => c.t }); return [s, c]; };
+test('the pub counter holds 20 drinks, and half an hour later 30, then 40, with no last level', () => {
+  const [s, c] = timed(); assert.equal(s.maxStock, 20); assert.equal(s.stock, 20); s.cash = 1e6;
+  for (let L = 1; L <= 12; L++) {
+    assert.equal(s.upTime('bar'), 30 * L); const cost = s.upCost('bar'), cash = s.cash; assert.ok(s.startUp('bar')); assert.equal(s.cash, cash - cost);
+    c.t += 30 * L * MIN - 1; s.tick(); assert.equal(s.lvOf('bar'), L, 'not ready a moment early'); assert.equal(s.maxStock, 10 + 10 * L); c.t += 1; s.stock = 5; s.tick(); assert.equal(s.lvOf('bar'), L + 1); assert.equal(s.maxStock, 20 + 10 * L); assert.ok(s.stock >= 10, 'the new space comes filled');
+  }
+});
+test('every level of every model takes longer, costs more and shows a real improvement', () => {
+  for (const id in D.ITEMS) for (let L = 1; L < 120; L++) {
+    assert.ok(D.upTime(id, L + 1) > D.upTime(id, L)); assert.ok(L < 2 || D.upCost(id, L + 1) > D.upCost(id, L)); const a = D.says(id, L), b = D.says(id, L + 1); assert.notDeepEqual(a.filter(l => D.groupOf(id) === 'decor' || l[0] !== 'Luxury'), b.filter(l => D.groupOf(id) === 'decor' || l[0] !== 'Luxury'), id + ' ' + L);
+    const x = D.atLevel(id, L), y = D.atLevel(id, L + 1); for (const k of ['store', 'tip', 'speed', 'hype', 'share', 'calm', 'decor', 'fee']) if (x[k] !== undefined) assert.ok(y[k] >= x[k], id + ' ' + k); if (x.visit) assert.ok(y.visit <= x.visit);
+  }
+  assert.ok(D.upTime('bar_ice', 1) > D.upTime('bar', 1)); assert.deepEqual([1, 2, 4, 5, 9, 10, 19, 20, 500].map(D.rankOf), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
+});
+test('one ad takes off half an hour, and five ads finish any upgrade', () => {
+  const [s, c] = timed(); s.cash = 1e9; assert.equal(s.rush('bar'), 0); s.startUp('bar'); c.t += 10 * MIN; assert.equal(s.adMinutes(s.upOf('bar')), 20); assert.equal(s.rush('bar'), 20); assert.equal(s.lvOf('bar'), 2); assert.equal(s.stats.ads, 1);
+  s.startUp('bar'); assert.equal(s.rush('bar'), 30); assert.ok(s.upOf('bar')); assert.equal(s.upLeft(s.upOf('bar')), 30 * MIN); s.rush('bar'); assert.equal(s.lvOf('bar'), 3);
+  for (const L of [4, 7, 30, 200]) { s.setLevel('bar', L); s.startUp('bar'); let n = 0; while (s.upOf('bar')) { s.rush('bar'); n++; } assert.ok(n <= 5, L + ' took ' + n); }
+});
+test('two upgrades at a time, one more builder per city, nothing for free', () => {
+  const [s] = timed(); s.cash = 1e6; assert.ok(s.startUp('bar')); assert.ok(!s.startUp('bar')); assert.ok(s.startUp('dj')); assert.match(s.whyNotUp('dance'), /busy/); assert.ok(!s.startUp('dance')); assert.match(s.whyNotUp('statue'), /Buy one/);
+  const [p] = timed(); p.cash = 10; assert.ok(!p.startUp('bar')); assert.equal(p.ups.length, 0); assert.equal(p.cash, 10); p.city = 2; assert.equal(p.crew, 4); p.city = 50; assert.equal(p.crew, 5);
+});
+test('upgrades carry on while the game is closed, and a changed clock cannot break them', () => {
+  const [s, c] = timed(); s.cash = 1e6; s.startUp('bar'); s.startUp('dance'); const j = JSON.parse(JSON.stringify(s));
+  const at = (t, save = j) => { const k = { t }, n = new Sim(save, { rng: seeded(1), now: () => k.t }); n.tick(); return [n, k]; };
+  assert.equal(at(c.t + 29 * MIN)[0].lvOf('bar'), 1); const [d] = at(c.t + 31 * MIN); assert.equal(d.lvOf('bar'), 2); assert.equal(d.lvOf('dance'), 2); assert.equal(d.maxStock, 30); assert.deepEqual(d.fresh.map(f => f.id).sort(), ['bar', 'dance']); assert.equal(d.ups.length, 0);
+  const [b, k] = at(c.t - 1e10); assert.ok(b.upLeft(b.upOf('bar')) <= 30 * MIN); k.t += 30 * MIN; b.tick(); assert.equal(b.lvOf('bar'), 2);
+  assert.equal(new Sim(JSON.parse(JSON.stringify(d))).lvOf('bar'), 2);
+});
+test('levels belong to the model: selling keeps them, a better model starts half way, a new city keeps them all', () => {
+  const [s, c] = timed(); s.cash = 1e6; s.level = 9; s.setLevel('bar', 6); const bar = s.kind('bar')[0]; s.sell(bar.uid); assert.ok(s.place('bar', 0, 0, 0)); assert.equal(s.maxStock, 70);
+  const b2 = s.kind('bar')[0]; assert.ok(s.swap(b2.uid, 'bar_cocktail', 0, 0, 0)); assert.equal(s.lvOf('bar_cocktail'), 3); assert.equal(s.lvOf('bar'), 6); assert.equal(s.maxStock, 60); assert.equal(s.lvOf('bar_ice'), 1);
+  s.startUp('bar_cocktail'); s.viral = true; assert.ok(s.nextCity()); assert.equal(s.level, 1); assert.equal(s.room, 0); assert.equal(s.lvOf('bar'), 6); assert.equal(s.maxStock, 70); assert.equal(s.crew, 3); assert.ok(s.upOf('bar_cocktail')); c.t += 1e9; s.tick(); assert.equal(s.lvOf('bar_cocktail'), 4);
+});
+test('clubs from before levels keep their drinks and their place in the goals', () => {
+  const items = [{ itemID: 'bar_copper', gridX: 0, gridY: 0 }, { itemID: 'dj', gridX: 5, gridY: 0 }], s = new Sim({ v: 2, goal: 7, level: 5, stock: 70, items }); assert.equal(s.lvOf('bar_copper'), 3); assert.ok(s.maxStock >= 70); assert.equal(s.stock, 70); assert.equal(D.GOALS[s.goal].t, 'Expand to a bigger room');
+  assert.equal(new Sim(JSON.parse(JSON.stringify(s))).goal, s.goal); assert.equal(new Sim({ v: 2, goal: 15, items }).goal, D.GOALS.length); assert.equal(new Sim({ v: 2, goal: 0, items }).goal, 0);
+  const h = new Sim({ v: 3, items, lv: { __proto__: 5, constructor: 9, bar_copper: -4, dj: '7', nope: 3 }, ups: [null, { id: 'constructor', end: 5 }, { id: 'dj', end: 'x' }, { id: 'dj', end: 1 }, { id: 'dj', end: 2 }] }); assert.equal(h.lvOf('bar_copper'), 1); assert.equal(h.lvOf('dj'), 7); assert.equal(h.ups.length, 1); run(h, 2); assert.equal(h.lvOf('dj'), 8);
+});
+test('upgraded furniture earns more', () => {
+  const income = lv => { let sum = 0; for (const seed of [3, 11, 29, 47]) { const s = new Sim({ v: 3, level: 9, room: 1, goal: 99, lv, staff: [{ role: 'bartender', skillLevel: 4 }, { role: 'bartender', skillLevel: 4 }], items: [['bar_copper', 0, 0], ['dj', 5, 0], ['dance_led', 5, 4], ['sofa', 0, 8], ['table', 3, 9]].map(([itemID, gridX, gridY]) => ({ itemID, gridX, gridY, rotation: 0 })) }, { rng: seeded(seed) }); s.cash = 0; run(s, 240, i => { s.stock = s.maxStock; if (i % 200 === 0) s.collectAll(); }); sum += s.cash + s.tipTotal; } return sum; };
+  const base = income({}); assert.ok(income({ bar_copper: 6 }) > base * 1.05); assert.ok(income({ dance_led: 8, dj: 8 }) > base * 1.1);
+});
+test('a promotion paid with an ad needs no money and no waiting', () => {
+  const [s] = timed(); s.cash = 0; assert.ok(!s.promote()); assert.ok(s.promote(true)); assert.equal(s.cash, 0); assert.ok(!s.promote(true), 'not while one runs'); s.promoT = 0; assert.ok(s.cool.promo > 0); assert.ok(s.promote(true));
 });

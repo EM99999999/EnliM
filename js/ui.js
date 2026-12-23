@@ -191,7 +191,7 @@
   // ---------- saving ----------
   function save() { const ok = store.set(KEY, home); store.set(SEEN, Date.now()); if (!ok && saveOk) toast('This browser is not saving your progress'); saveOk = ok; }
   function away() { // the club keeps earning a little while you are gone, up to 8 hours
-    const t = store.get(SEEN), min = t ? Math.min(480, (Date.now() - t) / 60000) : 0; if (min < 5 || !home.has('bar')) return; const n = Math.round(min * home.cap * .12 * DRINKS[Math.max(...home.kind('bar').map(o => ITEMS[o.id].menu))].price / 9); home.tips += n;
+    const t = store.get(SEEN), min = t ? Math.min(480, (Date.now() - t) / 60000) : 0; if (min < 5 || !home.has('bar')) return; const n = Math.round(min * home.cap * .12 * DRINKS[Math.max(...home.kind('bar').map(o => ITEMS[o.id].menu))].price / 11); home.tips += n;
     dialog(`<img src="${thumbs.cash}" alt=""><h2>Welcome back</h2><p>Your team kept the doors open. ${money(n)} is waiting in the tips.</p><div class="btns"><button data-act="welcome">Collect ${money(n)}</button></div>`);
   }
   function go(data, key) { cancel(); menu = ''; const sim = new Sim(data, { visiting: true }); sim.player.look = home.avatar; for (let i = 0; i < 900; i++) { sim.stock = sim.maxStock; sim.step(.05); } sim.events = []; visit = { sim, key }; view.zoom = 1; view.pan = [0, 0]; render(true); }
