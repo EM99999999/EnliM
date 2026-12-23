@@ -108,7 +108,7 @@ python3 ad/music.py music.wav
 python3 ad/finish.py wide words music.wav film.mp4 film-small.mp4 1920
 ```
 
-For the tall version use `tall`, 2160 and 1080 instead. `ad/film.js` also takes part of a shot (`star:0-27`) or single frames (`star:10,20`). Film `build` in one piece.
+For the tall version use `tall`, 2160 and 1080 instead. Its words stay in the part of the picture that TikTok and Reels leave free (`hi` in `ad/plan.js`). `ad/film.js` also takes part of a shot (`star:0-27`) or single frames (`star:10,20`). Film `build` in one piece.
 
 ## Tests
 
