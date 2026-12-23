@@ -199,14 +199,16 @@ export class Kind {
 const tell = (e, t, cd) => { e.tell = e.tellD = t; e.cd = cd; };
 // flies at you in an arc or a straight dive, and hurts what it lands on
 const spring = (g, e, a, L, T0, y, dive) => { e.leap = { a, v: L / T0, t: 0, T: T0, y, k: 0, dive: 0, flat: dive, hit: 0 }; };
+// they take turns: only so many jump or shoot in the same moment
+const turn = (g, k, gap) => { const w = (g[k] || 0) - g.time; if (w > 0 && w <= gap) return false; g[k] = g.time + gap; return true; };
 export const HABITS = {
   run: () => 1,
   weave: (g, e) => { e.turn = Math.sin(g.time * 3 + e.ph0) * .75; return 1; },
   bat: (g, e) => { e.turn = Math.sin(g.time * 4.6 + e.ph0) * 1.15 + Math.sin(g.time * 1.7 + e.ph0 * 3) * .5; return .8 + .5 * Math.sin(g.time * 2.3 + e.ph0); },
-  leap: (g, e, q) => { if (q > 2 && q < 6.2 && e.cd <= 0) { tell(e, .5, rnd(2, 3)); return 0; } e.turn = Math.sin(g.time * 2 + e.ph0) * .3; return 1; },
-  dive: (g, e, q) => { if (q < 8 && e.cd <= 0) { tell(e, .6, rnd(2.6, 3.8)); g.zone({ x: e.x, z: e.z, ang: e.f, len: q + 4, w: 1.1, dl: .6, own: e, d: 0, mute: 1 }); e.aim = e.f; return 0; } e.turn = q < 6.5 ? 1.35 * e.side : .3 * e.side; return 1; },
-  charge: (g, e, q) => { if (q > 2.6 && q < 8 && e.cd <= 0) { tell(e, .75, rnd(3, 4)); e.aim = e.f; g.zone({ x: e.x, z: e.z, ang: e.f, len: 7, w: e.r * 2.2, dl: .75, own: e, d: 0, mute: 1 }); return 0; } return 1; },
-  shoot: (g, e, q, d) => { const far = d.far || 9.5; if (q < far) { if (e.cd <= 0) tell(e, .65, rnd(2.5, 3.1)); return q < far * .53 ? -.7 : 0; } return 1; },
+  leap: (g, e, q) => { if (q > 2 && q < 6.2 && e.cd <= 0 && turn(g, 'leapAt', .28)) { tell(e, .5, rnd(2.6, 4)); return 0; } e.turn = Math.sin(g.time * 2 + e.ph0) * .3; return 1; },
+  dive: (g, e, q) => { if (q < 8 && e.cd <= 0 && turn(g, 'leapAt', .28)) { tell(e, .6, rnd(2.6, 3.8)); g.zone({ x: e.x, z: e.z, ang: e.f, len: q + 4, w: 1.1, dl: .6, own: e, d: 0, mute: 1 }); e.aim = e.f; return 0; } e.turn = q < 6.5 ? 1.35 * e.side : .3 * e.side; return 1; },
+  charge: (g, e, q) => { if (q > 2.6 && q < 8 && e.cd <= 0 && turn(g, 'leapAt', .28)) { tell(e, .75, rnd(3, 4)); e.aim = e.f; g.zone({ x: e.x, z: e.z, ang: e.f, len: 7, w: e.r * 2.2, dl: .75, own: e, d: 0, mute: 1 }); return 0; } return 1; },
+  shoot: (g, e, q, d) => { const far = d.far || 9.5; if (q < far) { if (e.cd <= 0 && (e.elite || turn(g, 'shotAt', .4))) tell(e, .65, rnd(2.5, 3.1)); return q < far * .53 ? -.7 : 0; } return 1; },
   mage: (g, e, q, d) => { if (q < 11) { if (e.cd <= 0) { tell(e, .5, rnd(3.2, 4.2)); const p = g.p, n = d.n || 1; for (let i = 0; i < n; i++) { const w = Math.random() * TAU, o = i ? rnd(2, 3.4) : 0; g.zone({ x: p.x + p.vx * .35 + Math.sin(w) * o, z: p.z + p.vz * .35 + Math.cos(w) * o, r: d.zr || 1.9, dl: 1.15 + i * .15, d: e.dmg, own: e, col: g.stage.look.warn, fn: z => g.blast(z.x, z.z, d.cast || 'fire', z.r) }); } } return q < 6 ? -.7 : 0; } return 1; },
   bomb: (g, e, q, d) => { if (q < 2.1 && !(e.tell > 0)) { tell(e, .75, 9); g.zone({ x: e.x, z: e.z, r: d.zr || 2.6, dl: .75, d: e.dmg, own: e, col: g.stage.look.warn }); return 0; } e.turn = Math.sin(g.time * 2.4 + e.ph0) * .4; return 1; },
   slam: (g, e, q, d) => { if (q < e.r + 2 && e.cd <= 0) { tell(e, .85, 2.6); const p = g.p, r = e.elite ? 3.8 : 2.7; g.zone({ x: e.x + (p.x - e.x) / q * 1.2, z: e.z + (p.z - e.z) / q * 1.2, r, dl: .85, d: e.dmg, own: e, col: g.stage.look.warn, fn: o => { g.blast(o.x, o.z, d.cast || 'dust', r); g.shake = Math.max(g.shake, .3); } }); return 0; } return 1; },
@@ -217,7 +219,7 @@ export function think(g, e, dt) {
   const p = g.p, d = D.FOES[e.k], dx = p.x - e.x, dz = p.z - e.z, q = Math.hypot(dx, dz) || 1, habit = Array.isArray(d.do) ? d.do[e.turnN % d.do.length] : d.do; let v = e.spd; if (e.slowT > 0) { e.slowT -= dt; v *= 1 - e.slow; } else e.slow = 0;
   if (e.life !== undefined && (e.life -= dt) <= 0) { if (d.into) { hatch(g, e, d); return true; } }
   if (e.leap) { // in the air
-    const j = e.leap; j.t += dt; j.k = Math.min(1, j.t / j.T); const m = j.v * dt; e.x += Math.sin(j.a) * m; e.z += Math.cos(j.a) * m; e.f = j.a; if (j.flat) j.dive = Math.sin(Math.min(1, j.k * 1.15) * Math.PI); else e.y = Math.sin(j.k * Math.PI) * j.y; if (!j.hit && Math.hypot(p.x - e.x, p.z - e.z) < e.r + .75) { j.hit = 1; g.hurt(e.dmg, e); if (d.chill) g.chill(d.chill); if (g.state !== 'play') return false; } if (j.k >= 1) { e.leap = null; e.y = 0; e.cd = Math.max(e.cd, 1); g.fx.dust(e.x, e.z, .8, 1); } return false;
+    const j = e.leap; j.t += dt; j.k = Math.min(1, j.t / j.T); const m = j.v * dt; e.x += Math.sin(j.a) * m; e.z += Math.cos(j.a) * m; e.f = j.a; if (j.flat) j.dive = Math.sin(Math.min(1, j.k * 1.15) * Math.PI); else e.y = Math.sin(j.k * Math.PI) * j.y; if (!j.hit && Math.hypot(p.x - e.x, p.z - e.z) < e.r + .75) { j.hit = 1; g.hurt(e.dmg * .75, e); if (d.chill) g.chill(d.chill); if (g.state !== 'play') return false; } if (j.k >= 1) { e.leap = null; e.y = 0; e.cd = Math.max(e.cd, 1); g.fx.dust(e.x, e.z, .8, 1); } return false;
   }
   if (!(e.tell > 0 && e.aim !== undefined)) e.f = Math.atan2(dx, dz);
   if (e.tell > 0) { e.tell -= dt; if (e.tell > 0) return false; e.sw = .42; e.turnN++;
@@ -226,7 +228,7 @@ export function think(g, e, dt) {
     if (habit === 'charge') { spring(g, e, e.aim, 7, .36, 0, true); e.aim = undefined; return false; }
     // some vanish after a spell and come back somewhere else
     if (d.blink) { g.blast(e.x, e.z, d.cast || 'dark', 1.6, 1); const w = Math.random() * TAU, r = rnd(5.5, 7); e.x = p.x + Math.sin(w) * r; e.z = p.z + Math.cos(w) * r; e.born = .1; g.blast(e.x, e.z, d.cast || 'dark', 1.6, 1); }
-    if (habit === 'shoot') { const n = d.bolts || 1; for (let i = 0; i < n; i++) g.sp.shoot(e.x, e.z, e.f + (i - (n - 1) / 2) * .3, d.v || (n > 1 ? 8.5 : 10), e.dmg, d.shot); }
+    if (habit === 'shoot') { const n = d.bolts || 1; for (let i = 0; i < n; i++) g.sp.shoot(e.x, e.z, e.f + (i - (n - 1) / 2) * .3, d.v || (n > 1 ? 8.5 : 10), e.dmg * .75, d.shot); }
     if (habit === 'bomb') { e.dead = true; g.blast(e.x, e.z, d.cast || 'fire', 2.6); g.item('gem', e.x, e.z, 2); if (d.chill && q < 2.9) g.chill(d.chill); for (const o of g.foes) if (o !== e && !o.dead && Math.hypot(o.x - e.x, o.z - e.z) < 2.6) g.hurtFoe(o, 40 * g.stage.mult * g.df.hp, { src: 'dot' }); return true; }
     return false; }
   e.turn = 0; const go = HABITS[habit](g, e, q, d); e.halt = !go;

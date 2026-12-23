@@ -55,14 +55,14 @@ export const KIND = {
   sakura: { m: [['dead', { tone: [0, .9, .34, 1], tint: '#c9a08c' }], ['blossom', { limb: .007, tint: '#ff9ad2', tone: [0, 1.12, 1.32, 1], glow: [.05, .012, .035, -1] }]], tall: 1, solid: .5, shade: 1.6 },
   maple: { m: [['dead', { tone: [0, .8, .3, 1] }], ['mapleleaf', { limb: .007, tint: '#e0301a', tone: [0, 1.1, .85, 1] }]], tall: 1, solid: .5, shade: 1.5 },
   bamboo: { m: [['bamboo', { limb: .012, tone: [0, 1, .8, 1], size: 1.15 }], ['bambooleaf', { limb: .012, tone: [0, 1.1, 1.25, 1], size: 1.15 }]], tall: 1, solid: .7, shade: 1.8 },
-  pine: { m: [['pine', { limb: .004 }]], tall: 1, solid: .6, shade: 2.2 }, dead: { m: [['dead', { tone: [0, .7, .36, 1] }]], tall: 1, solid: .5, shade: 1.4 },
+  dead: { m: [['dead', { tone: [0, .7, .36, 1] }]], tall: 1, solid: .5, shade: 1.4 },
   bush: { m: [['shrubs', { limb: .05, tone: [0, 1.15, 1.1, 1] }]], shade: 1.3 }, hosta: { m: [['broad', { limb: .04, tone: [0, 1.1, 1.05, 1] }]], shade: 1.2 }, fern: { m: [['fronds', { limb: .04, tone: [0, 1.1, 1.05, 1] }]], shade: 1.2 },
   lamp: { m: [['lamp', { tone: [0, .9, .72, 1] }]], more: () => EXTRA.lamp(), glow: ['#ff9a2c', 1.35, 3], solid: .55, shade: 1.1 }, lampion: { m: [YARD.lampion], glow: ['#ff9a3c', 1, 3.4], solid: .3, shade: .7 }, cabin: { m: [YARD.cabin], glow: ['#ffae4c', 1.1, 3.8], solid: .35, shade: .8 }, crate: { m: [YARD.crate], solid: .5, shade: 1 },
   banner1: { m: [YARD.banner1], wave: 1, tall: 1 }, banner2: { m: [YARD.banner2], wave: 1, tall: 1 }, banner3: { m: [YARD.banner3], wave: 1, tall: 1 },
   bowl: { cut: 'bowl', fire: [.66, 1.15], solid: .62, shade: 1.15 }, stand: { cut: 'stand', fire: [1.24, 1.3], solid: .66, shade: 1.3 }, steps: { cut: 'steps', shade: 2.6, solids: [[2.32, 2.75, .5], [-2.32, 2.75, .5]] }, post: { cut: 'post', solid: .5, shade: .9 }, boulder: { cut: 'boulder', solid: .95, shade: 1.7 }, crag: { cut: 'crag', solid: 1.2, shade: 2, tall: 1 },
   bridge: { m: [['bridge', { tone: [0, 1.05, .9, 1] }]] }, lily: { m: [['lily', { tone: [0, 1.15, 1.05, 1] }]], more: () => lotus(), flat: 1 },
 };
-const FAR = { temple: ['temple', { tone: [0, 1, .85, 1] }], castle: ['castle', { tone: [0, .9, .55, 1] }], pagoda: ['pagoda', { tone: [0, 1, .8, 1] }], shrine: ['shrine', { tone: [0, .75, .42, 1] }], skull: ['skull', { tone: [0, .8, .62, 1] }], ruins: ['ruins', { size: 13, tone: [0, .9, .8, 1] }] };
+const FAR = { temple: ['temple', { tone: [0, 1, .85, 1] }], castle: ['castle', { tone: [0, .9, .55, 1] }], pagoda: ['pagoda', { tone: [0, 1, .8, 1] }], skull: ['skull', { tone: [0, .8, .62, 1] }], ruins: ['ruins', { size: 13, tone: [0, .9, .8, 1] }] };
 
 export class World {
   constructor(S, st, r, gt) {

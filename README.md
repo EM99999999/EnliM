@@ -17,7 +17,13 @@ Play locally: `npm start`, then open http://localhost:8080. There is no build st
 | `tools/poses.mjs` | Builds the samurai's stances and strokes: guard, sword draw, overhead cut, low sweep, leap, thrust, sprint |
 | `tools/paint.py` | Paints the ground, grass and leaf textures |
 | `www/js/motion.js` | Animation data for the skeleton |
-| `www/js/creatures.js` | Beasts, bosses, scenery and pickups |
+| `www/js/creatures.js` | Pickups and the shapes of the player's own powers |
+| `www/js/foes.js` | Every enemy: how it looks and how it behaves |
+| `www/js/bosses.js` | The eight bosses: their abilities, poses and bodies |
+| `www/js/spells.js` | What enemies throw: shots, spikes, meteors, burning and poisoned ground |
+| `www/js/maps.js` | Where everything stands on each of the eight maps |
+| `www/js/world.js`, `kit.js`, `ground.js` | Scenery pieces, cut stone, flames, and the ground with its courts, paths and pools |
+| `tools/skins.py` | Paints the monsters |
 | `www/js/post.js` | Glow, colour grade and the drained world of a perfect slash |
 | `www/js/fx.js` | Sword light, sparks, weather, ground, grass and sky |
 | `www/js/ui.js` | Menus, input, saved progress |
@@ -103,14 +109,14 @@ Everything below is set in `www/js/data.js` (`HEROES`, `STAGES`, `SWORDS`, `CHAR
 
 | Map | Rewards | Enemy strength | Boss | Coins | Money | Ads |
 |---|---|---|---|---|---|---|
-| Bamboo Forest | x1 | 1 | Tamako | free | |  |
-| Haunted Temple | x2 | 2.4 | Orihime | 3,000 | $1.99 | 8 |
-| Snow Pass | x3 | 3.3 | Gasha | 12,000 | $3.99 | 20 |
+| Fox Garden | x1 | 1 | Tamako | free | |  |
+| Spider Cave | x2 | 2.4 | Orihime | 3,000 | $1.99 | 8 |
+| Frozen Pass | x3 | 3.3 | Gasha | 12,000 | $3.99 | 20 |
 | Burning Castle | x5 | 5.4 | Master Kuro | 40,000 | $6.99 | 36 |
-| Blossom Valley | x7 | 8 | Karasu | 75,000 | $8.99 | 45 |
-| Sunken Graves | x10 | 12 | Orochi | 140,000 | $10.99 | 55 |
-| Thunder Peak | x14 | 17 | Raiga | 240,000 | $13.99 | 65 |
-| The Other Side | x20 | 24 | Enma | 400,000 | $16.99 | 80 |
+| Shadow Valley | x7 | 8 | Karasu | 75,000 | $8.99 | 45 |
+| Snake Jungle | x10 | 12 | Orochi | 140,000 | $10.99 | 55 |
+| Demon Peak | x14 | 17 | Raiga | 240,000 | $13.99 | 65 |
+| Dragon's Lair | x20 | 24 | Enma | 400,000 | $16.99 | 80 |
 
 The shop puts samurai, clothes, katanas, power-ups, maps and chests in one place, one tab each. Every katana except the secret one can be bought with coins, money or ads; the ones with a challenge can still be earned free. Charms and tools can be bought early or come free with your level.
 
