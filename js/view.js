@@ -141,15 +141,17 @@
       for (const m of this.drive) { const c = m.userData.car, z = ((c.p + t * c.v) % L + L) % L - 17; m.position.set(c.lane, -.62, c.dir > 0 ? z : n - z); }
       for (const w of this.walkers) { const c = w.userData.way, d = ((c.p + t * c.v) % (n + 22)) - 11, q = c.dir > 0 ? d : n - d; w.position.set(c.side ? c.off : q, -.3, c.side ? q : c.off); w.rotation.y = c.side ? (c.dir > 0 ? 0 : Math.PI) : c.dir * Math.PI / 2; pose(w, still ? '' : 'walk', t * 7 + c.p, 1); }
     }
+    // Height of the floor at a point: dance floors and lounges sit a little higher, some lounges are raised.
+    level(sim, x, y, sit) { const t = sim.grid.at(Math.floor(sit ? sit[0] : x), Math.floor(sit ? sit[1] : y)), o = t && t.floor && sim.byUid(t.floor), it = o && ITEMS[o.id]; return !it ? 0 : it.raise || (sit ? 0 : it.kind === 'vip' ? .05 : .08); }
     heads(n) { return [[n * .22, 0], [n * .5, 0], [n * .8, 0], [n * .22, 1], [n * .5, 1], [n * .8, 1]]; }
     furnish(sim) {
       while (this.things.children.length) free(this.things.children[0]); this.floors = []; this.djs = []; this.balls = []; this.flames = []; const [A, B] = this.light, spots = [];
       const mid = o => { const it = ITEMS[o.id], odd = o.r % 2; return [o.x + (odd ? it.d : it.w) / 2, o.y + (odd ? it.w : it.d) / 2]; };
       for (const o of sim.items) {
-        const it = ITEMS[o.id], u = accent(o.id, o.c, this.light), g = furniture(o.id, u), extra = Surfaces.dress(g, o.id, u, this.uRef), [x, z] = mid(o); g.position.set(x, 0, z); g.rotation.y = -o.r * Math.PI / 2; g.userData.uid = o.uid; g.visible = !(this.ghost && this.ghost.hide === o.uid);
+        const it = ITEMS[o.id], u = accent(o.id, o.c, this.light), g = furniture(o.id, u), extra = Surfaces.dress(g, o.id, u, this.uRef), [x, z] = mid(o); g.position.set(x, it.layer === 'obj' && this.level(sim, o.x, o.y, [o.x, o.y]) || 0, z); g.rotation.y = -o.r * Math.PI / 2; g.userData.uid = o.uid; g.visible = !(this.ghost && this.ghost.hide === o.uid);
         if (it.kind === 'dance') this.floors.push({ g, m: extra.floor });
         if (it.kind === 'dj') { const p = person({ skin: 1, hair: '#0c0a0c', hs: 'short', fit: 'shirt', top: '#121116', bot: '#121116', acc: 'shades' }); p.position.set(0, it.tier > 4 ? .28 : 0, -.42); g.add(p); this.djs.push({ p, g, u, tier: it.tier, screen: extra.screen }); }
-        if (o.id === 'ball') this.balls.push(g); if (o.id === 'flamingo') this.flames.push(g);
+        if (o.id === 'ball') this.balls.push(g); if (o.id === 'flamingo') this.flames.push(g.children[0]); if (extra.flame) this.flames.push(extra.flame);
         this.things.add(g);
       }
       const get = k => sim.kind(k).map(o => ({ p: mid(o), u: accent(o.id, o.c, this.light), t: ITEMS[o.id].tier })), fl = get('dance'); this.focus = fl.length ? fl.reduce((s, { p }) => [s[0] + p[0] / fl.length, s[1] + p[1] / fl.length], [0, 0]) : [this.n / 2, this.n / 2];
@@ -176,7 +178,7 @@
       const ball = this.balls[0]; this.mirror.visible = !!ball && music; if (ball) { this.mirror.position.x = ball.position.x; this.mirror.position.z = ball.position.z; this.mirror.scale.setScalar(Math.min(12, n * .8)); this.mirror.rotation.y = still ? 0 : t * .09; this.mirror.material.color.copy(lin('#dfe6ff', .3 * k)); }
       const dj = this.djs[0]; this.laser.visible = !!dj && music && (dj.tier > 3 || dj.tier > 1 && hot); if (this.laser.visible) { const P = this.laser.geometry.attributes.position, r = dj.g.rotation.y, f = still ? 0 : Math.sin(t * .5) * .5; for (let i = 0; i < 10; i++) { const a = r + f + (i - 4.5) * .13, L = n * .95; P.setXYZ(i * 2, dj.g.position.x + Math.sin(r) * .7, 2.15, dj.g.position.z + Math.cos(r) * .7); P.setXYZ(i * 2 + 1, dj.g.position.x + Math.sin(a) * L, .9 + (still ? 0 : Math.sin(t * .8 + i * .3) * .8), dj.g.position.z + Math.cos(a) * L); } P.needsUpdate = true; this.laser.material.color.copy(lin(Math.floor(tt / 8) % 2 ? dj.u.A : dj.u.B, 1.6)); }
       const beat = still ? 2.3 : ph, set = (m, on) => { if (m) { m.material.uniforms.t.value = beat; m.material.uniforms.on.value = on; } };
-      for (const f of this.floors) set(f.m, music ? (hot ? 1.5 : 1) * pulse : 0); for (const d of this.djs) set(d.screen, music ? (hot ? 1.4 : .9) : .05); if (!still) { for (const g of this.balls) g.children[0].rotation.y = t * .25; for (const f of this.flames) f.children[0].scale.set(1 + Math.sin(t * 9) * .015, 1 + Math.sin(t * 7.3) * .02, 1); }
+      for (const f of this.floors) set(f.m, music ? (hot ? 1.5 : 1) * pulse : 0); for (const d of this.djs) set(d.screen, music ? (hot ? 1.4 : .9) : .05); if (!still) { for (const g of this.balls) g.children[0].rotation.y = t * .25; for (const f of this.flames) f.scale.set(1 + Math.sin(t * 9) * .015, 1 + Math.sin(t * 7.3) * .02, 1); }
     }
     draw(sim, dt) {
       for (const k in this.want) { const d = this.want[k] - this.inset[k]; if (d) { this.inset[k] = Math.abs(d) < 1 || still ? this.want[k] : this.inset[k] + d * Math.min(1, dt * 9); this.stale = true; } } if (this.stale && this.n) { this.stale = false; this.frame(); }
@@ -192,8 +194,9 @@
           if (p) { if (p.s) p.g.remove(p.s); free(p.g); } p = { g: person(a.look), look: a.look, face: a.face }; const k = a.kind === 'player' ? 1.04 : (a.look.fit === 'dress' ? .95 : 1) + (a.id * 7 % 5 - 2) * .013; p.g.scale.setScalar(k * (a.look.big ? 1.06 : 1)); this.people.set(a.id, p); this.folk.add(p.g);
           if (a.kind === 'player') { const ring = new T.Mesh(new T.RingGeometry(.3, .325, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: lin('#e3c07a', 1.4) })); ring.position.y = .13; ring.userData.own = true; p.g.add(ring); }
         }
-        const g = p.g, sit = a.sit, on = sim.grid.at(Math.floor(a.x), Math.floor(a.y)), lift = a.state === 'queue' ? -.28 : on && on.floor && on.roomZone !== 'VIP' ? .08 : on && on.floor ? .04 : 0;
-        g.position.set(sit ? sit[0] : a.x, sit ? 0 : lift, sit ? sit[1] : a.y); let df = a.face - p.face; df = Math.atan2(Math.sin(df), Math.cos(df)); p.face += df * Math.min(1, dt * 8); g.rotation.y = p.face;
+        const g = p.g, sit = a.sit, on = sim.grid.at(Math.floor(a.x), Math.floor(a.y)), lift = a.state === 'queue' ? -.28 : this.level(sim, a.x, a.y, sit), P = g.position, X = sit ? sit[0] : a.x, Z = sit ? sit[1] : a.y;
+        // Glide on to a seat or up a step instead of jumping there.
+        const far = !p.seen || still || Math.hypot(X - P.x, Z - P.z) > 3, ease = far ? 1 : Math.min(1, dt * (sit || p.sat > 0 ? 7 : 30)); p.sat = sit ? .6 : Math.max(0, (p.sat || 0) - dt); p.seen = 1; P.set(P.x + (X - P.x) * ease, P.y + (lift - P.y) * (far ? 1 : Math.min(1, dt * 12)), P.z + (Z - P.z) * ease); let df = a.face - p.face; df = Math.atan2(Math.sin(df), Math.cos(df)); p.face += df * Math.min(1, dt * 8); g.rotation.y = p.face;
         const mode = sit ? 'sit' : a.moving ? 'walk' : a.state === 'dance' && music ? 'dance' : a.busy ? 'work' : a.kind === 'player' && on && on.roomZone === 'Dance floor' && music ? 'dance' : '', hold = a.drink > 0;
         pose(g, still && mode !== 'sit' ? '' : mode, mode === 'walk' ? t * 7.5 + a.id : ph + (mode === 'dance' ? a.id % 2 * Math.PI + (a.id * 13 % 7) * .06 : 0), a.id, hold);
         if (hold !== !!p.glass) { if (hold) { p.glass = new T.Mesh(GLASS, Models.SOLID); p.glass.userData.shared = true; p.glass.position.set(0, -.28, .02); p.glass.rotation.x = 1.5; g.userData.bones[FR].add(p.glass); } else { p.glass.parent.remove(p.glass); p.glass = null; } }
@@ -203,8 +206,8 @@
       for (const [id, p] of this.people) if (!seen.has(id)) { if (p.s) p.g.remove(p.s); free(p.g); this.people.delete(id); }
 
       const live = new Set();
-      for (const c of sim.coins) { live.add(c.id); let m = this.props.get(c.id); if (!m) { m = new T.Mesh(this.cash, Models.SOLID); const h = new T.Mesh(this.haloGeo, this.halo); m.userData.shared = h.userData.shared = true; h.position.y = .01; m.add(h); m.rotation.y = c.id; this.props.set(c.id, m); this.bits.add(m); } m.position.set(c.x, .14, c.y); m.scale.setScalar(c.t > 20 ? .6 : .88 + (still ? 0 : Math.sin(t * 3 + c.id) * .05)); }
-      for (const c of sim.trash) { live.add(c.id); if (!this.props.has(c.id)) { const m = new Builder().cyl(.045, .035, .13, .06, -.02, 0, '#8a8890', 'gloss', { rz: 1.5, seg: 8 }).cyl(.04, .03, .1, -.1, -.01, .07, '#8a1626', 'satin', { rx: 1.5, rz: .5, seg: 8 }).box(.13, .008, .09, .02, .005, -.13, '#5b5750', 'matte', { ry: .6 }).build(); m.position.set(c.x, .1, c.y); this.props.set(c.id, m); this.bits.add(m); } }
+      for (const c of sim.coins) { live.add(c.id); let m = this.props.get(c.id); if (!m) { m = new T.Mesh(this.cash, Models.SOLID); const h = new T.Mesh(this.haloGeo, this.halo); m.userData.shared = h.userData.shared = true; h.position.y = .01; m.add(h); m.rotation.y = c.id; this.props.set(c.id, m); this.bits.add(m); } m.position.set(c.x, .14 + Math.max(0, this.level(sim, c.x, c.y) - .08), c.y); m.scale.setScalar(c.t > 20 ? .6 : .88 + (still ? 0 : Math.sin(t * 3 + c.id) * .05)); }
+      for (const c of sim.trash) { live.add(c.id); if (!this.props.has(c.id)) { const m = new Builder().cyl(.045, .035, .13, .06, -.02, 0, '#8a8890', 'gloss', { rz: 1.5, seg: 8 }).cyl(.04, .03, .1, -.1, -.01, .07, '#8a1626', 'satin', { rx: 1.5, rz: .5, seg: 8 }).box(.13, .008, .09, .02, .005, -.13, '#5b5750', 'matte', { ry: .6 }).build(); m.position.set(c.x, .1 + Math.max(0, this.level(sim, c.x, c.y) - .08), c.y); this.props.set(c.id, m); this.bits.add(m); } }
       for (const [id, m] of this.props) if (!live.has(id)) { free(m); this.props.delete(id); }
 
       r.shadowMap.needsUpdate = true;

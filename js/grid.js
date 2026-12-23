@@ -19,6 +19,9 @@
     return (it.guest || []).map(([x, y]) => { const [a, b] = rot(x, y, it.w, it.d, o.r); return [o.x + a, o.y + b]; });
   }
 
+  // Tiles of a floor piece that its built-in furniture fills.
+  const solids = o => { const it = ITEMS[o.id]; return (it.solid || []).map(([x, y]) => { const [a, b] = rot(x, y, it.w, it.d, o.r); return [o.x + a, o.y + b]; }); };
+
   class Grid {
     constructor() { this.version = 0; this.size = 0; this.tiles = []; }
     rebuild(items, size) {
@@ -33,6 +36,7 @@
           if (it.layer === 'obj') t.isWalkable = false;
           if (it.zone && it.layer !== 'ceil') t.roomZone = it.zone;
         }
+        for (const [x, y] of solids(o)) { const t = this.tiles[y][x]; t.obj = t.obj || o.uid; t.isWalkable = false; }
       }
     }
     get door() { return [DOOR_X, this.size - 1]; }
@@ -48,12 +52,16 @@
         if (t[it.layer] && t[it.layer] !== ignore) return 'Something is already there';
         if (it.layer === 'obj' && x === dx && y === dy) return 'Keep the entrance clear';
       }
-      if (it.layer === 'obj' || it.guest) {
+      for (const [x, y] of solids({ id, x: gx, y: gy, r })) {
+        const t = this.at(x, y); if (t.obj && t.obj !== ignore) return 'Move the furniture out of the way first';
+        if (x === dx && y === dy) return 'Keep the entrance clear';
+      }
+      if (it.layer === 'obj' || it.solid) {
         const all = items.filter(o => o.uid !== ignore).concat({ id, x: gx, y: gy, r, uid: -1 });
         const g = new Grid(); g.rebuild(all, this.size);
         const seen = g.flood();
         for (const o of all) {
-          const pts = ITEMS[o.id].guest ? anchors(o) : ITEMS[o.id].layer === 'floor' ? footprint(o.id, o.x, o.y, o.r) : null;
+          const pts = ITEMS[o.id].open ? null : ITEMS[o.id].guest ? anchors(o) : ITEMS[o.id].layer === 'floor' ? footprint(o.id, o.x, o.y, o.r) : null;
           if (pts && !pts.some(([x, y]) => seen.has(y * MAX + x)))
             return o.uid === -1 ? 'Guests could not reach the front' : `That would block the ${ITEMS[o.id].name.toLowerCase()}`;
         }
@@ -94,6 +102,6 @@
       return null;
     }
   }
-  const G = { Grid, rot, footprint, anchors };
+  const G = { Grid, rot, footprint, anchors, solids };
   if (typeof module !== 'undefined') module.exports = G; else root.G = G;
 })(this);

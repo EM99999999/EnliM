@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const { Sim } = require('../js/sim.js'), { Grid, footprint, anchors } = require('../js/grid.js'), D = require('../js/data.js');
+const { Sim } = require('../js/sim.js'), { Grid, footprint, anchors, solids } = require('../js/grid.js'), D = require('../js/data.js');
 const seeded = (s = 1) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const run = (sim, secs, each) => { for (let i = 0; i < secs * 20; i++) { sim.step(.05); if (each) each(i); sim.events.length = 0; } };
 
@@ -71,4 +71,20 @@ test('swap trades in the old piece, keeps its colour, one DJ booth only', () => 
 test('better floors and bars earn more', () => {
   const income = ids => { let sum = 0; for (const seed of [3, 11, 29, 47]) { const s = new Sim(null, { rng: seeded(seed) }); s.level = 9; for (const id in ids) { const o = s.kind(id)[0]; s.cash = 1e5; assert.ok(s.swap(o.uid, ids[id], o.x, o.y, o.r)); } s.stock = 1e6; s.cash = 0; run(s, 240); sum += s.cash + s.tipTotal; } return sum; };
   const base = income({}); assert.ok(income({ dance: 'dance_mirror' }) > base * 1.25); assert.ok(income({ bar: 'bar_copper' }) > base * 1.15);
+});
+test('built-in lounge furniture blocks walking and placing, and turns with the lounge', () => {
+  const s = new Sim(null, { rng: seeded(8) }); s.level = 10; s.cash = 1e6; s.expand(); for (const k of ['sofa', 'table']) for (const o of s.kind(k)) s.sell(o.uid);
+  for (let r = 0; r < 4; r++) { assert.equal(s.whyNot('vip_sky', 8, 7, r), ''); assert.ok(s.place('vip_sky', 8, 7, r)); const o = s.kind('vip')[0], cells = solids(o);
+    assert.equal(cells.length, 8); for (const [x, y] of cells) { assert.ok(!s.grid.walk(x, y)); assert.ok(s.whyNot('table', x, y, 0)); assert.equal(s.grid.at(x, y).floor, o.uid); } for (const [x, y] of anchors(o)) assert.ok(s.grid.walk(x, y)); s.sell(o.uid); assert.ok(s.grid.walk(...cells[0])); }
+  assert.ok(s.place('table', 9, 8, 0)); assert.match(s.whyNot('vip_royal', 9, 8, 0), /out of the way/); assert.equal(s.whyNot('vip_rope', 8, 7, 0), '');
+});
+test('guests use sofas, tables and lounge seats, and sit on the piece itself', () => {
+  const s = new Sim({ v: 2, level: 10, room: 1, goal: 99, items: [['bar_copper', 0, 0, 0], ['dj', 5, 0, 0], ['dance', 5, 4, 0], ['vip_booth', 9, 0, 0], ['sofa_corner', 0, 6, 3], ['sofa_low', 10, 9, 1], ['table_fire', 4, 9, 0]].map(([itemID, gridX, gridY, rotation]) => ({ itemID, gridX, gridY, rotation })) }, { rng: seeded(12) });
+  assert.equal(s.items.length, 7); s.stock = 1e6; const used = new Set(), wide = {};
+  run(s, 400, () => { for (const g of s.guests) if (g.sit) { const o = s.byUid(g.claimUid); used.add(o.id); (wide[o.id] = wide[o.id] || new Set()).add(g.claimIdx); assert.ok(footprint(o.id, o.x, o.y, o.r).some(([x, y]) => Math.floor(g.sit[0]) === x && Math.floor(g.sit[1]) === y), o.id); } else if (g.state === 'table') { const o = s.byUid(g.claimUid); used.add(o.id); assert.ok(Math.hypot(o.x + .5 - g.x, o.y + .5 - g.y) < 1.5); } });
+  assert.deepEqual([...used].sort(), ['sofa_corner', 'sofa_low', 'table_fire', 'vip_booth']); assert.ok(wide.vip_booth.size > 1 && wide.sofa_corner.size > 1);
+});
+test('a club saved before the new furniture keeps every piece', () => {
+  const items = [['bar_copper', 0, 0], ['dj', 5, 0], ['dance_led', 5, 3], ['vip', 9, 9], ['sofa', 9, 9], ['table', 11, 11], ['table', 12, 12], ['plant', 9, 0], ['speaker', 10, 0]].map(([itemID, gridX, gridY]) => ({ itemID, gridX, gridY, rotation: 0, color: 0 }));
+  const s = new Sim({ v: 2, room: 1, level: 7, items }); assert.deepEqual(s.items.map(o => o.id), items.map(o => o.itemID)); run(s, 30);
 });

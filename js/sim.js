@@ -8,7 +8,7 @@
   const TICK = .5, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const START_ITEMS = [
     { id: 'bar', x: 0, y: 0, r: 0 }, { id: 'dj', x: 5, y: 0, r: 0 }, { id: 'dance', x: 5, y: 3, r: 0 },
-    { id: 'plant', x: 9, y: 0, r: 0 }, { id: 'sofa', x: 7, y: 8, r: 2 },
+    { id: 'plant_fern', x: 9, y: 0, r: 0 }, { id: 'sofa_pallet', x: 7, y: 8, r: 2 }, { id: 'table_barrel', x: 3, y: 6, r: 0 },
   ];
   const int = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : d;
   const pick = (v, list, d) => list.includes(v) ? v : d;
@@ -244,7 +244,7 @@
 
     // ---------- guest state machine ----------
     spawn() {
-      const vip = this.has('vip') && this.rng() < .22, r = () => this.rng();
+      const vip = this.rng() < this.kind('vip').reduce((m, o) => Math.max(m, ITEMS[o.id].share), 0), r = () => this.rng();
       const any = l => l[Math.floor(r() * l.length)], fit = any(['jacket', 'shirt', 'shirt', 'dress', 'dress']), dress = fit === 'dress';
       const look = {
         skin: Math.floor(r() * 5), hair: any(HAIRC), hs: any(dress ? ['long', 'long', 'bob', 'bun', 'afro'] : ['short', 'short', 'quiff', 'long', 'bun', 'afro', 'mohawk', 'bald']), fit,
@@ -268,11 +268,14 @@
       if (g.life <= 0) return this.leave(g, 'happy');
       if (g.patience <= 0) return this.leave(g, 'angry');
       const tryAnchor = (id, state) => {
-        const free = this.freeAnchors(id), best = g.vip && id === 'bar' ? Math.max(...free.map(f => ITEMS[f.o.id].tier)) : 0, spot = this.nearest(g, best > 0 ? free.filter(f => ITEMS[f.o.id].tier === best) : free); if (!spot || !this.goTo(g, spot.x, spot.y)) return false;
+        const free = this.freeAnchors(id), best = g.vip && id !== 'wc' ? Math.max(...free.map(f => ITEMS[f.o.id].tier)) : 0, spot = this.nearest(g, best > 0 ? free.filter(f => ITEMS[f.o.id].tier === best) : free); if (!spot || !this.goTo(g, spot.x, spot.y)) return false;
         this.claim(g, spot.o, spot.i); g.state = state; return true;
       };
       if (g.bladder > 75) { if (tryAnchor('wc', 'toWc')) return; if (!this.has('wc')) { g.patience -= 4; g.bladder = 55; g.want = 'wc'; } }
       if (g.thirst > 70) { if (tryAnchor('bar', 'toBar')) return; g.patience -= 3; g.want = 'drink'; }
+      if (g.vip && !g.star && this.rng() < .85 && tryAnchor('vip', 'toSeat')) return;
+      if (g.drink > 2 && !g.star && this.rng() < .5 && tryAnchor('table', 'toTable')) return;
+      if (!g.star && this.rng() < .18 && tryAnchor('sofa', 'toSeat')) return;
       if (g.hype > 50 || g.star) {
         const free = [];
         for (const o of this.items) if (ITEMS[o.id].zone === (g.vip && !g.star && this.rng() < .4 ? 'VIP' : 'Dance floor'))
@@ -291,7 +294,8 @@
       if (g.state === 'toBar' && o) { g.state = 'waitDrink'; g.wait = 0; lookAtItem(); g.ticket = { guest: g, bar: o.uid, idx: g.claimIdx, taken: false }; this.tickets.push(g.ticket); }
       else if (g.state === 'toWc') { g.state = 'wc'; lookAtItem(); }
       else if (g.state === 'toDance') g.state = 'dance';
-      else if (g.state === 'toSeat' && o) { const [a, b] = rot(g.claimIdx, 0, 2, 1, o.r); g.state = 'sit'; g.sit = [o.x + a + .5, o.y + b + .5]; g.face = -o.r * Math.PI / 2; }
+      else if (g.state === 'toSeat' && o) { const it = ITEMS[o.id], [x, y, q = 0] = it.seats[g.claimIdx], [a, b] = rot(x, y, it.w, it.d, o.r); g.state = 'sit'; g.face = -(o.r + q) * Math.PI / 2; g.sit = [o.x + a + .5 + Math.sin(g.face) * .22, o.y + b + .5 + Math.cos(g.face) * .22]; } // near the front edge, so the legs hang free
+      else if (g.state === 'toTable' && o) { g.state = 'table'; g.face = Math.atan2(o.x + .5 - g.x, o.y + .5 - g.y); }
       else if (g.state === 'leave') g.gone = true;
       else g.state = 'pause';
     }
@@ -310,7 +314,11 @@
         case 'pause': if (g.t > 1.5) g.state = 'idle'; break;
         case 'waitDrink': g.wait += TICK; g.patience -= this.stock ? 1.8 : 3; if (g.patience <= 0) this.leave(g, 'angry'); break;
         case 'wc': if (g.t > 4) { g.bladder = 0; g.patience = Math.min(100, g.patience + 10); this.release(g); g.state = 'idle'; } break;
-        case 'sit': g.patience = Math.min(100, g.patience + 1.5); if (g.t > 8 || g.thirst > 80) { this.release(g); g.state = 'idle'; } break;
+        case 'sit': case 'table': { // getting up is when they tip, except in a lounge, where VIPs tip as they go
+          const it = ITEMS[(this.byUid(g.claimUid) || {}).id] || {}, lounge = it.kind === 'vip'; g.patience = Math.min(100, g.patience + 1 + (it.tier || 1) * .3);
+          if (lounge && this.rng() < .032) this.dropCoin(g);
+          if (g.t > (lounge ? 14 : g.state === 'table' ? 6 : 8) || g.thirst > 80) { if (!lounge && this.rng() < .5) this.dropCoin(g); this.release(g); g.state = 'idle'; } break;
+        }
         case 'dance':
           if (!g.star) g.hype -= 3.2;
           if (match) g.patience = Math.min(100, g.patience + .5);
@@ -325,7 +333,7 @@
     }
     dropCoin(g) {
       if (this.coins.length > 40) return;
-      const v = Math.ceil((3 + this.rating / 20) * (ITEMS[(this.byUid(g.claimUid) || {}).id]?.tip || 1) * (this.dj ? this.dj.tip : 1) * (g.vip ? 2.5 : 1) * this.mult);
+      const it = ITEMS[(this.byUid(g.claimUid) || {}).id] || {}, v = Math.ceil((3 + this.rating / 20) * (it.tip || 1) * (this.dj && it.kind === 'dance' ? this.dj.tip : 1) * (g.vip ? 2.5 : 1) * this.mult);
       this.coins.push({ id: this.nextId++, x: g.x + (this.rng() - .5) * .5, y: g.y + (this.rng() - .5) * .5, v, t: 0 });
     }
     dropTrash(g) { if (this.trash.length < 25 && this.grid.walk(Math.floor(g.x), Math.floor(g.y))) this.trash.push({ id: this.nextId++, x: g.x, y: g.y }); }
@@ -407,6 +415,9 @@
       for (const g of this.guests) if (!g.gone) this.think(g);
       for (const g of this.guests) if (g.trouble && g.state !== 'queue' && g.state !== 'leave')
         for (const o of this.guests) if (o !== g && !o.star && Math.hypot(o.x - g.x, o.y - g.y) < 2) o.patience -= .8;
+      const green = this.kind('plant'); if (green.length) for (const g of this.guests) if (g.state !== 'queue' && g.state !== 'leave' && g.patience > 0) {
+        let c = 0; for (const o of green) if (Math.hypot(o.x + .5 - g.x, o.y + .5 - g.y) < 2.6) c = Math.max(c, ITEMS[o.id].calm); if (c) g.patience = Math.min(100, g.patience + c * .12);
+      }
       const mgr = this.staff.some(m => m.role === 'manager');
       if (mgr && this.stock < 12) this.restock();
       for (const c of [...this.coins]) { c.t += TICK; if (mgr && c.t > 3) this.collect(c.id); else if (c.t > 25) { this.coins = this.coins.filter(k => k !== c); this.tips = Math.min(Math.max(this.tips, this.jarMax), this.tips + c.v); } }

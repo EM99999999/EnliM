@@ -8,11 +8,11 @@
   // Two sample clubs so there is somewhere to visit before a friend sends a code.
   const row = (itemID, gridX, gridY, rotation = 0, color = 0) => ({ itemID, gridX, gridY, rotation, color });
   const SAMPLES = [
-    { v: 2, name: 'Rosso', city: 2, room: 1, wall: 0, floor: 3, light: 6, fame: 400, track: 3, avatar: {}, staff: [{ role: 'bartender', skillLevel: 4 }, { role: 'bartender', skillLevel: 3 }], items: [row('bar_copper', 0, 0), row('dj_vinyl', 6, 0), row('dance_mirror', 5, 3, 0, 1), row('dance_mirror', 8, 3, 0, 1), row('ball', 8, 4), row('flamingo', 10, 0), row('flamingo', 4, 0), row('aquarium', 0, 8, 0), row('sofa', 11, 8, 1), row('sofa', 11, 10, 1), row('table', 9, 9), row('plant', 12, 0), row('plant', 12, 12), row('lamp', 0, 5), row('neon', 6, 9)] },
-    { v: 2, name: 'Bunker 88', city: 1, room: 1, wall: 1, floor: 1, light: 4, fame: 300, track: 0, avatar: {}, staff: [{ role: 'bartender', skillLevel: 3 }, { role: 'bouncer', skillLevel: 2 }], items: [row('bar_cocktail', 0, 4, 3), row('dj_arch', 5, 0, 0, 4), row('speaker_line', 4, 0, 0, 4), row('speaker_line', 8, 0, 0, 4), row('dance_led', 5, 3), row('dance_led', 5, 6), row('ball', 6, 5), row('wc', 11, 0), row('lamp', 0, 0), row('lamp', 12, 12), row('table', 9, 10), row('table', 11, 9), row('sofa', 6, 11, 2, 9)] },
+    { v: 2, name: 'Rosso', city: 2, room: 1, wall: 0, floor: 3, light: 6, fame: 400, track: 3, avatar: {}, staff: [{ role: 'bartender', skillLevel: 4 }, { role: 'bartender', skillLevel: 3 }], items: [row('bar_copper', 0, 0), row('dj_vinyl', 5, 0), row('dance_mirror', 4, 4, 0, 1), row('dance_mirror', 7, 4, 0, 1), row('ball', 6, 5), row('vip_booth', 9, 0), row('flamingo', 3, 0), row('flamingo', 8, 0), row('sofa_shell', 0, 6, 3), row('sofa', 12, 8, 1), row('sofa', 12, 10, 1), row('table_fire', 8, 9), row('table_fire', 5, 9), row('plant_monstera', 12, 12), row('plant_monstera', 0, 4), row('neon', 6, 11, 2)] },
+    { v: 2, name: 'Bunker 88', city: 1, room: 1, wall: 1, floor: 1, light: 4, fame: 300, track: 0, avatar: {}, staff: [{ role: 'bartender', skillLevel: 3 }, { role: 'bouncer', skillLevel: 2 }], items: [row('bar_cocktail', 0, 4, 3), row('dj_arch', 5, 0, 0, 4), row('speaker_line', 4, 0, 0, 4), row('speaker_line', 8, 0, 0, 4), row('dance_led', 5, 3), row('dance_led', 5, 6), row('ball', 6, 5), row('wc', 11, 0), row('lamp', 0, 0), row('plant_cactus', 12, 12), row('plant_cactus', 3, 0), row('table_led', 9, 10, 0, 4), row('table_led', 11, 9, 0, 4), row('table_barrel', 3, 9), row('sofa_low', 6, 11, 2, 9)] },
   ];
 
-  let home, visit = null, view, menu = '', cat = 'Bars', ghost = null, sel = 0, dyeing = false, bodyNow = '', codeShown = '', saveOk = true, thumbs = {}, lastT = 0, uiT = 0, saveT = 0, started = 0, shownCash = 0, alarm = { k: '', n: 0 };
+  let home, visit = null, view, menu = '', cat = 'Bars', ghost = null, sel = 0, target = 0, dyeing = false, bodyNow = '', codeShown = '', saveOk = true, thumbs = {}, lastT = 0, uiT = 0, saveT = 0, started = 0, shownCash = 0, alarm = { k: '', n: 0 };
   const cur = () => visit ? visit.sim : home;
 
   // ---------- club codes ----------
@@ -46,7 +46,7 @@
   }
 
   // ---------- menus ----------
-  const CATS = { build: ['Bars', 'DJ booths', 'Dance floors', 'Decor', 'Rooms'], style: ['Walls', 'Floors', 'Lights'] }, SHORT = { 'DJ booths': 'DJ', 'Dance floors': 'Dance' }, SETS = ['bar', 'dj', 'dance'], strip = () => menu in CATS;
+  const CATS = { build: ['Bars', 'DJ booths', 'Dance floors', 'VIP lounges', 'Sofas', 'Tables', 'Plants', 'Decor', 'Restrooms'], style: ['Walls', 'Floors', 'Lights'] }, SHORT = { 'DJ booths': 'DJ', 'Dance floors': 'Dance', 'VIP lounges': 'VIP' }, SETS = ['bar', 'dj', 'dance', 'vip'], SWAPS = [...SETS, 'sofa', 'table', 'plant', 'speaker'], strip = () => menu in CATS;
   const DOCK = [['build', 'Shop', 'sofaIcon'], ['style', 'Style', 'style'], ['expand', 'Expand', 'expand'], ['staff', 'Staff', 'staffIcon'], ['stars', 'Stars', 'star'], ['friends', 'Friends', 'friends']];
   const TITLES = { expand: 'Expand your club', rating: 'What guests think', staff: 'Your team', stars: 'Book a look-alike', friends: 'Visit clubs', music: 'Pick the music', me: 'You and your club' };
   const buy = (act, v, cost, label) => `<button data-act="${act}" data-v="${v}" data-cost="${cost}">${label ? label + ' ' : ''}${money(cost)}</button>`;
@@ -67,7 +67,7 @@
       const s = home, n = wants(), top = Math.max(1, ...n); return `<p class="dim">Play what most guests want. The hotter the crowd, the bigger the tips.</p>${TRACKS.map((t, i) => { const w = n[GENRES.indexOf(t.genre)]; return `<div class="row pic ${s.track === i ? 'on' : ''}"><img src="${thumbs.vinyl}" alt=""><div><h3>${t.genre}</h3><small>${t.name}, ${t.bpm} BPM</small><small class="${w === top && w ? 'ok' : ''}">${w} ${w === 1 ? 'guest wants' : 'guests want'} this</small><i><b style="width:${w / top * 100}%"></b></i></div>${s.track === i ? '<strong>Playing</strong>' : `<button data-act="track" data-v="${i}">Play</button>`}</div>`; }).join('')}`;
     },
     stars() {
-      const s = home, busy = s.guests.find(g => g.star); return `<p class="dim">Popularity climbs while they are in your club. Play their music and own their favourite item to get the full amount.</p>${STARS.map(x => { const cd = Math.ceil((s.cool[x.id] || 0) / 10) * 10, lock = s.level < x.lvl, c = s.price(x.cost), m = TRACKS[s.track].genre === x.genre, h = s.has(x.item); return `<div class="row pic ${lock ? 'lock' : ''}"><img src="${thumbs[x.id]}" alt=""><div><h3>${x.name}</h3><small>Up to +${x.fame} popularity</small><small class="${m ? 'ok' : ''}">${x.genre} music${m ? ', playing' : ''}</small><small class="${h ? 'ok' : ''}">${ITEMS[x.item].name}${h ? ', you have it' : ''}</small></div>${lock ? `<strong>Level ${x.lvl}</strong>` : busy && busy.star === x ? '<strong>Here now</strong>' : busy || cd ? `<strong>${busy ? 'One at a time' : `${cd}s`}</strong>` : buy('star', x.id, c, 'Book')}</div>`; }).join('')}`;
+      const s = home, busy = s.guests.find(g => g.star); return `<p class="dim">Popularity climbs while they are in your club. Play their music and own their favourite item to get the full amount.</p>${STARS.map(x => { const cd = Math.ceil((s.cool[x.id] || 0) / 10) * 10, lock = s.level < x.lvl, c = s.price(x.cost), m = TRACKS[s.track].genre === x.genre, h = s.has(x.item); return `<div class="row pic ${lock ? 'lock' : ''}"><img src="${thumbs[x.id]}" alt=""><div><h3>${x.name}</h3><small>Up to +${x.fame} popularity</small><small class="${m ? 'ok' : ''}">${x.genre} music${m ? ', playing' : ''}</small><small class="${h ? 'ok' : ''}">${{ plant: 'Any plant', sofa: 'Any sofa', speaker: 'Any speaker' }[x.item] || ITEMS[x.item].name}${h ? ', you have it' : ''}</small></div>${lock ? `<strong>Level ${x.lvl}</strong>` : busy && busy.star === x ? '<strong>Here now</strong>' : busy || cd ? `<strong>${busy ? 'One at a time' : `${cd}s`}</strong>` : buy('star', x.id, c, 'Book')}</div>`; }).join('')}`;
     },
     friends() {
       const s = home, hype = store.get(VISITS) || {}; return `<div class="row pic"><img src="${thumbs.friends}" alt=""><div><h3>Invite friends</h3><small>Send them your club code</small></div><button data-act="mycode">Copy code</button></div>${codeShown ? `<label for="mine">Your club code</label><textarea id="mine" rows="3" readonly>${codeShown}</textarea>` : ''}
@@ -84,7 +84,7 @@
     },
   };
   // What a piece does for the club, in a few words
-  function perk(i) { return i.kind === 'bar' ? (i.menu ? 'Adds ' : 'Sells ') + ['beer', 'cocktails', 'old fashioneds', 'champagne', 'bottle service'][i.menu] : i.kind === 'dance' ? `Tips x${i.tip}` : i.kind === 'dj' ? (i.tip > 1 ? `Floor tips +${Math.round((i.tip - 1) * 100)}%` : 'Basic sound') : i.kind === 'speaker' ? `Hype +${i.hype}` : i.zone === 'Restroom' ? 'Keeps guests happy' : i.zone === 'VIP' ? 'Attracts big spenders' : `Luxury +${i.decor * 10}`; }
+  function perk(i) { return i.kind === 'bar' ? (i.menu ? 'Adds ' : 'Sells ') + ['beer', 'cocktails', 'old fashioneds', 'champagne', 'bottle service'][i.menu] : i.kind === 'dance' ? `Tips x${i.tip}` : i.kind === 'dj' ? (i.tip > 1 ? `Floor tips +${Math.round((i.tip - 1) * 100)}%` : 'Basic sound') : i.kind === 'speaker' ? `Hype +${i.hype}` : i.zone === 'Restroom' ? 'Keeps guests happy' : i.kind === 'vip' ? `VIP tips x${i.tip}` : i.kind === 'sofa' ? `Seats ${i.seats.length}, tips x${i.tip}` : i.kind === 'table' ? `Drink tips x${i.tip}` : i.kind === 'plant' ? `Calms guests +${i.calm}` : `Luxury +${i.decor * 10}`; }
   function shop() {
     const s = home, card = (attr, on, art, name, note, foot) => `<button ${attr} class="${on ? 'on' : ''}">${art}<span>${name}${note ? `<small>${note}</small>` : ''}</span><em>${foot}</em></button>`;
     if (menu === 'style') {
@@ -94,7 +94,8 @@
     return Object.entries(ITEMS).filter(([, i]) => i.cat === cat).map(([id, i]) => { const lock = s.level < i.lvl, have = s.items.filter(o => o.id === id).length, off = lock || i.max && have, c = s.price(i.cost); return card(`data-act="pick" data-v="${id}" ${off ? 'disabled' : `data-cost="${i.kind && !lock ? priceOf(id) : c}"`}`, ghost ? ghost.id === id : have && i.kind, `<img src="${thumbs[id]}" alt="">`, i.name, perk(i), lock ? 'Level ' + i.lvl : i.max && have ? 'In your club' : money(c)); }).join('');
   }
   // The piece a new model would replace: your only DJ booth, or your simplest bar or floor below its class.
-  function oldFor(id) { const i = ITEMS[id]; if (!SETS.includes(i.kind)) return null; const l = home.kind(i.kind).filter(o => o.id !== id && (i.max || ITEMS[o.id].tier < i.tier)); return l.sort((a, b) => ITEMS[a.id].tier - ITEMS[b.id].tier)[0] || null; }
+  // If you tapped a piece and chose Change, it is that piece.
+  function oldFor(id) { const i = ITEMS[id], T = target && home.byUid(target); if (T && i.kind && ITEMS[T.id].kind === i.kind) return T.id === id ? null : T; if (!SETS.includes(i.kind)) return null; const l = home.kind(i.kind).filter(o => o.id !== id && (i.max || ITEMS[o.id].tier < i.tier)); return l.sort((a, b) => ITEMS[a.id].tier - ITEMS[b.id].tier)[0] || null; }
   const priceOf = id => { const o = oldFor(id); return o ? home.swapCost(o.uid, id) : home.price(ITEMS[id].cost); };
 
   // The one thing worth doing now: an urgent problem, or the next goal.
@@ -110,7 +111,7 @@
     else if (s.goal > 6 && s.tickets.length > 5) a = warn('line', 'Guests are waiting for drinks', 'Hire or train a bartender', 'Staff', ['open', 'staff'], 'r_bartender');
     else if (s.goal > 6 && s.guests.filter(q => q.bladder > 75).length > 5) a = warn('wc', 'Long line for the restroom', 'Add another one', 'Build', ['pick', 'wc'], 'wc');
     if (a && (a.k === 'stock' || alarm.k === a.k && ++alarm.n > 8)) return a; if (!a) alarm = { k: '', n: 0 }; else if (alarm.k !== a.k) alarm = { k: a.k, n: 0 };
-    if (g) return { k: 'g' + s.goal, t: g.t, s: g.s, b: 'Go', go: g.go, i: g.go[0] === 'pick' ? g.go[1] : g.go[0] === 'shop' ? { Bars: 'bar_cocktail', 'Dance floors': 'dance_led' }[g.go[1]] || 'sofaIcon' : { tips: 'cash', restock: 'drink', promo: 'promo', music: 'vinyl', up: 'up', staff: 'staffIcon', expand: 'expand', build: 'sofaIcon', stars: 'star' }[g.go[1] || g.go[0]], p: g.p(s) };
+    if (g) return { k: 'g' + s.goal, t: g.t, s: g.s, b: 'Go', go: g.go, i: g.go[0] === 'pick' ? g.go[1] : g.go[0] === 'shop' ? { Bars: 'bar_cocktail', 'Dance floors': 'dance_led', 'VIP lounges': 'vip_booth' }[g.go[1]] || 'sofaIcon' : { tips: 'cash', restock: 'drink', promo: 'promo', music: 'vinyl', up: 'up', staff: 'staffIcon', expand: 'expand', build: 'sofaIcon', stars: 'star' }[g.go[1] || g.go[0]], p: g.p(s) };
     if (s.viral) return { k: 'viral', t: 'You went viral', s: 'A new city is waiting', b: 'Move', go: ['nextcity'], i: 'goal', p: 1, done: 1 };
     return nx ? { k: 'nx', t: `Become a ${nx.name.toLowerCase()}`, s: `Room for ${nx.cap} guests`, b: 'Go', go: ['open', 'expand'], i: 'expand', p: s.cash / s.price(nx.cost) } : { k: 'fame', t: `Go viral in ${s.cityInfo.name}`, s: `${num(s.fame)} of ${num(s.cityInfo.goal)} popularity`, b: 'Stars', go: ['open', 'stars'], i: 'star', p: s.fame / s.cityInfo.goal };
   }
@@ -131,7 +132,7 @@
     const can = { build: better, expand: nx && h.cash >= h.price(nx.cost), stars: !h.guests.some(g => g.star) && STARS.filter(x => h.level >= x.lvl && !(h.cool[x.id] > 0) && h.cash >= h.price(x.cost)).length };
     const dock = DOCK.map(([k, n, i]) => `<button data-act="open" data-v="${k}" aria-current="${menu === k}"><img src="${thumbs[i]}" alt="">${n}${can[k] ? `<u>${can[k] === true ? '!' : can[k]}</u>` : ''}</button>`).join(''); if ($('dock').now !== dock) $('dock').innerHTML = $('dock').now = dock;
     $('strip').hidden = !strip() || !!visit; if (strip()) {
-      const cats = CATS[menu].map(c => `<button data-act="cat" data-v="${c}" aria-current="${c === cat}">${SHORT[c] || c}</button>`).join('') + $('sheet').querySelector('.x').outerHTML; if ($('cats').now !== cats) $('cats').innerHTML = $('cats').now = cats;
+      const cats = CATS[menu].map(c => `<button data-act="cat" data-v="${c}" aria-current="${c === cat}">${SHORT[c] || c}</button>`).join('') + $('sheet').querySelector('.x').outerHTML; if ($('cats').now !== cats) { $('cats').innerHTML = $('cats').now = cats; const e = $('cats').querySelector('[aria-current=true]'); if (e) $('cats').scrollLeft = e.offsetLeft - ($('cats').clientWidth - e.offsetWidth) / 2; }
       const goods = shop(); if ($('goods').now !== goods) { const x = $('goods').scrollLeft; $('goods').innerHTML = $('goods').now = goods; $('goods').scrollLeft = $('goods').cat === cat ? x : 0; $('goods').cat = cat; }
     }
     $('sheet').hidden = !menu || strip() || !!visit; if (!$('sheet').hidden) {
@@ -154,7 +155,7 @@
     const c = $('spot'), o = sel && home.byUid(sel); c.hidden = !(ghost || o) || !!visit; if (c.hidden) { c.now = ''; return; } let html;
     if (ghost) { const old = ghost.swap && home.byUid(ghost.swap), cost = old ? home.swapCost(ghost.swap, ghost.id) : home.price(ITEMS[ghost.id].cost); html = `<p class="${ghost.why ? 'no' : ''}">${ghost.why ? esc(ghost.why) : old ? `Replaces your ${ITEMS[old.id].name}${ITEMS[ghost.id].max ? '' : '<small>Drag it away to keep both</small>'}` : 'Drag to move'}</p><div><button class="alt" data-act="cancel">Cancel</button><button class="alt" data-act="rotate">Turn</button><button data-act="put" ${ghost.why ? 'disabled' : `data-cost="${ghost.uid ? 0 : cost}"`}>${ghost.uid ? 'Place' : cost < 0 ? 'Get ' + money(-cost) : (old ? 'Swap ' : '') + money(cost)}</button></div>`; }
     else if (dyeing) { const own = Models.accent(o.id, 0, view.light); html = `<p>Pick a colour</p><div class="dots">${TINTS.map(([n, col], i) => `<button class="${o.c === i ? 'on' : ''}" data-act="tint" data-v="${i}" aria-label="${n}" style="background:${col || `linear-gradient(135deg,${own.A} 50%,${own.B} 50%)`}"></button>`).join('')}</div><div><button data-act="undye">Done</button></div>`; }
-    else { const it = ITEMS[o.id]; html = `<p>${it.name}<small>${perk(it)}</small></p><div>${SETS.includes(it.kind) ? `<button data-act="shop" data-v="${it.cat}">Change</button>` : ''}${it.kind === 'dj' ? '<button data-act="open" data-v="music">Music</button>' : ''}${it.tint ? '<button data-act="dye">Colour</button>' : ''}<button class="alt" data-act="moveitem">Move</button><button class="alt" data-act="sell">Sell ${money(home.sellValue(o))}</button></div>`; }
+    else { const it = ITEMS[o.id]; html = `<p>${it.name}<small>${perk(it)}</small></p><div>${SWAPS.includes(it.kind) ? `<button data-act="change">Change</button>` : ''}${it.kind === 'dj' ? '<button data-act="open" data-v="music">Music</button>' : ''}${it.tint ? '<button data-act="dye">Colour</button>' : ''}<button class="alt" data-act="moveitem">Move</button><button class="alt" data-act="sell">Sell ${money(home.sellValue(o))}</button></div>`; }
     if (c.now !== html) c.innerHTML = c.now = html;
     const g = ghost || o, [w, d] = size(g), [px, py] = view.project(g.x + w / 2, g.y + d / 2), [, by] = view.project(g.x + w, g.y + d), W = c.offsetWidth, H = c.offsetHeight, want = view.want, lo = view.want.top + 4, hi = innerHeight - view.want.bottom - H + 6;
     if (dyeing) c.style.transform = `translate(${(innerWidth - want.right - W) / 2}px,${innerHeight - H - (strip() ? want.bottom : 12)}px)`;
@@ -162,13 +163,15 @@
   }
   function aim(x, y) {
     if (x !== undefined) { const [w, d] = size(ghost), n = home.grid.size; ghost.x = Math.max(0, Math.min(n - w, x)); ghost.y = Math.max(0, Math.min(n - d, y)); }
-    if (!ghost.uid) { const k = ITEMS[ghost.id].kind, [w, d] = size(ghost), old = SETS.includes(k) && home.kind(k).find(o => { if (o.id === ghost.id) return false; if (ITEMS[k].max) return true; const [a, b] = size(o); return ghost.x < o.x + a && o.x < ghost.x + w && ghost.y < o.y + b && o.y < ghost.y + d; }); ghost.swap = old ? old.uid : 0; ghost.c = old ? old.c : 0; }
+    if (!ghost.uid) { const k = ITEMS[ghost.id].kind, [w, d] = size(ghost), old = SWAPS.includes(k) && home.kind(k).find(o => { if (o.id === ghost.id) return false; if (ITEMS[k].max) return true; const [a, b] = size(o); return ghost.x < o.x + a && o.x < ghost.x + w && ghost.y < o.y + b && o.y < ghost.y + d; }); ghost.swap = old ? old.uid : 0; ghost.c = old ? old.c : 0; }
     ghost.why = home.whyNot(ghost.id, ghost.x, ghost.y, ghost.r, ghost.uid || ghost.swap); ghost.ok = !ghost.why; view.setGhost(ghost); spot();
   }
   const centre = (x, y) => { const [w, d] = size(ghost); aim(x - (w - 1 >> 1), y - (d - 1 >> 1)); };
   // Best free place: against a wall for tall things, near the middle for floors.
+  // Avoids putting furniture on a dance floor or in a lounge, and lounges over furniture.
   function firstSpot(id) {
-    const n = home.grid.size, it = ITEMS[id], all = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (const r of it.layer === 'obj' && it.guest ? [0, 3] : [0]) all.push([x, y, r, it.layer === 'floor' || it.layer === 'ceil' ? Math.hypot(x + it.w / 2 - n / 2, y + it.d / 2 - n / 2) : r ? x * 3 + Math.abs(y - n / 2) * .1 + .5 : y * 3 + Math.abs(x - n / 2) * .1]);
+    const over = (id, x, y, r) => ITEMS[id].layer !== 'ceil' && G.footprint(id, x, y, r).some(([a, b]) => { const t = home.grid.at(a, b); return !t || (ITEMS[id].layer === 'obj' ? t.floor : t.obj); });
+    const n = home.grid.size, it = ITEMS[id], all = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (const r of it.layer === 'obj' && it.guest && !it.open || it.kind === 'vip' ? [0, 3] : [0]) all.push([x, y, r, (over(id, x, y, r) ? 60 : 0) + (it.layer === 'floor' && it.kind !== 'vip' || it.layer === 'ceil' || it.open ? Math.hypot(x + it.w / 2 - n / 2, y + it.d / 2 - n / 2) : r ? x * 3 + Math.abs(y - n / 2) * .1 + .5 : y * 3 + Math.abs(x - n / 2) * .1)]);
     all.sort((a, b) => a[3] - b[3]); return all.find(([x, y, r]) => !home.whyNot(id, x, y, r)) || [n >> 1, n >> 1, 0];
   }
   // Where a new model goes: over the piece it replaces when it fits there, otherwise the best free place.
@@ -180,8 +183,8 @@
   function put() {
     if (!ghost) return; const g = ghost;
     if (g.uid) { if (home.move(g.uid, g.x, g.y, g.r)) { cancel(); Sound.fx('cash'); } }
-    else if (g.swap) { if (home.swap(g.swap, g.id, g.x, g.y, g.r)) { Sound.fx('win'); toast(`${ITEMS[g.id].name} is in`); cancel(); if (!wideScreen()) menu = ''; } }
-    else if (home.place(g.id, g.x, g.y, g.r)) { Sound.fx('win'); toast(`${ITEMS[g.id].name} placed`); cancel(); if (!wideScreen() && ITEMS[g.id].cat === 'Rooms') menu = ''; }
+    else if (g.swap) { if (home.swap(g.swap, g.id, g.x, g.y, g.r)) { Sound.fx('win'); toast(`${ITEMS[g.id].name} is in`); cancel(); if (!wideScreen() || target) menu = ''; target = 0; } }
+    else if (home.place(g.id, g.x, g.y, g.r)) { Sound.fx('win'); toast(`${ITEMS[g.id].name} placed`); cancel(); target = 0; if (!wideScreen() && (SETS.includes(ITEMS[g.id].kind) || g.id === 'wc')) menu = ''; }
     save(); render(true);
   }
 
@@ -195,13 +198,13 @@
   function look() { thumbs.me = view.personThumb(home.avatar); $('me').querySelector('img').src = thumbs.me; }
 
   const acts = {
-    open(v) { cancel(); menu = menu === v ? '' : v; if (strip() && !CATS[menu].includes(cat)) cat = CATS[menu][0]; $('body').scrollTop = 0; }, shut() { cancel(); menu = ''; }, cat(v) { cat = v; if (ghost) cancel(); },
-    shop(v) { cancel(); menu = CATS.style.includes(v) ? 'style' : 'build'; cat = v; }, dye() { dyeing = true; menu = ''; spot(); }, undye() { cancel(); toast('Looking good'); }, tint(v) { home.tint(sel, +v); save(); },
+    open(v) { cancel(); target = 0; menu = menu === v ? '' : v; if (strip() && !CATS[menu].includes(cat)) cat = CATS[menu][0]; $('body').scrollTop = 0; }, shut() { cancel(); target = 0; menu = ''; }, cat(v) { cat = v; target = 0; if (ghost) cancel(); },
+    change() { const uid = sel, o = home.byUid(uid); acts.shop(ITEMS[o.id].cat); target = uid; }, shop(v) { cancel(); target = 0; menu = CATS.style.includes(v) ? 'style' : 'build'; cat = v; }, dye() { dyeing = true; menu = ''; spot(); }, undye() { cancel(); toast('Looking good'); }, tint(v) { home.tint(sel, +v); save(); },
     pick(v) { const c = priceOf(v); if (home.cash < c) { menu = 'build'; cat = ITEMS[v].cat; return toast(`You need ${money(c - home.cash)} more for this`); } menu = 'build'; cat = ITEMS[v].cat; sel = 0; dyeing = false; const [x, y, r] = startSpot(v); ghost = { id: v, x, y, r }; view.zoom = Math.min(view.zoom, 1.4); aim(); requestAnimationFrame(() => { const e = $('goods').querySelector('.on'); e && e.scrollIntoView({ block: 'nearest', inline: 'center' }); }); },
     put, cancel, rotate() { if (ghost) { ghost.r = (ghost.r + 1) % 4; aim(ghost.x, ghost.y); } },
     moveitem() { const o = home.byUid(sel); if (o) { ghost = { id: o.id, x: o.x, y: o.y, r: o.r, uid: o.uid }; sel = 0; aim(); } }, sell() { home.sell(sel); Sound.fx('cash'); cancel(); save(); },
     todo() { const [a, v] = todo.go; if (a === 'open') { menu = ''; } acts[a](v); }, claim() { const r = $('todo').getBoundingClientRect(); if (home.claimGoal()) fly([[r.right - 40, r.top + 30], [r.right - 60, r.top + 20], [r.right - 30, r.top + 40]]); save(); },
-    tips() { const b = $('tips').getBoundingClientRect(), pts = home.coins.map(c => view.project(c.x, c.y, .2)); if (home.tips) pts.unshift([b.left + 30, b.top + 26]); const n = home.collectAll(); if (n) { fly(pts); Sound.fx('cash'); } else toast('No tips yet. Happy dancers leave cash'); },
+    tips() { const b = $('tips').getBoundingClientRect(), pts = home.coins.map(c => view.project(c.x, c.y, .2)); if (home.tips) pts.unshift([b.left + 30, b.top + 26]); const n = home.collectAll(); if (n) { fly(pts); Sound.fx('cash'); } else toast('No tips yet. Happy guests leave cash'); },
     welcome() { $('dlg').close(); acts.tips(); save(); }, promo() { if (home.promoT > 0) return toast('Your promotion is running'); if (!home.promote() && !home.events.length) toast(`Promote again in ${Math.ceil(home.cool.promo || 0)} seconds`); },
     expand() { if (home.expand()) { cancel(); menu = ''; view.zoom = 1; view.pan = [0, 0]; } }, hire(v) { home.hire(v) && Sound.fx('win'); }, train(v) { home.train(+v) && Sound.fx('cash'); }, restock() { if (home.restock()) Sound.fx('cash'); else toast(home.stock >= home.maxStock ? 'The bar is full' : 'You cannot afford more drinks. Collect your tips'); },
     track(v) { home.track = +v; home.rate(); if (!wideScreen()) menu = ''; }, star(v) { if (!home.has('dance')) return toast('They want a dance floor first'); if (home.hireStar(v)) menu = ''; }, paint(v, k) { home.paint(k, +v); },
@@ -260,9 +263,11 @@
     if (started++) return; const saved = store.get(KEY); home = new Sim((d && d.home) || saved || {}); shownCash = home.cash;
     try { view = new View($('view')); } catch (e) { $('stage').innerHTML = '<p style="padding:24px">This game needs 3D graphics (WebGL), which this browser has turned off.</p>'; return; }
     const gq = store.get(QUAL); if (gq !== null) { view.auto = false; view.setQuality(gq); }
-    for (const id in ITEMS) thumbs[id] = view.itemThumb(id); for (const s of STARS) thumbs[s.id] = view.personThumb(s.look); for (const n of Models.ICONS) thumbs[n] = view.iconThumb(n);
-    const uni = { bartender: { skin: 1, hair: '#24160f', hs: 'bun', fit: 'shirt', top: '#e9e4da' }, bouncer: { skin: 3, hair: '#0c0a0c', hs: 'bald', fit: 'jacket', big: true, top: '#0c0b0e', acc: 'shades' }, cleaner: { skin: 2, hair: '#0c0a0c', hs: 'short', fit: 'shirt', top: '#34343b' }, manager: { skin: 0, hair: '#4a2b1a', hs: 'quiff', fit: 'jacket', top: '#10233f' } }; for (const r in uni) thumbs['r_' + r] = view.personThumb({ bot: '#121116', acc: '', ...uni[r] });
-    thumbs.staffIcon = view.personThumb({ skin: 1, hair: '#0c0a0c', hs: 'quiff', fit: 'jacket', top: '#1b1a20', bot: '#121116', acc: '' }); thumbs.sofaIcon = thumbs.sofa; look();
+    // Pictures of furniture, people and icons are drawn the first time they are shown.
+    const make = {}; thumbs = new Proxy({}, { get: (o, k) => o[k] || (make[k] ? o[k] = make[k]() : undefined) });
+    for (const id in ITEMS) make[id] = () => view.itemThumb(id); for (const s of STARS) make[s.id] = () => view.personThumb(s.look); for (const n of Models.ICONS) make[n] = () => view.iconThumb(n);
+        const uni = { bartender: { skin: 1, hair: '#24160f', hs: 'bun', fit: 'shirt', top: '#e9e4da' }, bouncer: { skin: 3, hair: '#0c0a0c', hs: 'bald', fit: 'jacket', big: true, top: '#0c0b0e', acc: 'shades' }, cleaner: { skin: 2, hair: '#0c0a0c', hs: 'short', fit: 'shirt', top: '#34343b' }, manager: { skin: 0, hair: '#4a2b1a', hs: 'quiff', fit: 'jacket', top: '#10233f' } }; for (const r in uni) make['r_' + r] = () => view.personThumb({ bot: '#121116', acc: '', ...uni[r] });
+    make.staffIcon = () => view.personThumb({ skin: 1, hair: '#0c0a0c', hs: 'quiff', fit: 'jacket', top: '#1b1a20', bot: '#121116', acc: '' }); make.sofaIcon = () => thumbs.sofa; look();
     document.querySelectorAll('[data-i]').forEach(i => { i.src = thumbs[i.dataset.i]; }); $('cash').querySelector('img').src = thumbs.cash;
     home.step(.001); pointers(); render(true); Object.assign(view.inset, view.want); view.stale = true; requestAnimationFrame(loop);
     document.fonts && document.fonts.load('40px "Tilt Neon"').then(() => { view.key = ''; }, () => {}); window.game = { get sim() { return home; }, view };

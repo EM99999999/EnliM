@@ -50,6 +50,10 @@
     if (FLOOR[id]) g.add(out.floor = floor(id, it.w, u.A, u.B, ref));
     if (id === 'dj_club') { g.add(out.screen = screen(2.86, 1.9, u.A, u.B)); out.screen.position.set(0, 1.2, -.89); }
     if (id === 'dj_halo') { g.add(out.screen = screen(3.5, 1.9, u.A, u.B, 1)); out.screen.position.set(0, 1.35, -.86); }
+    if (id === 'table_fire') { // two nested flames, their own mesh so they can flicker
+      const b = new Models.Builder(); b.loft([[0, .1, .1], [.07, .13, .13], [.2, .085, .085, .015], [.34, .035, .035, -.015], [.44, .005, .005, .01]], u.A, 'glow', { seg: 14 }).loft([[.01, .06, .06, 0, .05], [.09, .075, .075, 0, .06], [.19, .035, .035, -.01, .06], [.27, .004, .004, 0, .05]], u.B, 'hot', { seg: 12 });
+      g.add(out.flame = b.build()); out.flame.castShadow = false; out.flame.position.y = .9;
+    }
     return out;
   }
   root.Surfaces = { dress };
