@@ -137,3 +137,93 @@ test('upgraded furniture earns more', () => {
 test('a promotion paid with an ad needs no money and no waiting', () => {
   const [s] = timed(); s.cash = 0; assert.ok(!s.promote()); assert.ok(s.promote(true)); assert.equal(s.cash, 0); assert.ok(!s.promote(true), 'not while one runs'); s.promoT = 0; assert.ok(s.cool.promo > 0); assert.ok(s.promote(true));
 });
+
+// ---------- managers ----------
+const H = 60 * MIN, ROOMY = [['bar_cocktail', 0, 0], ['dj_club', 5, 0], ['dance_disco', 5, 4], ['sofa', 0, 8], ['table', 3, 9], ['wc', 11, 0]].map(([itemID, gridX, gridY]) => ({ itemID, gridX, gridY, rotation: 0 }));
+// Same club, same random numbers, any managers: [[name, job, level], ...]
+const club = (team = [], more = {}, seed = 5) => { const c = { t: 1e12 }, s = new Sim({ v: 4, lv: {}, level: 8, room: 1, goal: 99, cash: 2000, items: ROOMY, staff: [{ role: 'bartender', skillLevel: 4 }, { role: 'bartender', skillLevel: 4 }], team: team.map(([id, job, lv = 1]) => ({ id, job, lv })), ...more }, { rng: seeded(seed), now: () => c.t }); return [s, c]; };
+const ALL = lv => [['nadia', 'bar', lv], ['kofi', 'music', lv], ['suki', 'tips', lv], ['vera', 'door', lv], ['zuri', 'promo', lv], ['lola', 'stars', lv], ['greta', 'build', lv]];
+const leave = (s, c, hours) => { c.t += hours * H; const it = s.away(hours * H); let r; do r = it.next(); while (!r.done); return r.value; };
+
+test('managers are hired one by one, each has one job and each job one manager', () => {
+  const [s] = club(); s.cash = 1e6; const first = s.bossCost; assert.ok(s.hireBoss('nadia', 'bar')); assert.equal(s.cash, 1e6 - first); assert.ok(s.bossCost > first); assert.ok(!s.hireBoss('nadia', 'tips'), 'only once'); assert.ok(!s.hireBoss('nobody', 'bar'));
+  assert.ok(s.hireBoss('otis', 'bar')); assert.equal(s.boss('bar').id, 'otis'); assert.equal(s.bossOf('nadia').job, ''); assert.ok(s.assign('nadia', 'tips')); assert.equal(s.hands.length, 2); assert.ok(!s.assign('nadia', 'constructor')); assert.ok(s.assign('nadia', '')); assert.equal(s.boss('tips'), undefined); assert.equal(s.hands.length, 1);
+  const n = new Sim(JSON.parse(JSON.stringify(s))); assert.deepEqual(n.team.map(m => [m.id, m.job, m.lv]), [['nadia', '', 1], ['otis', 'bar', 1]]); s.cash = 0; assert.ok(!s.hireBoss('kofi', 'music')); assert.equal(s.team.length, 2);
+  for (const j in D.JOBS) assert.equal(D.PEOPLE.filter(p => p.best === j).length, 2); assert.equal(new Set(D.PEOPLE.map(p => p.id)).size, D.PEOPLE.length);
+});
+test('every manager level is better than the last, and people are best at their own job', () => {
+  for (const job in D.JOBS) { const best = D.PEOPLE.find(p => p.best === job).id, other = D.PEOPLE.find(p => p.best !== job).id;
+    for (let L = 1; L < D.TOP; L++) { assert.notDeepEqual(D.saysBoss(other, job, L), D.saysBoss(other, job, L + 1)); assert.ok(D.shiftOf(L + 1) > D.shiftOf(L)); assert.ok(D.bossTime(L + 1) > D.bossTime(L)); assert.ok(D.bossUp(L + 1) > D.bossUp(L)); const a = D.gainOf(job, L), b = D.gainOf(job, L + 1); for (const k in a) assert.ok(k === 'wait' ? b[k] <= a[k] : b[k] >= a[k], job + ' ' + k); }
+    assert.ok(D.skillOf(best, job, 5) > D.skillOf(other, job, 5)); for (const k of ['off', 'fast']) if (D.JOBS[job].gain[k]) assert.ok(D.gainOf(job, D.TOP + D.BEST)[k] < .75, 'never free'); }
+  assert.equal(D.shiftOf(D.TOP), 24);
+});
+test('a bar manager keeps the bar full, a floor manager collects, a house manager cleans up', () => {
+  const [a] = club(); run(a, 400); assert.equal(a.stats.refills, 0); assert.equal(a.stock, 0, 'nobody refilled'); assert.ok(a.tips > 20);
+  const [b] = club([['nadia', 'bar', 3], ['suki', 'tips', 3], ['vera', 'door', 3]]); let low = 99; run(b, 400, () => { low = Math.min(low, b.stock); }); assert.ok(b.stats.refills > 1); assert.ok(low > 0); assert.ok(b.stats.tips > 40); assert.ok(b.tips < 60); assert.ok(b.log.cleaned > 3); assert.ok(b.cash > a.cash * 1.2);
+  const [c] = club([['nadia', 'bar', 20]]); c.stock = 0; const full = c.maxStock * 1.5; assert.ok(c.restockCost < full * .6);
+});
+test('a music manager follows the crowd, sooner with every level', () => {
+  const share = team => { let n = 0, all = 0; for (const seed of [5, 6, 7]) { const [s] = club(team, {}, seed); run(s, 500, i => { if (i % 40 === 0) { s.stock = s.maxStock; n += s.parts.music; all++; } }); } return n / all; };
+  const none = share([]), low = share([['ines', 'music', 1]]), top = share([['ines', 'music', 20]]); assert.ok(low > none + 1.5, low + ' ' + none); assert.ok(top > low, top + ' ' + low);
+});
+test('managers only spend a share of what comes in, never savings', () => {
+  const [s] = club([['zuri', 'promo', 5], ['lola', 'stars', 5], ['greta', 'build', 5]]); s.cash = 5e4; run(s, 4); assert.ok(s.cash >= 5e4, 'nothing spent before money comes in'); assert.equal(s.ups.length, 0); const c0 = s.cash; run(s, 400, () => { if (s.stock < 5) s.stock = s.maxStock; }); assert.ok(s.cash > c0, 'still growing');
+  assert.ok(s.stats.promos >= 1); assert.ok(s.stats.stars >= 1); assert.ok(s.stats.ups >= 1); assert.ok(s.works.length <= s.crew);
+  const [q] = club([['greta', 'build', 10]]); q.cash = 1e5; q.startUp('dj_club'); const [w] = club(); w.cash = 1e5; w.startUp('dj_club'); assert.ok(q.ups[0].total < w.ups[0].total); const back = new Sim(JSON.parse(JSON.stringify(q)), { now: q.now }); assert.equal(back.ups[0].total, Math.round(q.ups[0].total)); assert.equal(back.upLeft(back.ups[0]), back.ups[0].total);
+});
+test('training a manager takes money and time but no builder, and ads speed it up', () => {
+  const [s, c] = club([['nadia', 'bar', 1]]); s.cash = 1e6; s.startUp('bar_cocktail'); s.startUp('dj_club'); assert.equal(s.works.length, s.crew); const m = s.bossOf('nadia'), cost = s.courseCost(m), was = s.cash; assert.ok(s.startCourse('nadia')); assert.equal(s.cash, was - cost); assert.ok(!s.startCourse('nadia')); assert.equal(s.works.length, 2);
+  const j = JSON.parse(JSON.stringify(s)); c.t += 19 * MIN; s.tick(); assert.equal(m.lv, 1); c.t += 2 * MIN; s.tick(); assert.equal(m.lv, 2); assert.ok(!s.upOf('m:nadia')); assert.ok(s.startCourse('nadia')); assert.ok(s.rush('m:nadia') > 0); s.rush('m:nadia'); assert.equal(m.lv, 3);
+  const later = new Sim(j, { now: () => c.t }); later.tick(); assert.equal(later.bossOf('nadia').lv, 2); m.lv = D.TOP; assert.match(s.whyNotCourse(m), /nothing left/); assert.ok(!s.startCourse('nadia')); assert.ok(!s.startCourse('otis')); for (let L = 1; L < D.TOP; L++) { m.lv = L; s.cash = 1e9; s.startCourse('nadia'); let n = 0; while (s.upOf('m:nadia')) { s.rush('m:nadia'); n++; } assert.ok(n <= 5); }
+});
+test('hostile teams and the old manager load safely', () => {
+  const s = new Sim({ v: 4, team: [null, 5, { id: '__proto__' }, { id: 'nadia', job: 'constructor', lv: 'x' }, { id: 'nadia', job: 'bar', lv: 3 }, { id: 'otis', job: 'bar', lv: 999 }, { id: 'kofi', job: 'bar', lv: -4 }], ups: [{ id: 'm:nobody', end: 5 }, { id: 'm:otis', end: 5 }, { id: 'm:kofi', end: 5 }, { id: 'm:', end: 5 }] }); assert.deepEqual(s.team.map(m => [m.id, m.job, m.lv]), [['nadia', '', 1], ['otis', 'bar', 20], ['kofi', '', 1]]); assert.deepEqual(s.ups.map(u => u.id), ['m:kofi']); run(s, 2); assert.equal(s.bossOf('kofi').lv, 2);
+  const old = new Sim({ v: 3, items: ROOMY, room: 1, staff: [{ role: 'bartender', skillLevel: 2 }, { role: 'manager', skillLevel: 3 }] }); assert.deepEqual(old.team.map(m => [m.job, m.lv]), [['bar', 5], ['tips', 5]]); assert.deepEqual(old.staff.map(m => m.role), ['bartender']); assert.equal(new Sim({ v: 3, items: ROOMY, room: 1 }).team.length, 0); assert.equal(new Sim(JSON.parse(JSON.stringify(old))).team.length, 2);
+});
+
+// ---------- while you are away ----------
+test('the club keeps earning while you are away, and managers and their levels make it more', () => {
+  const night = team => { let n = 0; for (const seed of [2, 5, 9]) { const [s, c] = club(team, {}, seed); const r = leave(s, c, 12); assert.ok(r.cash >= 0 && r.fame >= 0 && r.xp > 0); assert.ok(Number.isFinite(s.cash) && s.cash >= 0); assert.equal(s.duty, null); assert.equal(s.mute, false); n += r.cash; } return n / 3; };
+  const none = night([]), bar = night([['nadia', 'bar', 1]]), low = night(ALL(1).slice(0, 5)), mid = night(ALL(6).slice(0, 5)), top = night(ALL(20).slice(0, 5)); assert.ok(none > 0); assert.ok(bar > none * 1.3, bar + ' ' + none); assert.ok(low > bar * 1.1, low + ' ' + bar); assert.ok(mid > low * 1.8, mid + ' ' + low); assert.ok(top > mid * 1.5, top + ' ' + mid);
+});
+test('a shift ends: more hours than the shift bring nothing, and a day is the most', () => {
+  const at = (h, lv) => { const [s, c] = club([['nadia', 'bar', lv], ['suki', 'tips', lv]]); return leave(s, c, h); };
+  assert.equal(at(1, 1).open, 1); assert.equal(at(3, 1).open, 3); assert.equal(at(30, 1).open, 3); assert.equal(at(30, 10).open, 12); assert.equal(at(100, 20).open, 24); const [s, c] = club(); assert.equal(leave(s, c, 9).open, 2);
+  const [a] = [at(30, 1).cash], b = at(300, 1).cash; assert.ok(Math.abs(a - b) < a * .02);
+});
+test('an absence of a minute is simply caught up, and nothing jumps at two minutes', () => {
+  const cash = h => { let n = 0; for (const seed of [2, 5, 9, 14]) { const [s, c] = club(ALL(4).slice(0, 4), {}, seed); run(s, 60); n += leave(s, c, h).cash; } return n; }; const a = cash(1.9 / 60), b = cash(2.6 / 60); assert.ok(a > 0); assert.ok(b > a * .7 && b < a * 1.7, a + ' ' + b);
+});
+test('without a bar manager the bar runs dry, without a floor manager tips stop at the jar', () => {
+  const [s, c] = club(), r = leave(s, c, 2); assert.equal(s.stock, 0); assert.ok(r.dry > 0 && r.dry < 2); assert.ok(s.tips >= s.jarMax * .9 && s.tips <= s.jarMax + 1); assert.ok(r.lost > 0); assert.equal(r.log.refills, 0);
+  const [n, d] = club([['nadia', 'bar', 2], ['suki', 'tips', 2]]), q = leave(n, d, 2); assert.ok(n.stock > 0); assert.equal(q.dry, 0); assert.equal(q.lost, 0); assert.ok(q.log.refills > 2); assert.ok(q.log.tips > s.jarMax);
+});
+test('while you are away the works manager upgrades and the talent manager books, from the takings', () => {
+  const [s, c] = club(ALL(8)); s.cash = 5e4; const r = leave(s, c, 10); assert.ok(s.cash >= 5e4, 'savings stay'); assert.ok(r.built.length >= 2); assert.ok(r.stars.n >= 1); assert.ok(r.spent <= r.pot.build + 1); assert.ok(s.works.length <= s.crew); for (const u of s.works) assert.ok(u.end > c.t && u.end <= c.t + u.total); assert.ok(Object.keys(s.lv).length >= 1);
+  const [q, d] = club([['nadia', 'bar', 8]]); q.cash = 5e4; assert.equal(leave(q, d, 10).built.length, 0);
+});
+test('coming back: finished upgrades count, guests are inside, and the game goes on', () => {
+  const [s, c] = club([['nadia', 'bar', 3]]); s.cash = 1e5; s.startUp('bar_cocktail'); s.startCourse('nadia'); leave(s, c, 5); assert.equal(s.lvOf('bar_cocktail'), 2); assert.equal(s.bossOf('nadia').lv, 4); assert.deepEqual(s.fresh.map(f => f.id).sort(), ['bar_cocktail', 'm:nadia']); assert.ok(s.guests.length > 2); run(s, 30); assert.ok(s.cash > 0); assert.equal(new Sim(JSON.parse(JSON.stringify(s))).cash, Math.round(s.cash));
+});
+
+// ---------- style ----------
+test('designs are bought once, colours are free, and trying something on costs nothing', () => {
+  const [s] = club(); s.cash = 1e5; const p = s.price(D.STYLE.wall.opts.hex.cost), lux = s.luxury; s.trial = { wall: { id: 'hex', c: '' } }; assert.equal(s.design('wall').id, 'hex'); assert.equal(s.saveStyle().wall[0], 'concrete'); assert.ok(s.paint('wall', 'hex')); assert.equal(s.cash, 1e5 - p); assert.equal(s.trial, null); assert.ok(s.luxury > lux);
+  assert.ok(s.dye('wall', '#12ab9f')); assert.equal(s.cash, 1e5 - p); assert.ok(s.paint('wall', 'concrete')); assert.equal(s.style.wall.c, ''); assert.ok(s.paint('wall', 'hex')); assert.equal(s.cash, 1e5 - p, 'already yours'); assert.ok(!s.paint('wall', 'constructor')); assert.ok(!s.paint('__proto__', 'x')); assert.ok(!s.dye('wall', 'red')); assert.ok(!s.dye('wall', '#fff', 'id'));
+  s.cash = 0; assert.ok(!s.paint('floor', 'grid')); assert.equal(s.style.floor.id, 'marble'); assert.ok(s.dye('path', '#00ff00', 'r')); assert.ok(s.paint('light', 'own')); const was = s.lightColors; assert.ok(s.dye('light', '#abcdef', 'b')); assert.deepEqual(s.lightColors, [was[0], '#abcdef']);
+  s.setAir('haze', 3); s.setAir('haze', 99); s.setAir('nope', 1); assert.equal(s.air.haze, 3); const n = new Sim(JSON.parse(JSON.stringify(s))); assert.equal(n.styleKey, s.styleKey); assert.deepEqual(n.owned, s.owned);
+});
+test('a whole look costs only the missing parts, and looks can be kept', () => {
+  const [s] = club(); s.cash = 1e5; s.paint('wall', 'brick'); const look = { wall: ['brick', '#223344'], floor: ['zebra'], light: ['own', '#ff0000', '#00ff00'], haze: 0, sign: ['constructor'] }, cost = s.price(D.STYLE.floor.opts.zebra.cost), was = s.cash; assert.equal(s.lookCost(look), cost); assert.ok(s.wear(look)); assert.equal(s.cash, was - cost); assert.equal(s.style.wall.c, '#223344'); assert.deepEqual(s.lightColors, ['#ff0000', '#00ff00']); assert.equal(s.air.haze, 0); assert.equal(s.style.sign.id, 'neon'); assert.equal(s.lookCost(look), 0);
+  assert.ok(s.keepLook('  Friday <b>night</b> ')); s.paint('wall', 'concrete'); s.cash = 0; assert.ok(s.wear(s.looks[0].style)); assert.equal(s.style.wall.id, 'brick'); assert.ok(!/[<>]/.test(s.looks[0].name)); for (let i = 0; i < 9; i++) s.keepLook('x'); assert.equal(s.looks.length, 6); assert.ok(!s.wear({ wall: ['pixel'] }));
+});
+test('walls, floors and lights from older saves are the same designs as before', () => {
+  const s = new Sim({ v: 3, wall: 3, floor: 4, light: 5, owned: ['w0', 'f0', 'w3', 'f4', 'l5', 'w9', 'x1', 7], goal: 6, items: ROOMY, room: 1 }); assert.equal(s.style.wall.id, 'slats'); assert.equal(s.style.floor.id, 'emerald'); assert.equal(s.style.light.id, 'orangeteal'); assert.ok(s.owns('wall', 'slats') && s.owns('floor', 'emerald') && s.owns('light', 'orangeteal')); assert.ok(!s.owns('wall', 'velvet')); assert.equal(D.GOALS[s.goal].t, 'Promote your club');
+  assert.equal(D.GOALS[new Sim({ v: 3, goal: 10, items: ROOMY, room: 1 }).goal].t, 'Reach 250 luxury'); const h = new Sim({ v: 4, style: { wall: 5, floor: ['nope', 'red'], light: ['own', 'x', null], haze: 'a', mood: 99, path: [null, '#zzzzzz'] }, owned: [null, 'wall.nope', 'wall.brick', 'wall.brick', '__proto__.x'], looks: [null, 5, { name: 9, style: { wall: ['x'] } }] }); assert.equal(h.style.floor.id, 'marble'); assert.equal(h.air.mood, 2); assert.deepEqual(h.owned, ['wall.brick']); assert.equal(h.looks.length, 1); assert.ok(h.wear(h.looks[0].style));
+});
+test('every piece keeps its own colours, fabric and metal', () => {
+  const [s] = club(); s.cash = 1e5; const o = s.kind('sofa')[0]; assert.ok(s.restyle(o.uid, { c: '#12AB9F', g: 4, f: 3, m: 99 })); assert.deepEqual([o.c, o.g, o.f, o.m], ['#12ab9f', 4, 3, D.METALS.length - 1]); s.restyle(o.uid, { c: 'javascript:1' }); assert.equal(o.c, 0); s.restyle(o.uid, { c: 12 }); const n = new Sim(JSON.parse(JSON.stringify(s))); assert.deepEqual([n.kind('sofa')[0].c, n.kind('sofa')[0].f], [12, 3]); assert.ok(s.swap(o.uid, 'sofa_pallet', 0, 8, 0)); assert.equal(o.c, 12);
+});
+test('a new city keeps the team, the designs and the look', () => {
+  const [s] = club(ALL(4)); s.cash = 1e5; s.paint('wall', 'brick'); s.startCourse('nadia'); s.viral = true; assert.ok(s.nextCity()); assert.equal(s.team.length, 7); assert.equal(s.boss('door').lv, 4); assert.ok(s.upOf('m:nadia')); assert.ok(s.owns('wall', 'brick')); assert.equal(s.style.wall.id, 'concrete'); assert.equal(s.looks.at(-1).style.wall[0], 'brick'); assert.equal(s.cash, 500); assert.ok(!('team' in s.archive[0]));
+});

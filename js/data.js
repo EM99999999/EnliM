@@ -104,16 +104,87 @@
     { name: 'Beer', price: 11 }, { name: 'Cocktail', price: 17 }, { name: 'Old Fashioned', price: 24 },
     { name: 'Champagne', price: 35 }, { name: 'Bottle service', price: 53 },
   ];
-  // Colours for a single piece. The first keeps the design's own colours.
-  const TINTS = [['Original', ''], ['Red', '#ff1f3d'], ['Orange', '#ff7a1a'], ['Gold', '#ffc02e'], ['Green', '#1fe07a'], ['Cyan', '#16d6ee'], ['Blue', '#2f6bff'], ['Violet', '#9a4dff'], ['Pink', '#ff3fa0'], ['White', '#e8eeff']];
-  // Light schemes for the whole club
-  const LIGHTS = [['City lights', null, 0], ['Red and blue', ['#ff1f3d', '#2f6bff'], 250], ['Pink and cyan', ['#ff2a86', '#16c7e8'], 250], ['Violet and gold', ['#9a4dff', '#ffb52e'], 400], ['Green and white', ['#1fe07a', '#dfe9ff'], 400], ['Orange and teal', ['#ff7a1a', '#12c9b0'], 400], ['All red', ['#ff1428', '#ff4a2a'], 600], ['Ice white', ['#e4eeff', '#8fc4ff'], 600], ['Ultraviolet', ['#7a2dff', '#e83fff'], 600]];
+  // Colours to pick from. The first keeps the design's own colours. Saves store the position in this list, so only add at the end.
+  const TINTS = [['Original', ''], ['Red', '#ff1f3d'], ['Orange', '#ff7a1a'], ['Gold', '#ffc02e'], ['Green', '#1fe07a'], ['Cyan', '#16d6ee'], ['Blue', '#2f6bff'], ['Violet', '#9a4dff'], ['Pink', '#ff3fa0'], ['White', '#e8eeff'],
+    ['Burgundy', '#8c1230'], ['Coral', '#ff6b57'], ['Peach', '#ffb38a'], ['Lemon', '#ffe45c'], ['Lime', '#b6ee2e'], ['Emerald', '#0b8f5a'], ['Teal', '#0fa3a3'], ['Sky', '#8fd0ff'], ['Navy', '#1c2f7a'], ['Purple', '#5a22a8'], ['Lilac', '#cda6ff'], ['Magenta', '#e02be0'], ['Chocolate', '#6b3d22'], ['Sand', '#d8bf94'], ['Grey', '#8a8d98'], ['Black', '#1b1a20']];
+  const isHex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+  // A colour is a position in TINTS, or any '#rrggbb' the player mixed. '' = the design's own.
+  const hexOf = c => isHex(c) ? c : (TINTS[c] || TINTS[0])[1];
+  // Cover fabric and metal of a piece: name, finish, and for metals the colour
+  const CLOTHS = [['Original'], ['Velvet', 'velvet'], ['Leather', 'leather'], ['Satin', 'silk'], ['Wool', 'wool'], ['Sequins', 'sequin']];
+  const METALS = [['Original'], ['Gold', '#e6b04a', [1, .2, .03, 0]], ['Chrome', '#dfe4ec', [1, .14, .02, 0]], ['Rose gold', '#e39a86', [1, .22, .03, 0]], ['Black', '#1a191f', [.7, .28, 0, 0]], ['Copper', '#c8703a', [1, .26, .03, 6]]];
+
+  // ---------- style of the club ----------
+  // Every part has a list of designs. cost 0 = yours from the start, c = the design's own colour. Colours are always free.
+  const o = (n, cost, c) => ({ n, cost, c: c || '' });
+  const STYLE = {
+    wall: { name: 'Walls', opts: { concrete: o('House concrete', 0), brick: o('Painted brick', 200, '#17161a'), velvet: o('Tufted velvet', 200, '#4a0d18'), oak: o('Oak slats', 350, '#5a3a20'), panels: o('Gilt panels', 600, '#0f1a30'), slats: o('Metal slats', 600, '#6e5224'), palm: o('Palm house', 700, '#0c3b2c'), graffiti: o('Street art', 800, '#1c1b22'), deco: o('Deco fans', 900, '#101826'), curtain: o('Stage curtain', 1000, '#6a0f1e'), steel: o('Riveted steel', 1100, '#3a3d46'), marble: o('Marble slabs', 1500, '#1b1a20'), quilt: o('Quilted satin', 1600, '#3a1238'), moss: o('Living moss', 1900, '#23502a'), mosaic: o('Mirror mosaic', 2400, '#9aa3b4'), sky: o('Night sky', 2800, '#070b1e'), hex: o('Hive lights', 3600, '#14131a'), pixel: o('Pixel wall', 5200, '#0a0a0e') } },
+    panel: { name: 'Lower wall', opts: { none: o('Bare', 0), oak: o('Oak panels', 250, '#4a2a16'), tile: o('Glazed tiles', 350, '#0f4a40'), stone: o('Stacked stone', 450, '#4a4650'), velvet: o('Padded velvet', 700, '#5a1024'), books: o('Library', 900, '#3a2212'), ribs: o('Light ribs', 1200), brass: o('Beaten metal', 1500, '#b98a3e'), glass: o('Mirror panels', 1900, '#aab4c6') } },
+    line: { name: 'Wall lights', opts: { twin: o('Twin lines', 0), none: o('None', 0), tubes: o('Neon tubes', 300), zigzag: o('Zigzag', 400), waves: o('Waves', 500), bulbs: o('Show bulbs', 500, '#ffcf8a'), frames: o('Neon frames', 700), diamonds: o('Diamonds', 800), arches: o('Neon arches', 1000), crown: o('Gilded cornice', 1400, '#e6b04a'), rays: o('Sunrays', 1600) } },
+    floor: { name: 'Floor', opts: { marble: o('Black marble', 0, '#0d0c10'), concrete: o('Raw concrete', 200, '#2a2a2d'), oak: o('Dark oak', 200, '#24140c'), herring: o('Herringbone', 450, '#4a2a16'), checker: o('Checker marble', 600, '#1b1a1f'), emerald: o('Gold-laid marble', 600, '#06211a'), tiles: o('Patterned tiles', 700, '#123a5a'), terrazzo: o('Terrazzo', 800, '#5a5560'), carpet: o('Deco carpet', 900, '#5a0f22'), steel: o('Tread plate', 1000, '#3a3d46'), zebra: o('Zebra', 1200, '#14131a'), white: o('White marble', 1400, '#b9b4ac'), resin: o('Poured resin', 1800, '#10183a'), galaxy: o('Galaxy', 2600, '#0a0820'), grid: o('Neon grid', 3400, '#08070c') } },
+    light: { name: 'Colours', opts: { city: o('City lights', 0), own: o('Your own two', 0), redblue: o('Red and blue', 250), pinkcyan: o('Pink and cyan', 250), violetgold: o('Violet and gold', 400), greenwhite: o('Green and white', 400), orangeteal: o('Orange and teal', 400), red: o('All red', 600), ice: o('Ice white', 600), uv: o('Ultraviolet', 600), candy: o('Candy', 600), sunset: o('Sunset', 600), acid: o('Acid', 600), gold: o('Champagne', 600), sea: o('Deep sea', 600), rose: o('Rose', 600) } },
+    show: { name: 'Light show', opts: { sweep: o('Sweep', 0), drift: o('Slow drift', 0), cross: o('Crossfire', 300), chase: o('Chase', 400), circle: o('Carousel', 500), wave: o('Wave', 600), burst: o('Burst', 800), rainbow: o('Rainbow', 1200) } },
+    sign: { name: 'Sign', opts: { neon: o('Neon box', 0), script: o('Neon script', 300), marker: o('Street tag', 400), block: o('Showbiz bulbs', 700, '#ffcf8a'), tech: o('Lightline', 800), retro: o('Sunset strip', 1200), deco: o('Gilded deco', 1600, '#e6b04a') } },
+    door: { name: 'Entrance', opts: { marquee: o('Cinema marquee', 0), steel: o('Factory door', 400), tunnel: o('Neon tunnel', 900), jungle: o('Jungle gate', 1100), lantern: o('Lantern gate', 1300), mirror: o('Mirror portal', 1900), palace: o('Palace front', 2600) } },
+    path: { name: 'Carpet', opts: { plain: o('Gold trim', 0, '#7a0f22'), stripe: o('Striped', 150, '#7a0f22'), lit: o('Lit edges', 400, '#1a1920'), checker: o('Checkerboard', 500, '#e9e4da'), stars: o('Walk of stars', 900, '#14131a') } },
+    team: { name: 'Uniforms', opts: { house: o('House style', 0), black: o('All black', 150, '#121116'), shirts: o('Club shirts', 200, '#7d1022'), waist: o('Waistcoats', 300, '#7d1022'), leather: o('Leather', 500, '#121116'), suits: o('Velvet suits', 700, '#4a1a5a'), sequin: o('Sequins', 900, '#b18a4a') } },
+  };
+  // The two colours of each light scheme. City lights change with the city, and your own two are saved with the club.
+  const LIGHTS = { redblue: ['#ff1f3d', '#2f6bff'], pinkcyan: ['#ff2a86', '#16c7e8'], violetgold: ['#9a4dff', '#ffb52e'], greenwhite: ['#1fe07a', '#dfe9ff'], orangeteal: ['#ff7a1a', '#12c9b0'], red: ['#ff1428', '#ff4a2a'], ice: ['#e4eeff', '#8fc4ff'], uv: ['#7a2dff', '#e83fff'], candy: ['#ff5fb8', '#ffd25c'], sunset: ['#ff5a2a', '#b02bff'], acid: ['#b6ff2a', '#ff2ad0'], gold: ['#ffc46a', '#ffe9c0'], sea: ['#1470ff', '#14e0b0'], rose: ['#ff6a8a', '#ffc4d0'] };
+  // Settings that are free to change at any time: names of each step, and the one a new club starts with
+  const AIR = { haze: ['Haze', ['Clear', 'Light', 'Club', 'Thick'], 2], mood: ['Brightness', ['Dark', 'Club', 'Bright'], 1], laser: ['Lasers', ['Off', 'With the DJ', 'Always'], 1] };
   const ROLES = {
     bartender: { name: 'Bartender', cost: 250, max: 6, text: 'Takes orders from the ticket queue' },
     bouncer:   { name: 'Bouncer', cost: 350, max: 2, text: 'Checks the door faster and removes troublemakers' },
     cleaner:   { name: 'Cleaner', cost: 250, max: 3, text: 'Picks up litter' },
-    manager:   { name: 'Manager', cost: 900, max: 1, text: 'Restocks the bar and collects tips for you' },
   };
+  // ---------- managers ----------
+  // A manager looks after one job, while you play and while you are away. The player chooses who does what.
+  // Skill k is the manager's level, plus 3 in the job that manager is best at. Each entry of gain is one
+  // thing that improves with skill; says turns it into text for the menus.
+  const pct = v => Math.round(v * 100) + '%';
+  const JOBS = {
+    bar:   { name: 'Bar', title: 'Bar manager', text: 'Refills the bar before it runs dry', none: 'You refill the bar yourself',
+      gain: { off: k => .02 * k }, says: g => [['Refills cost', '−' + pct(g.off)]] },
+    music: { name: 'Music', title: 'Music manager', text: 'Plays what the crowd wants', none: 'You pick the music yourself',
+      gain: { wait: k => Math.max(2, 44 - 2 * k), hype: k => Math.round(k / 2) }, says: g => [['Reads a new crowd in', g.wait + ' s'], ['Hype', '+' + g.hype]] },
+    tips:  { name: 'Tips', title: 'Floor manager', text: 'Collects tips and cash from the floor', none: 'You collect the tips yourself',
+      gain: { wait: k => Math.max(1, 21 - k), more: k => .01 * k }, says: g => [['Collects every', g.wait + ' s'], ['All tips', '+' + pct(g.more)]] },
+    door:  { name: 'Door', title: 'House manager', text: 'Clears litter and shows troublemakers out', none: 'You clean up and keep order yourself',
+      gain: { wait: k => Math.max(1, 12.5 - k / 2), fast: k => .03 * k }, says: g => [['Steps in every', g.wait + ' s'], ['Cleaners and bouncers work', '+' + pct(g.fast)]] },
+    promo: { name: 'Promotion', title: 'Promoter', text: 'Runs promotions to fill the room', none: 'You start promotions yourself',
+      gain: { long: k => 60 + 2 * k, off: k => .02 * k }, says: g => [['Promotions run for', g.long + ' s'], ['They cost', '−' + pct(g.off)]] },
+    stars: { name: 'Guest list', title: 'Talent manager', text: 'Books look-alikes', none: 'You book look-alikes yourself',
+      gain: { off: k => .02 * k, fame: k => .02 * k }, says: g => [['Look-alikes cost', '−' + pct(g.off)], ['They bring popularity', '+' + pct(g.fame)]] },
+    build: { name: 'Upgrades', title: 'Works manager', text: 'Starts the next upgrade when a builder is free', none: 'You start upgrades yourself',
+      gain: { fast: k => .01 * k }, says: g => [['Upgrades take', '−' + pct(g.fast) + ' time']] },
+  };
+  // Two people are best at each job. The rest is taste.
+  const PEOPLE = [
+    { id: 'nadia', name: 'Nadia', best: 'bar', line: 'Ten years behind hotel bars', look: { skin: 2, hair: '#24160f', hs: 'bun', fit: 'dress', top: '#121116', bot: '#121116', acc: 'earrings' } },
+    { id: 'otis', name: 'Otis', best: 'bar', line: 'Knows every bottle by its sound', look: { skin: 4, hair: '#0c0a0c', hs: 'short', fit: 'vest', top: '#7d1022', bot: '#121116', acc: 'beard' } },
+    { id: 'kofi', name: 'Kofi', best: 'music', line: 'Owns nine thousand records', look: { skin: 4, hair: '#0c0a0c', hs: 'afro', fit: 'leather', top: '#121116', bot: '#34343b', acc: 'phones' } },
+    { id: 'ines', name: 'Ines', best: 'music', line: 'Hears a crowd change its mind', look: { skin: 1, hair: '#5c1a12', hs: 'bob', fit: 'crop', top: '#b8182f', bot: '#121116', acc: 'phones' } },
+    { id: 'suki', name: 'Suki', best: 'tips', line: 'Counts faster than the till', look: { skin: 0, hair: '#0c0a0c', hs: 'fringe', fit: 'sequin', top: '#b18a4a', bot: '#121116', acc: 'earrings' } },
+    { id: 'marlo', name: 'Marlo', best: 'tips', line: 'Never lets a coin roll away', look: { skin: 3, hair: '#0c0a0c', hs: 'slick', fit: 'jacket', top: '#0f3a30', bot: '#121116', acc: 'chain' } },
+    { id: 'vera', name: 'Vera', best: 'door', line: 'One look ends most arguments', look: { skin: 1, hair: '#e4dccb', hs: 'pony', fit: 'dress', top: '#34343b', bot: '#121116', acc: 'shades' } },
+    { id: 'bruno', name: 'Bruno', best: 'door', line: 'Spotless floors and a calm door', look: { skin: 2, hair: '#0c0a0c', hs: 'bald', fit: 'jacket', top: '#121116', bot: '#121116', acc: 'beard' } },
+    { id: 'zuri', name: 'Zuri', best: 'promo', line: 'Can fill a room on a Tuesday', look: { skin: 4, hair: '#24160f', hs: 'braids', fit: 'crop', top: '#e9e4da', bot: '#7d1022', acc: 'earrings' } },
+    { id: 'dario', name: 'Dario', best: 'promo', line: 'Knows somebody in every bar in town', look: { skin: 1, hair: '#4a2b1a', hs: 'quiff', fit: 'jacket', top: '#10233f', bot: '#121116', acc: 'shades' } },
+    { id: 'lola', name: 'Lola', best: 'stars', line: 'Once booked three kings in one night', look: { skin: 3, hair: '#24160f', hs: 'curls', fit: 'sequin', top: '#7d1022', bot: '#121116', acc: 'earrings' } },
+    { id: 'felix', name: 'Felix', best: 'stars', line: 'Has every agent on speed dial', look: { skin: 0, hair: '#c9a765', hs: 'shag', fit: 'jacket', top: '#b18a4a', bot: '#121116', acc: 'shades' } },
+    { id: 'greta', name: 'Greta', best: 'build', line: 'Runs a building site like clockwork', look: { skin: 0, hair: '#7a4a24', hs: 'long', fit: 'dress', top: '#10233f', bot: '#121116', acc: '' } },
+    { id: 'tomas', name: 'Tomas', best: 'build', line: 'Has never once started late', look: { skin: 2, hair: '#24160f', hs: 'short', fit: 'shirt', top: '#4a3327', bot: '#34343b', acc: 'beard' } },
+  ];
+  const TOP = 20, BEST = 3, person = id => PEOPLE.find(p => p.id === id), skillOf = (id, job, lv) => lv + (person(id).best === job ? BEST : 0);
+  const gainOf = (job, k) => { const o = {}; for (const g in JOBS[job].gain) o[g] = JOBS[job].gain[g](k); return o; };
+  // Hours a manager keeps going when you are not there: 3 at level 1, one more per level, a full day at the top.
+  const shiftOf = lv => lv >= TOP ? 24 : lv + 2;
+  // Everything one manager does at a level, as lines of text: [label, value]
+  const saysBoss = (id, job, lv) => [...(job ? JOBS[job].says(gainOf(job, skillOf(id, job, lv))) : []), ['Works without you for', shiftOf(lv) + ' h']];
+  const bossCost = n => 400 * Math.pow(n + 1, 1.8), bossTime = lv => 20 * lv, bossUp = lv => 300 * Math.pow(lv, 1.6);
+  // One hour away is worth this many minutes of play. Every manager level on duty adds a little.
+  const paceOf = levels => 5 + .1 * levels, OPEN = 2; // the staff keep the doors open for 2 hours on their own
   const GENRES = ['House', 'Hip-hop', '80s', 'Latin'];
   const TRACKS = [
     { name: 'Four on the floor', genre: 'House', bpm: 126 }, { name: 'Block corner', genre: 'Hip-hop', bpm: 92 },
@@ -135,8 +206,6 @@
     { name: 'Tokyo', goal: 2500, sky: '#08050a', wall: '#2b1418', light: ['#ff1a2e', '#8a4dff'], price: 1.5 },
     { name: 'New York', goal: 3600, sky: '#060608', wall: '#2a2119', light: ['#ff9d2e', '#2f7bff'], price: 1.75 },
   ];
-  const WALLS = [['House concrete', '', 0], ['Black brick', '#17161a', 200], ['Oxblood velvet', '#4a0d18', 200], ['Brass slats', '#6e5224', 600], ['Midnight panels', '#0f1a30', 600]];
-  const FLOORS = [['Black marble', '#0d0c10', 0], ['Raw concrete', '#2a2a2d', 200], ['Dark oak', '#24140c', 200], ['Checker marble', '#1b1a1f', 600], ['Emerald marble', '#06211a', 600]];
   const SKINS = ['#dba888', '#c98f68', '#9c6440', '#6d4028', '#432515'];
   const HAIRS = ['short', 'quiff', 'long', 'bob', 'bun', 'afro', 'mohawk', 'bald', 'slick', 'fringe', 'curls', 'shag', 'pony', 'braids'];
   const HAIRC = ['#0c0a0c', '#24160f', '#4a2b1a', '#7a4a24', '#c9a765', '#e4dccb', '#5c1a12'];
@@ -153,19 +222,27 @@
     { t: 'Upgrade your bar', s: 'Hold more drinks per refill', r: 200, p: s => s.stats.ups, go: ['piece', 'bar'] },
     { t: 'Get the crowd hot', s: 'Play the music most guests want', r: 100, p: s => s.hype / 50, go: ['open', 'music'] },
     { t: 'Buy a cocktail bar', s: 'Better bars sell better drinks', r: 250, p: s => (s.best('bar') - 1), go: ['shop', 'Bars'] },
+    { t: 'Make it your own', s: 'Try new walls, floors, lights and signs', r: 150, p: s => s.stats.styled, go: ['open', 'style'] },
     { t: 'Promote your club', s: 'Fill the room for a minute', r: 100, p: s => s.stats.promos, go: ['promo'] },
+    { t: 'Put a manager on the bar', s: 'Drinks keep flowing, even when you are away', r: 400, p: s => +!!s.boss('bar'), go: ['who', 'bar'] },
     { t: 'Hire a second bartender', s: 'Nobody likes waiting for a drink', r: 200, p: s => s.count('bartender') / 2, go: ['open', 'staff'] },
     { t: 'Expand to a bigger room', s: 'More space, more guests, more sales', r: 300, p: s => s.room, go: ['open', 'expand'] },
-    { t: 'Put two builders to work', s: 'Two upgrades can run side by side', r: 400, p: s => s.ups.length / 2, go: ['open', 'up'] },
+    { t: 'Put two builders to work', s: 'Two upgrades can run side by side', r: 400, p: s => s.works.length / 2, go: ['open', 'up'] },
+    { t: 'Hang something on a wall', s: 'Neon, mirrors, art and more', r: 200, p: s => +s.items.some(o => ITEMS[o.id].layer === 'wall'), go: ['shop', 'Wall'] },
     { t: 'Reach 250 luxury', s: 'Decor brings bigger spenders', r: 250, p: s => s.luxury / 250, go: ['shop', 'Decor'] },
     { t: 'Book a look-alike', s: 'Your popularity climbs while they are in', r: 300, p: s => s.stats.stars, go: ['open', 'stars'] },
     { t: 'Hire a bouncer', s: 'No more troublemakers', r: 300, p: s => s.count('bouncer'), go: ['open', 'staff'] },
+    { t: 'Have three managers on duty', s: 'Tips, music, door: you choose', r: 700, p: s => s.team.filter(m => m.job).length / 3, go: ['open', 'staff'] },
     { t: 'Lay an LED wave floor', s: 'Premium floors earn bigger tips', r: 600, p: s => (s.best('dance') - 1) / 2, go: ['shop', 'Dance floors'] },
     { t: 'Become a big club', s: 'Room for 38 guests', r: 800, p: s => s.room / 2, go: ['open', 'expand'] },
     { t: 'Open a VIP lounge', s: 'VIPs only buy the best drinks', r: 1200, p: s => +s.has('vip'), go: ['shop', 'VIP lounges'] },
+    { t: 'Train a manager to level 3', s: 'Better at the job, and longer shifts', r: 900, p: s => Math.max(0, ...s.team.map(m => m.lv)) / 3, go: ['open', 'staff'] },
     { t: 'Become a mega club', s: 'The biggest room there is', r: 2500, p: s => s.room / 3, go: ['open', 'expand'] },
     { t: 'Get a piece to silver', s: 'Reach level 5 with any piece', r: 1500, p: s => s.topLevel / 5, go: ['open', 'up'] },
+    { t: 'Fill all seven manager jobs', s: 'A club that runs itself', r: 3000, p: s => s.team.filter(m => m.job).length / 7, go: ['open', 'staff'] },
   ];
-  const D = { UP, RANKS, groupOf, upTime, upCost, adCut, atLevel, says, rankOf, HYPE, GOALS, ITEMS, SIZES, DRINKS, TINTS, LIGHTS, ROLES, GENRES, TRACKS, STARS, CITIES, WALLS, FLOORS, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, MAX: 20, DOOR_X: 1 };
+  // Where goals of version 3 are in this list
+  const GOAL4 = [0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 13, 14, 15, 17, 18, 19, 21, 22, 23];
+  const D = { GOAL4, JOBS, PEOPLE, TOP, BEST, OPEN, person, skillOf, gainOf, shiftOf, saysBoss, bossCost, bossTime, bossUp, paceOf, UP, RANKS, groupOf, upTime, upCost, adCut, atLevel, says, rankOf, HYPE, GOALS, ITEMS, SIZES, DRINKS, TINTS, isHex, hexOf, CLOTHS, METALS, STYLE, LIGHTS, AIR, ROLES, GENRES, TRACKS, STARS, CITIES, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, MAX: 20, DOOR_X: 1 };
   if (typeof module !== 'undefined') module.exports = D; else root.D = D;
 })(this);
