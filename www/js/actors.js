@@ -310,20 +310,27 @@ export class Rig {
 
 /* ---------- the player and the samurai who fight beside them ---------- */
 const N = 12, ease = k => 1 - (1 - k) ** 3, MOVES = { katana: [['cut1', .22, .72], ['cut2', .2, .7]], twin: [['dual', .15, .75], ['cut2', .2, .7]], nodachi: [['chop', .18, .6], ['cut2', .15, .75]], spear: [['stab', .2, .62], ['stab', .2, .62]], chain: [['spin', 0, 1], ['cut1', .2, .75]] };
+export const BITS = { // sculpted extras worn on top of a body
+  fox: () => [...mir(s => [[G.cone(.05, .16, 5), '#f4f1f6', FURRY, 'head', [.085 * s, 1.93, .02], [-.12, 0, -.28 * s], [1, 1, .5]], [G.cone(.028, .1, 4), '#e86a8c', FURRY, 'head', [.085 * s, 1.92, .042], [-.12, 0, -.28 * s], [1, 1, .3]]]),
+    ...[-1, 0, 1].flatMap(i => { const L = 1.02 - Math.abs(i) * .1, p = [.05 * i, .96, -.12], r = [-1.15 + Math.abs(i) * .12, i * .62, 0]; return [[G.plume(L, .115, 1.1, 10), '#f4f1f6', FURRY, 'hips', p, r], [G.plume(L * 1.012, .118, 1.1, 10), '#7fc0ff', [.6, 0, 1.1], 'hips', p, r, [.7, 1.01, 1.01]]]; })],
+};
+const FURRY = [.9, 0, .06];
 export class Hero {
   constructor(o = {}) {
     this.o = { red: '#a3172a', ...o }; this.root = new T.Object3D(); this.fx = new T.Vector4(0, 0, 0, 0); this.tier = 1; this.style = 'katana'; this.col = '#e8edf4'; this.t = Math.random(); this.ph = 0; this.run = 0; this.sw = 9; this.mv = MOVES.katana[0]; this.row = 0; this.lastP = '';
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 6), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(N * 6), 3)); const ix = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
     this.rope = [...Array(N)].map(() => ({ x: 0, y: 1.5, z: 0, px: 0, py: 1.5, pz: 0 })); this.scarf = new T.Mesh(g, new T.MeshStandardMaterial({ color: this.o.red, emissive: this.o.red, emissiveIntensity: .25, roughness: .85, side: T.DoubleSide })); this.scarf.castShadow = true; this.scarf.frustumCulled = false; this.dirty = 1;
   }
+  // who: one of HEROES
+  setBody(h) { if (h !== this.o.who) { this.o.who = h; this.dirty = 1; this.scarf.material.color.set(h.cloth); this.scarf.material.emissive.set(h.cloth); } }
   setTier(n) { if (n !== this.tier) { this.tier = n; this.dirty = 1; } }
   setSword(style, col, lv = 1) { const k = style + col + (lv >= 10); if (k === this.key) return; this.key = k; this.style = style; this.col = col; this.glow = lv >= 10 ? .9 : 0; this.dirty = 1; }
-  build() { this.dirty = 0; this.cast?.dispose(); const t = this.tier; this.cast = new Cast(this.root, [...weapon(this.style, this.col, { glow: this.glow }), ...(this.style === 'twin' ? weapon(this.style, this.col, { k: 'L', glow: this.glow }) : [])], 1, { name: 'samurai', hi: this.o.hi ?? true, tone: [this.o.hue || 0, [.72, .86, .95, 1][t], [.95, 1.05, 1.15, 1.28][t], 1], rough: [1, .9, .8, .7][t] }); }
+  build() { this.dirty = 0; const h = this.o.who || {}, body = MODELS[h.body] ? h.body : 'samurai', lit = body === h.body ? h.bright || 1 : 1; this.cast?.dispose(); const t = this.tier; this.cast = new Cast(this.root, [...weapon(this.style, this.col, { glow: this.glow }), ...(this.style === 'twin' ? weapon(this.style, this.col, { k: 'L', glow: this.glow }) : []), ...(h.bits && body === h.body ? BITS[h.bits]() : [])], 1, { name: body, hi: this.o.hi ?? true, tint: this.o.ink ? '#4a3a78' : '#fff', tone: [0, this.o.ink ? .1 : [.8, .9, .96, 1][t], [.95, 1.03, 1.12, 1.22][t] * lit, 1], glow: this.o.ink ? [.22, .1, .5, -2] : undefined, rough: [1, .9, .8, .7][t] }); }
   attack(side) { this.sw = 0; this.mv = MOVES[this.style][side > 0 ? 0 : 1]; }
   // speed: 0 to 1. pose: '', 'aim', 'home', 'pray', 'dash' or 'dead'; k is how far through it
   animate(dt, speed, pose = '', k = 0) {
     if (this.dirty) this.build(); this.t += dt; this.sw += dt; this.run += (speed - this.run) * Math.min(1, dt * 12); this.ph += dt * (.6 + speed * .95); const r = this.run, idle = at('idle', this.t / 1.9), run = at('run', this.ph), p = this.sw / (this.style === 'nodachi' ? .46 : .32), C = this.cast; let a = idle, b = run, up = r, low = r;
-    if (pose === 'aim') { b = at('cut2', .17); up = low = 1; } else if (pose === 'pray') { b = at('block', this.t); up = low = 1; } else if (pose === 'dead') { b = at('die', k); up = low = 1; } else if (pose === 'dash') { b = at('dash', k); up = low = 1; } else if (pose === 'home') { a = at('idle', this.t / 2.4); up = low = 0; }
+    if (pose === 'aim') { b = at('cut2', .17); up = low = 1; } else if (pose === 'pray') { b = at('block', this.t); up = low = 1; } else if (pose === 'dead') { b = at('die', k); up = low = 1; } else if (pose === 'dash') { b = at('dash', k); up = low = 1; } else if (pose === 'whirl') { a = run; b = at('cut1', .5); up = 1; low = 0; } else if (pose === 'sky') { b = at('spin', this.t * 2.2 % 1); up = low = 1; } else if (pose === 'slam') { b = at('chop', .2 + k * .5); up = low = 1; } else if (pose === 'home' && p >= 1) { a = at('idle', this.t / 2.4); up = low = 0; }
     else if (p < 1) { const [c, s, e] = this.mv; a = r > .5 ? run : idle; b = at(c, s + (e - s) * ease(p)); up = Math.min(1, (1 - p) * 4); low = up * (1 - r); }
     this.row = a; C.begin(); C.add(0, 0, 0, 0, 1, a, b, up, low, this.fx.y, this.fx.z, this.fx.w); C.end(); this.ribbon(dt);
   }

@@ -51,6 +51,35 @@ export const BOSSES = {
   shogun:   { name: 'Master Kuro', title: 'The Demon Shogun', hp: 27000, r: 1.5, spd: 4.4, moves: ['charge', 'cross', 'fan', 'slam', 'ring'], minion: 'oni', part: 'armour' },
 };
 
+// The samurai. hp, spd and dmg multiply the HERO numbers. body, tone and bits are how they look; cloth is the scarf.
+export const HEROES = [
+  { id: 'ren', name: 'Ren', title: 'The Last Blade', role: 'Fighter', ease: 'Easy to play', col: '#ff4a3c', cloth: '#a3172a', body: 'samurai', hp: 1.12, spd: 1, dmg: 1,
+    pas: { k: 'unbroken', name: 'Unbroken', text: 'The lower your health, the harder you hit. Up to 60% more damage' },
+    skill: { k: 'spin', name: 'Crimson Wheel', cd: 9, text: 'Spin for 2.5 seconds, cutting everything around you and taking half damage' },
+    ult: { k: 'cuts', name: 'Thousand Cuts', cd: 38, text: 'Everything near you is cut again and again' } },
+  { id: 'hayate', name: 'Hayate', title: 'The Wandering Wind', role: 'Duelist', ease: 'Hard to master', col: '#6fd8ff', cloth: '#1f8fd0', body: 'hayate', bright: .78, hp: .95, spd: 1.06, dmg: 1, crit: .1,
+    pas: { k: 'walker', name: 'Wind Walker', text: 'Running builds a wind shield that blocks one hit. +10% critical chance' },
+    skill: { k: 'thrust', name: 'Gale Thrust', cd: 3.5, text: 'Stab through a line. Every third thrust throws a whirlwind that lifts enemies off the ground' },
+    ult: { k: 'sky', name: 'Falling Sky', cd: 36, text: 'Leap into the thickest crowd, lift everyone and cut them apart in the air' } },
+  { id: 'kage', name: 'Kage', title: 'The Second Shadow', role: 'Assassin', ease: 'Hard to master', col: '#b48cff', cloth: '#5a2f9c', body: 'kage', bright: 1.75, hp: .9, spd: 1.05, dmg: 1.05,
+    pas: { k: 'weak', name: 'Weak Point', text: '40% more damage to enemies below 40% health' },
+    skill: { k: 'shadow', name: 'Living Shadow', cd: 10, text: 'Send out a shadow that fights for 6 seconds. Press again to trade places with it' },
+    ult: { k: 'mark', name: 'Final Mark', cd: 34, text: 'Mark the 8 strongest enemies nearby. After 3 seconds the marks burst, harder for every hit you landed' } },
+  { id: 'tomoe', name: 'Tomoe', title: 'The Petal Dancer', role: 'Dancer', ease: 'Takes some practice', col: '#ff9fc4', cloth: '#e0608f', body: 'tomoe', bright: 1.15, hp: 1, spd: 1.03, dmg: .95,
+    pas: { k: 'tempo', name: 'Rising Rhythm', text: 'Every cut that lands makes you attack 7% faster, up to 8 times' },
+    skill: { k: 'step', name: 'Blossom Step', cd: 6, text: 'Dash through an enemy. If it falls, you can dash again at once' },
+    ult: { k: 'petals', name: 'Storm of Petals', cd: 36, text: 'For 6 seconds razor petals circle you, cutting and slowing everything inside' } },
+  { id: 'daichi', name: 'Daichi', title: 'The Iron Mountain', role: 'Tank', ease: 'Easy to play', col: '#ffc85a', cloth: '#c98a22', body: 'daichi', bright: 1.25, size: 1.04, hp: 1.4, spd: .92, dmg: .95,
+    pas: { k: 'stone', name: 'Stone Skin', text: 'A shield worth 20% of your health. It grows back when nothing hits you for 6 seconds' },
+    skill: { k: 'stomp', name: 'Mountain Breaker', cd: 8, text: 'Slam the ground. Throws enemies into the air and repairs half your shield' },
+    ult: { k: 'dragon', name: 'Sleeping Dragon', cd: 34, text: 'Wake a dragon of ink that tears across the battlefield' } },
+  { id: 'kohana', name: 'Kohana', title: 'The Fox Witch', role: 'Mage', ease: 'Takes some practice', col: '#6fb4ff', cloth: '#f2f4ff', body: 'kohana', bright: .85, bits: 'fox', hp: .85, spd: 1.05, dmg: .95,
+    pas: { k: 'thief', name: 'Soul Thief', text: 'Every 15 enemies you cut down heal 5% of your health' },
+    skill: { k: 'orb', name: 'Soul Orb', cd: 4.5, text: 'Throw a spirit orb that flies out and comes back, burning everything both ways' },
+    ult: { k: 'rush', name: 'Spirit Rush', cd: 38, text: 'Dash up to 3 times. Each dash sends foxfire at the 6 nearest enemies' } },
+];
+export const ULT_LEVEL = 6;
+
 // arc in degrees, every = seconds between attacks, kb = knockback
 export const STYLES = {
   katana: { name: 'Katana', arc: 140, range: 3.3, every: .6, dmg: 1, kb: 4, text: 'Balanced cuts in front of you' },
@@ -123,12 +152,6 @@ export const EVOS = {
   winter: { base: 'frost', with: 'iron', name: 'Dead of Winter', text: 'A huge field that freezes enemies solid' },
   legion: { base: 'clone', with: 'swift', name: 'Shadow Legion', text: 'Three shadows fight beside you' },
 };
-export const ULTS = {
-  cuts: { name: 'Thousand Cuts', text: 'Everything near you is cut again and again', cd: 38 },
-  dragon: { name: 'Ink Dragon', text: 'A dragon tears across the battlefield', cd: 34 },
-  moon: { name: 'Blood Moon', text: '8 seconds of double damage, and every hit heals', cd: 46 },
-};
-
 const I = {
   fire: 'M12 1c1 5 7 7 7 14a7 7 0 0 1-14 0c0-3 1-5 3-7 0 2 1 3 2 3 1-3 0-6 2-10z',
   wind: 'M2 8c5-6 14-7 20-3-6 0-12 2-16 6zM4 15c5-5 12-6 18-3-6 0-10 2-14 6zM9 21c3-3 7-4 12-3-4 1-7 2-9 4z',
@@ -144,7 +167,6 @@ const I = {
   lure: 'M12 2a10 10 0 0 1 10 10h-4a6 6 0 1 0-6 6v4A10 10 0 0 1 12 2zm0 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm5 6l5 5-2 2-5-5z',
   cuts: 'M1 21L20 1l2 2L4 23zM3 5l2-2 17 16-2 3zM11 0h2v24h-2z',
   dragon: 'M2 20c4 2 9 1 10-3s-5-4-4-9c1-4 6-6 10-5l4-2-1 4 2 3-5 1-2 2c-2-1-4 0-4 2 1 3 5 3 4 8-2 5-10 5-14 0zM17 5a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
-  moon: 'M15 1a11 11 0 1 0 8 15A9 9 0 0 1 15 1z',
   paper: 'M6 1h12v22l-6-4-6 4zm3 4v2h6V5zm2 4v7h2V9z',
   mirror: 'M12 1a8 8 0 0 1 2 16v3h2v3H8v-3h2v-3A8 8 0 0 1 12 1zm0 3a5 5 0 0 0-5 5h2a3 3 0 0 1 3-3z',
   thorn: 'M12 0l2 6 6-3-3 6 7 3-7 3 3 6-6-3-2 6-2-6-6 3 3-6-7-3 7-3-3-6 6 3z',
@@ -153,6 +175,12 @@ const I = {
   skull: 'M12 1c6 0 10 4 10 9 0 4-2 6-4 7v5h-3v-3h-2v3h-2v-3H9v3H6v-5c-2-1-4-3-4-7 0-5 4-9 10-9zM8 9a2 2 0 1 0 0 5 2 2 0 0 0 0-5zm8 0a2 2 0 1 0 0 5 2 2 0 0 0 0-5z',
   coin: 'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22zM8 8v8h8V8z',
 };
+Object.assign(I, {
+  spin: 'M12 2a10 10 0 1 1-9 5.600l-2-1L7 3l1 7-2.600-1.300A7 7 0 1 0 12 5z', thrust: 'M1 21L16 6l-5-1L23 1l-4 12-1-5L3 23z', stomp: 'M9 1h6v8h4l-7 7-7-7h4zM1 18h5l2 3h8l2-3h5v3h-4l-2 3H7l-2-3H1z', orb: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z',
+  step: 'M12 11C8 8 9 2 12 1c3 1 4 7 0 10zM13 12c1-5 7-6 10-4-1 4-6 6-10 4zM12.500 13c5 0 8 5 6 8-4 0-7-4-6-8zM11.500 13c1 4-2 8-6 8-2-3 1-8 6-8zM11 12C7 14 2 12 1 8c3-2 9-1 10 4z',
+  sky: 'M2 6c4-5 10-5 14-2 3-1 6 1 6 4H4c-2 0-2-1-2-2zM11 10h2v7h4l-5 6-5-6h4zM4 11h2v5H4zM18 11h2v5h-2z', mark: 'M3 1l9 8 9-8 2 2-8 9 8 9-2 2-9-8-9 8-2-2 8-9-8-9z', rush: 'M1 5l10 7L1 19l3-7zM8 5l10 7-10 7 3-7zM16 5l7 7-7 7 2-7z',
+  petals: 'M12 0c2 4 2 6 0 9-2-3-2-5 0-9zM12 15c2 3 2 5 0 9-2-4-2-6 0-9zM0 12c4-2 6-2 9 0-3 2-5 2-9 0zM15 12c3-2 5-2 9 0-4 2-6 2-9 0zM4 4c4 1 5 3 6 6-3-1-5-2-6-6zM20 4c-1 4-3 5-6 6 1-3 2-5 6-6zM4 20c1-4 3-5 6-6-1 3-2 5-6 6zM20 20c-4-1-5-3-6-6 3 1 5 2 6 6z',
+  unbroken: 'M12 22C4 16 1 12 1 8c0-6 8-8 11-2 3-6 11-4 11 2 0 4-3 8-11 14zM13 7l-5 7h3l-1 5 6-8h-3z', shadow: I.clone, walker: I.wind, weak: I.skull, tempo: I.rhythm, stone: I.iron, thief: I.lure });
 Object.assign(I, { sandals: I.swift, drum: I.rhythm, tornado: I.wind, heaven: I.storm, nine: I.foxes, rainfall: I.star, winter: I.frost, legion: I.clone });
 export const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${I[id] || I.slash}"/></svg>`;
-export const TINT = { fire: '#ff6a2b', wind: '#7fe0c4', storm: '#ffd93b', foxes: '#58b6ff', star: '#cdd6e4', frost: '#8fdcff', clone: '#9a86c9', iron: '#d8a25a', swift: '#9ad66b', keen: '#ff5a5a', rhythm: '#f0a0c8', lure: '#6fe39b', tornado: '#ff8b2b', heaven: '#ffe14d', nine: '#4da3ff', rainfall: '#ffffff', winter: '#bfeaff', legion: '#b79cff', cuts: '#ffffff', dragon: '#4fd0b0', moon: '#ff3346' };
+export const TINT = { fire: '#ff6a2b', wind: '#7fe0c4', storm: '#ffd93b', foxes: '#58b6ff', star: '#cdd6e4', frost: '#8fdcff', clone: '#9a86c9', iron: '#d8a25a', swift: '#9ad66b', keen: '#ff5a5a', rhythm: '#f0a0c8', lure: '#6fe39b', tornado: '#ff8b2b', heaven: '#ffe14d', nine: '#4da3ff', rainfall: '#ffffff', winter: '#bfeaff', legion: '#b79cff' };

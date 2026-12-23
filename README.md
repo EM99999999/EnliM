@@ -6,7 +6,7 @@ Play locally: `npm start`, then open http://localhost:8080. There is no build st
 
 | File | What it holds |
 |---|---|
-| `www/js/data.js` | All content and balance: stages, difficulties, swords, items, powers, bosses. Start here to tune the game |
+| `www/js/data.js` | All content and balance: samurai, stages, difficulties, swords, items, powers, bosses. Start here to tune the game |
 | `www/js/game.js` | Combat rules, waves, boss behaviour, drawing |
 | `www/js/actors.js` | Samurai, soldiers and demons: sculpting, skeleton, animation, materials |
 | `www/models/` | Textured characters and scenery, made by the two tools below |
@@ -19,7 +19,18 @@ Play locally: `npm start`, then open http://localhost:8080. There is no build st
 | `www/js/ui.js` | Menus, input, saved progress |
 | `www/js/audio.js` | Sound and music, made in code |
 
-Controls: drag or WASD to move, hold the red button or Space to slash, Shift for the tool, R for the ultimate, P to pause.
+| Samurai | Role | Passive | Skill | Ultimate |
+|---|---|---|---|---|
+| Ren | Fighter | Unbroken | Crimson Wheel | Thousand Cuts |
+| Hayate | Duelist | Wind Walker | Gale Thrust | Falling Sky |
+| Kage | Assassin | Weak Point | Living Shadow | Final Mark |
+| Tomoe | Dancer | Rising Rhythm | Blossom Step | Storm of Petals |
+| Daichi | Tank | Stone Skin | Mountain Breaker | Sleeping Dragon |
+| Kohana | Mage | Soul Thief | Soul Orb | Spirit Rush |
+
+You choose the samurai and the sword before every fight. To add one, add an entry to `HEROES` in `data.js` and its skill and ultimate to `useSkill` and `useUlt` in `game.js`.
+
+Controls: drag or WASD to move, hold the red button or Space to slash, Q for the samurai's skill, Shift for the tool, R for the ultimate (from level 6), P to pause.
 
 Not built yet: online co-op (hunts use computer allies), profiles, ads, shop and boxes, Android and iOS packages.
 

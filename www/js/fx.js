@@ -9,6 +9,8 @@ float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
 float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
 `;
 const canvas = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+// full-strength version of a colour, so light keeps its hue; whites stay white
+const _h = {}, vivid = (c, to) => { to.set(c).getHSL(_h, T.SRGBColorSpace); return _h.s > .2 && _h.l < .93 ? to.setHSL(_h.h, Math.min(1, _h.s * 1.25), Math.min(_h.l, .56), T.SRGBColorSpace) : to; };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 /* ---------- a crescent brush stroke that sweeps across and dries out ---------- */
@@ -21,14 +23,14 @@ const arcMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false
     float e = 1.-pow(1.-uP,2.2), head = e*1.25, tail = uP*uP*1.35-.3, x = vU.x; if (x > head) discard; float w = pow(sin(3.1416*clamp(x,0.,1.)), .6); float y = (vU.y-(1.-w))/max(w,.001); if (y < 0.) discard;
     float trail = smoothstep(tail, tail+.55, x), st = n2(vec2(x*5.+uS, vU.y*34.+uS))*.6 + n2(vec2(x*14.-uS, vU.y*70.))*.4;
     float edge = smoothstep(.84,.95,y)*(1.-smoothstep(.985,1.,y)), body = pow(y,2.6)*(.35+.65*st), tip = smoothstep(head-.16, head, x)*smoothstep(.45,1.,y);
-    float f = trail*(1.-smoothstep(.55,1.,uP)); vec3 c = uC*(body*1.5 + edge*3.4) + vec3(1.)*(edge*2.6 + tip*2.4); float a = clamp(body*.55+edge,0.,1.)*f; gl_FragColor = vec4(c*f, a*.55); }` });
+    float f = trail*(1.-smoothstep(.55,1.,uP)); float pale = min(uC.r, min(uC.g, uC.b)); vec3 c = uC*(body*mix(2.1,1.1,pale) + edge*mix(3.2,1.6,pale)) + vec3(1.)*(edge*.8 + tip*.9); float a = clamp(body*.55+edge,0.,1.)*f; gl_FragColor = vec4(c*f, a*.55); }` });
 /* ---------- a straight stroke for the perfect slash, aiming and warnings ---------- */
 const flat = new T.PlaneGeometry(1, 1); flat.rotateX(-Math.PI / 2);
 const lineMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
   uniforms: { uP: { value: 0 }, uC: { value: new T.Color('#fff') }, uS: { value: 0 } },
   vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader: NOISE + `uniform float uP,uS; uniform vec3 uC; varying vec2 vU; void main(){ float d=abs(vU.x-.5)*2., t=pow(sin(3.1416*clamp(vU.y,0.,1.)),.5), w=t*(1.-uP*uP)*.42; if (w<.004) discard; if (vU.y > uP*9.) discard;
-    float core=smoothstep(w*.5,w*.12,d), halo=exp(-d*d/(w*w+.002)*1.1)*t, st=n2(vec2(vU.x*30.+uS, vU.y*7.)); float f=1.-smoothstep(.5,1.,uP); vec3 c=(vec3(1.)*core*5. + uC*halo*(1.1+st))*f; gl_FragColor=vec4(c, clamp(core+halo*.35,0.,1.)*f*.6); }` });
+    float core=smoothstep(w*.5,w*.12,d), halo=exp(-d*d/(w*w+.002)*1.1)*t, st=n2(vec2(vU.x*30.+uS, vU.y*7.)); float f=1.-smoothstep(.5,1.,uP); float pale=min(uC.r,min(uC.g,uC.b)); vec3 c=(vec3(1.)*core*1.7 + uC*(core*1.4+halo*(1.1+st)*mix(1.7,.8,pale)))*f; gl_FragColor=vec4(c, clamp(core+halo*.35,0.,1.)*f*.6); }` });
 const zoneMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false,
   uniforms: { uP: { value: 0 }, uRect: { value: 0 }, uC: { value: new T.Color('#d3222a') }, uAsp: { value: 1 } },
   vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
@@ -81,10 +83,10 @@ export class FX {
   light(x, y, z, col, k = 30) { this.flash.position.set(x, y, z); this.flash.color.set(col); this.fl = Math.max(this.fl, k); }
   arc(x, z, ang, { arc = 2.4, r0 = .8, r1 = 3, col = '#fff', dir = 1, d = .24, y = 1, tilt = 0, vx = 0, vz = 0, delay = 0 } = {}) {
     const m = this.take(this.arcs), u = m.material.uniforms; m.visible = true; m.position.set(x, y, z); m.rotation.set(tilt, ang, tilt * .6, 'YXZ');
-    u.uA.value = arc; u.uR.value.set(r0, r1); u.uC.value.set(col); u.uDir.value = dir; u.uP.value = 0; u.uS.value = Math.random() * 50; m.userData = { t: -delay, d, vx, vz }; if (!vx) this.light(x + Math.sin(ang) * r1 * .5, 1.6, z + Math.cos(ang) * r1 * .5, col, 26); return m;
+    u.uA.value = arc; u.uR.value.set(r0, r1); vivid(col, u.uC.value); u.uDir.value = dir; u.uP.value = 0; u.uS.value = Math.random() * 50; m.userData = { t: -delay, d, vx, vz }; if (!vx) this.light(x + Math.sin(ang) * r1 * .5, 1.6, z + Math.cos(ang) * r1 * .5, col, 26); return m;
   }
   line(x, z, ang, len, w, { col = '#d3222a', d = .4, y = 1, delay = 0 } = {}) {
-    const m = this.take(this.lines), u = m.material.uniforms; m.visible = delay <= 0; m.position.set(x + Math.sin(ang) * len / 2, y, z + Math.cos(ang) * len / 2); m.rotation.set(0, ang, 0); m.scale.set(w, 1, len); u.uC.value.set(col); u.uP.value = 0; u.uS.value = Math.random() * 60; m.userData = { t: -delay, d }; if (delay > 0) m.visible = true; return m;
+    const m = this.take(this.lines), u = m.material.uniforms; m.visible = delay <= 0; m.position.set(x + Math.sin(ang) * len / 2, y, z + Math.cos(ang) * len / 2); m.rotation.set(0, ang, 0); m.scale.set(w, 1, len); vivid(col, u.uC.value); u.uP.value = 0; u.uS.value = Math.random() * 60; m.userData = { t: -delay, d }; if (delay > 0) m.visible = true; return m;
   }
   zone(x, z, o) {
     const m = this.zones.find(m => !m.visible); if (!m) return null; const u = m.material.uniforms, rect = o.len ? 1 : 0; m.visible = true; u.uRect.value = rect; u.uP.value = 0; u.uAsp.value = rect ? o.len / o.w : 1; u.uC.value.set(o.col || '#d3222a');
