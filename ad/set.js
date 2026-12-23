@@ -45,11 +45,13 @@
   const post = (name, body) => fetch('/save?f=' + encodeURIComponent(name), { method: 'POST', body });
   // Gets a shot ready: the club is built, has been open for a while, and frame 0 is next.
   FILM.open = async (name, tall) => {
-    const S = FILM.shot = FILM.shots[name]; FILM.tall = tall; FILM.icons = !!S.icons; for (const t of D.TRACKS) t.bpm = FILM.bpm; const s = FILM.sim = FILM.build(S.club); FILM.at = -1; FILM.cut(); FILM.slow = S.slow || 1;
+    const S = FILM.shot = FILM.shots[name]; FILM.tall = tall; FILM.icons = !!S.icons; for (const t of D.TRACKS) t.bpm = FILM.bpm; const s = FILM.sim = FILM.build(S.club); FILM.at = -1; FILM.bare = false; FILM.cut(); FILM.slow = S.slow || 1;
     await Promise.all(['100px "Tilt Neon"', '700 100px "Saira Condensed"', '100px Yellowtail', '100px Monoton', '100px Limelight', '100px "Permanent Marker"'].map(f => document.fonts.load(f))); if (S.setup) S.setup(s, V); FILM.run(s, S.warm ?? 60, S.each); if (S.ready) S.ready(s, V);
      V.key = V.ikey = ''; for (const [, p] of V.people) V.folk.remove(p.g); V.people.clear(); V.bursts = []; V.cam.layers.set(0); if (FILM.icons) V.cam.layers.enable(1);
     for (let i = 0; i < 2; i++) { V.r.render = none; V.draw(s, 1 / 30); await document.fonts.ready; await wait(300); V.fonts++; } V.r.render = real; V.t = 28 + ((S.at || 0) - 1) / FILM.fps; if (S.dress) S.dress(s, V);
   };
+  // The club's sign over the wall can stay out of a picture that would only show a corner of it
+  { const sign = Style.sign.bind(Style); Style.sign = (...a) => { const g = sign(...a); g.visible = !FILM.bare; return g; }; }
   // One step of film time
   FILM.next = show => {
     const S = FILM.shot, s = FILM.sim, f = ++FILM.at, dt = 1 / FILM.fps * (typeof FILM.slow === 'function' ? FILM.slow(f) : FILM.slow);
