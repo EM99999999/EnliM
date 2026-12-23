@@ -1,6 +1,7 @@
 """Puts the film together: pictures + words + grain + music.
 python3 ad/finish.py <pictures of one format> <titles> <music.wav> <out.mp4> [small.mp4 small-width]
-python3 ad/finish.py <pictures> <titles> - <folder> stills 10,60,130    (single frames, to have a look)"""
+python3 ad/finish.py <pictures> <titles> - <folder> stills 10,60,130    (single frames, to have a look)
+Settings: CRF (lower = better and bigger), PRESET, PART (frames to export, for a test: 112-142)"""
 import json, os, subprocess, sys
 import cv2, numpy as np
 
@@ -21,7 +22,7 @@ def put(img, w, f):
     M = np.float32([[z, 0, x0 - X0], [0, z, y0 - Y0]]); warp = lambda a: cv2.warpAffine(a, M, (X1 - X0, Y1 - Y0), flags=cv2.INTER_LINEAR).reshape(Y1 - Y0, X1 - X0, -1)
     r = img[Y0:Y1, X0:X1].astype(np.float32) / 255; r *= 1 - .72 * warp(sh); g = warp(li) * hot * on; r = 1 - (1 - r) * np.clip(1 - g, 0, 1); k = .12 + .88 * on; a = warp(al) * k; r = r * (1 - a) + warp(fa) * k; img[Y0:Y1, X0:X1] = np.clip(r * 255 + .5, 0, 255).astype(np.uint8)
 rng = np.random.default_rng(3); tiles = []
-def grain(img, f, s=1.7):
+def grain(img, f, s=1.3):
     if not tiles:
         for _ in range(3): n = cv2.GaussianBlur(rng.standard_normal((H + 40, W + 40)).astype(np.float32), (0, 0), .55 * max(1, min(W, H) / 1080)); n *= s / n.std(); tiles.append((np.clip(np.round(n), 0, 9).astype(np.uint8), np.clip(np.round(-n), 0, 9).astype(np.uint8)))
     a, b = tiles[f % 3]; x, y = (f * 13) % 40, (f * 29) % 40; m = lambda t: cv2.merge([t[y:y + H, x:x + W]] * 3); return cv2.subtract(cv2.add(img, m(a)), m(b))
@@ -36,12 +37,12 @@ if rest and rest[0] == 'stills':
     os.makedirs(out, exist_ok=True)
     for f in map(int, rest[1].split(',')): cv2.imwrite(f'{out}/{f:04d}.png', frame(f))
     raise SystemExit
-CRF, PRE = os.environ.get('CRF', '17'), os.environ.get('PRESET', 'medium'); tag = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']; enc = lambda crf, level: ['-c:v', 'libx264', '-preset', PRE, '-crf', crf, '-profile:v', 'high', '-level', level, '-pix_fmt', 'yuv420p', '-g', '30', '-bf', '2', '-aq-mode', '3', *tag, '-c:a', 'aac', '-b:a', '256k', '-ar', '48000', '-movflags', '+faststart', '-t', str(LEN / 30)]
-conv = 'scale=out_color_matrix=bt709:out_range=tv'; cmd = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', '30', '-i', '-', '-i', music]
-if len(rest) == 2: sw = int(rest[1]); sh = round(sw * H / W); cmd += ['-filter_complex', f'[0:v]split[a][b];[a]{conv},format=yuv420p[v];[b]scale={sw}:{sh}:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p[s]', '-map', '[v]', '-map', '1:a', *enc(CRF, '5.1'), out, '-map', '[s]', '-map', '1:a', *enc(str(int(CRF) - 1), '4.2'), rest[0]]
-else: cmd += ['-vf', conv, '-map', '0:v', '-map', '1:a', *enc(CRF, '5.1'), out]
+A, Z = map(int, os.environ.get('PART', f'0-{LEN}').split('-')); CRF, PRE = os.environ.get('CRF', '20'), os.environ.get('PRESET', 'slow'); tag = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']; enc = lambda level, cap, crf=CRF: ['-c:v', 'libx264', '-preset', PRE, '-crf', crf, '-maxrate', f'{cap}M', '-bufsize', f'{cap * 2}M', '-profile:v', 'high', '-level', level, '-pix_fmt', 'yuv420p', '-g', '30', '-bf', '2', '-aq-mode', '3', *tag, '-c:a', 'aac', '-b:a', '256k', '-ar', '48000', '-movflags', '+faststart', '-t', str((Z - A) / 30)]
+EXACT = 'flags=lanczos+accurate_rnd+full_chroma_inp'; conv = f'scale=out_color_matrix=bt709:out_range=tv:{EXACT}'; cmd = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', '30', '-i', '-', '-ss', str(A / 30), '-i', music]
+if len(rest) == 2: sw = int(rest[1]); sh = round(sw * H / W); cmd += ['-filter_complex', f'[0:v]split[a][b];[a]{conv},format=yuv420p[v];[b]scale={sw}:{sh}:out_color_matrix=bt709:out_range=tv:{EXACT},format=yuv420p[s]', '-map', '[v]', '-map', '1:a', *enc('5.1', 60), out, '-map', '[s]', '-map', '1:a', *enc('4.2', 14, str(int(CRF) - 1)), rest[0]]
+else: cmd += ['-vf', conv, '-map', '0:v', '-map', '1:a', *enc('5.1', 60), out]
 pipe = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-for f in range(LEN):
+for f in range(A, Z):
     pipe.stdin.write(frame(f).tobytes())
     if f % 100 == 99: print(f + 1, 'of', LEN, flush=True)
 pipe.stdin.close(); raise SystemExit(pipe.wait())
