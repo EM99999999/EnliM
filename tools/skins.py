@@ -122,9 +122,61 @@ def nine(s):
     d, t = s.near([[.075, 1.0, .85], [.135, 1.022, .78]], 0); s.mix([.05, .05, .12], ss(.040, .030, d)); s.mix([.35, .95, 1.], ss(.026, .018, d)); s.glow = np.maximum(s.glow * (d > .04), ss(.028, .018, d)); s.mix([.05, .05, .08], ss(.04, .028, np.hypot(np.hypot(s.x, s.y - .905), s.z - .955)))
 def nine_shape(p):  # a longer neck held high, taller legs. The old tail is cut off later: nine new ones grow there
     y0 = p[:, 1].min(); p[:, 1] -= y0; k = ss(.38, .62, p[:, 2]); p[:, 1] += .16 * k; p[:, 1] = np.where(p[:, 1] < .5, p[:, 1] * 1.16, p[:, 1] + .08); p = grow(p, [0, 1.2, .72], [1.08, 1.08, 1.04], ss(.55, .7, p[:, 2]) * ss(.95, 1.1, p[:, 1])); return p
+# --- the spiders: black and violet shells, red light in the cracks. The game turns the red to other colours
+VIO = np.array([.115, .075, .19])
+def shell(s, base, lo, hi, gloss=.38):  # keeps the light and dark of the statue, takes its colour away
+    q = np.clip((s.l - np.percentile(s.l, 4)) / (np.percentile(s.l, 96) - np.percentile(s.l, 4) + 1e-6), 0, 1); s.c = np.asarray(base)[None] * (lo + (hi - lo) * q)[:, None]; s.rough[:] = gloss; s.metal[:] = 0; return q
+def tara(s):  # the small ones: joints and tips red, eyes that shine, a mark on the back
+    q = shell(s, VIO, .75, 1.75, .42); leg = ss(.34, .46, np.abs(s.x)); band = np.clip((s.r - s.b) * 3.2, 0, 1); s.mix(np.array(RED) * .9, leg * band * .85); s.mix([.55, .03, .05], ss(.16, .02, s.y) * .9); back = (s.y > .62) & (s.z < -.05)
+    hyp = np.hypot(s.x, (s.z + .42) * .8); m = np.maximum(ss(.10, .075, np.abs(np.abs(s.x) - .16 - .10 * np.sin(s.z * 9))) * ss(.40, .34, hyp), ss(.055, .035, np.abs(s.x)) * ss(.5, .4, hyp)) * back * ss(.3, .7, s.ny); s.mix(RED, m * .95); s.glow = np.maximum(s.glow, m * .55)
+    for *ey, R in ([.062, .685, .50, .052], [.142, .655, .40, .042], [.085, .765, .34, .036]): d = np.sqrt((np.abs(s.x) - ey[0]) ** 2 + (s.y - ey[1]) ** 2 + ((s.z - ey[2]) * .7) ** 2); s.mix([.05, .01, .03], ss(R * 1.5, R * 1.1, d)); s.mix([1., .12, .08], ss(R, R * .75, d)); s.glow = np.maximum(s.glow, ss(R * 1.05, R * .75, d))
+def tara_shape(p):
+    y0 = p[:, 1].min(); p[:, 1] -= y0; return grow(p, [0, .82, -.42], [1.12, 1.12, 1.1], ss(-.06, -.2, p[:, 2]) * ss(.5, .62, p[:, 1]) * ss(.45, .36, np.abs(p[:, 0])))
+def widow(s):  # the queen: a round black body full of glowing cracks, red joints and claws
+    q = shell(s, VIO * .62, .7, 2.0, .3); ball = np.hypot(np.hypot(s.x, s.y - 1.42), s.z + .16); on = ss(.56, .53, ball) * (s.y > 1.0); s.c = np.where(on[:, None] > .5, np.array([.052, .032, .085]) * (.8 + .75 * ss(1.0, 1.9, s.y + .2 * s.nz))[:, None], s.c)
+    s.x += (s.noise(9, 3) - .5) * .05; s.y += (s.noise(9, 7) - .5) * .05; d1, _ = s.cells(3.1, 4); d2, i2 = s.cells(7.2, 9); w = ss(.35, .7, s.noise(2.4, 5)); k = np.maximum(ss(.075, .02, d1) * (.35 + .65 * w), ss(.07, .015, d2) * ss(.55, .75, s.noise(3.3, 8)) * .8) * on; s.mix([.24, .015, .03], ss(.20, .03, d1) * on * .75); s.mix([1., .10, .06], k); s.mix([1., .55, .30], ss(.6, 1., k) * .5); s.glow = np.maximum(s.glow, k)
+    red = np.clip((s.r - np.maximum(s.gr, s.b)) * 2.6, 0, 1) * (1 - on); s.mix([.95, .06, .05], red); s.glow = np.maximum(s.glow, red * .8); tip = ss(.34, .02, s.y) * (1 - on); s.mix([.72, .035, .05], tip * .85); s.glow = np.maximum(s.glow, tip * .25); top = ss(.82, 1.0, s.y) * ss(.34, .5, np.abs(s.x)) * (1 - on); s.mix([.75, .04, .05], top * .55); s.glow = np.maximum(s.glow, top * .3)
+def widow_shape(p):  # the body comes down behind the head, the legs reach out
+    y0 = p[:, 1].min(); p[:, 1] -= y0; b = np.linalg.norm(p - np.array([0, 1.42, -.16]), axis=1); on = (b < .53) & (p[:, 1] > .96); q = p.copy(); q[on] = (p[on] - [0, 1.42, -.16]) * [1.12, 1.02, 1.2] + [0, 1.14, -.60]; f = ss(.18, .75, np.hypot(p[:, 0], p[:, 2])) * (~on); q[:, 0] *= 1 + .30 * f; q[:, 2] *= 1 + .26 * f; q[:, 1] = np.where(on, q[:, 1], q[:, 1] * .92); return q
+def brood(s):  # the armoured one
+    r = np.clip((s.r - np.maximum(s.gr, s.b)) * 3.4, 0, 1); shell(s, VIO * 1.1, .55, 2.1, .4); s.mix([1., .09, .07], r); s.glow = r * .95
+    for ey in ([.045, .57, .60], [.10, .60, .56], [.05, .64, .56], [.14, .55, .57]): d = np.sqrt((np.abs(s.x) - ey[0]) ** 2 + (s.y - ey[1]) ** 2 + (s.z - ey[2]) ** 2); s.mix([1., .25, .12], ss(.034, .02, d)); s.glow = np.maximum(s.glow, ss(.036, .02, d))
+def jump(s):  # the fat one: violet stripes, big eyes
+    q = shell(s, VIO * 1.05, .6, 1.6, .45); w = ss(.30, .62, s.l) * (s.y > .15); s.mix([.62, .10, .95], w * .9); s.glow = w * .22; s.mix([.5, .03, .1], ss(.2, .04, s.y) * .8)
+    for ey, R in (([.085, 1.0, .60], .088), ([.24, 1.02, .50], .055)): d = np.sqrt((np.abs(s.x) - ey[0]) ** 2 + (s.y - ey[1]) ** 2 + ((s.z - ey[2]) * .6) ** 2); s.mix([.03, .01, .04], ss(R * 1.35, R * 1.1, d)); s.mix([1., .14, .08], ss(R, R * .8, d)); s.mix([1., .75, .4], ss(R * .5, R * .3, d)); s.glow = np.maximum(s.glow * (d > R * 1.2), ss(R * 1.02, R * .8, d))
+def sac(s):  # the egg: white silk with violet shade in the hollows
+    q = np.clip((s.l - np.percentile(s.l, 5)) / (np.percentile(s.l, 95) - np.percentile(s.l, 5)), 0, 1); tan = np.clip((s.r - s.b) * 2.4 * (s.l > .28), 0, 1); s.c = np.array([.80, .76, .92])[None] * (.42 + .3 * ss(.3, 1.6, s.y))[:, None]; s.mix([.98, .97, 1.], tan); s.shade(.66 + .34 * ss(.2, .9, s.y)); s.mix([.62, .34, .95], ss(.45, .9, s.noise(4, 3)) * (1 - tan) * .55); s.glow = (1 - tan) * .20; s.rough[:] = .62; s.metal[:] = 0
+# --- the frozen clan: every metal turns to ice
+def ramp(s, q, *stops):  # colours along q from 0 to 1
+    q = np.clip(q, 0, 1) * (len(stops) - 1); i = np.minimum(q.astype(int), len(stops) - 2); f = (q - i)[:, None]; S = np.asarray(stops, float); s.c = S[i] * (1 - f) + S[i + 1] * f; return s
+def level(s, a=3, b=97): lo, hi = np.percentile(s.l, a), np.percentile(s.l, b); return np.clip((s.l - lo) / (hi - lo + 1e-6), 0, 1)
+def frost(s, y0, y1, f=7, k=.8):  # snow that has settled on everything that faces up, and rime near the ground
+    n = s.noise(f, 2) * .6 + s.noise(f * 2.3, 5) * .4; up = ss(.55, .85, s.ny + (n - .5) * .8); low = ss(y1, y0, s.y + (n - .5) * .5); w = np.maximum(up, low) * k; s.mix([.90, .95, 1.], w); s.rough = np.where(w > .3, .75, s.rough); return w
+ICE = [[.035, .075, .19], [.10, .24, .52], [.34, .62, .92], [.86, .95, 1.]]
+def dots(s, pts, r, c=[.45, .95, 1.], z=1., glow=1):  # eyes that burn, on both sides
+    for x, y, zz in pts: d = np.sqrt((np.abs(s.x) - x) ** 2 + (s.y - y) ** 2 + ((s.z - zz) * z) ** 2); s.mix([.02, .03, .07], ss(r * 1.7, r * 1.2, d)); s.mix(c, ss(r, r * .7, d)); s.glow = np.maximum(s.glow * (d > r * 1.5), ss(r * 1.05, r * .7, d) * glow)
+def isam(s):
+    red = np.clip((s.r - s.b) * 2.2, 0, 1); gold = (s.r > .5) & (s.gr > .42) & (s.b < s.gr * .75) & (s.y > 1.6); skin = (s.r > .55) & (s.gr > .42) & (s.b > .3); d, i = s.cells(5.5, 3); q = .16 + red * (.34 + .28 * i + .5 * (s.l - .2)) + .10 * s.ny + .12 * ss(.05, .0, d); ramp(s, q, *ICE); s.mix([.55, .74, .92], skin * .9); s.mix([.75, .95, 1.], gold * 1.); s.glow = gold * .55; s.metal[:] = red * .25; s.rough[:] = .42; frost(s, -.1, .35, 9, .75); dots(s, [[.043, 1.672, .16]], .026, z=.5)
+def isam_shape(p): p[:, 1] -= p[:, 1].min(); return p
+def iknight(s):
+    red = (s.r > .45) & (s.gr < .3) & (s.b < .35); blue = np.clip((s.b - s.r) * 2.2, 0, 1); q = level(s); ramp(s, .12 + q * .74 - blue * .10 + s.ny * .08, *ICE); s.mix([.93, .97, 1.], red * (.55 + .45 * q)); s.glow = red * .22; s.metal[:] = .35 * (~red); s.rough[:] = .36; frost(s, -.1, .3, 8, .7); dots(s, [[.055, 1.515, .02]], .034, z=.45)
+def iknight_shape(p): p[:, 1] -= p[:, 1].min(); p[:, 2] += .2; return p
+def igolem(s):
+    moss = np.clip((s.gr - np.maximum(s.r, s.b)) * 7, 0, 1); run = np.clip((np.minimum(s.gr, s.b) - s.r) * 3.2 - .25, 0, 1); q = level(s, 3, 92); ramp(s, .12 + q * .70 + s.ny * .09, *ICE); s.mix([.94, .98, 1.], moss * .95); s.rough[:] = .34; s.metal[:] = 0; frost(s, -.2, .3, 6, .85); s.mix([.55, .97, 1.], run); s.glow = run * 1.
+def gasha(s):  # the ice warrior: steel gone blue, a cloak of frost, a star on the shield
+    red = np.clip((s.r - np.maximum(s.gr, s.b)) * 5 - .15, 0, 1) * (s.l < .42); bone = np.clip((np.minimum(s.r, s.gr) - s.b) * 5 - .3, 0, 1) * (s.l > .28); eye = np.clip((s.b - s.r) * 2.6 - .3, 0, 1) * (s.y > 1.6); q = level(s, 2, 97); ramp(s, .10 + q * .72 + s.ny * .06, *ICE); s.metal[:] = .72; s.rough[:] = .30
+    s.mix([.70, .84, .95], bone * .85); s.metal *= 1 - bone; cloth = np.array([.045, .13, .40])[None] * (.65 + .8 * q)[:, None]; k = red[:, None]; s.c = s.c * (1 - k) + cloth * k; s.metal *= 1 - red; s.rough = np.where(red > .4, .86, s.rough); n = s.noise(7, 4); s.mix([.80, .92, 1.], red * ss(.95, .25, s.y + (n - .5) * .5) * .8); frost(s, -.2, .22, 9, .45)
+    c, nn, R, u, v = shield_of(s); a, b = s.sp @ u, s.sp @ v; r = np.hypot(a, b) / R; on = s.on * (np.abs(s.sp @ nn) < .14) * (r < 1.06); th = np.arctan2(a, b); w = np.abs(((th / (np.pi / 4)) % 1) - .5) * 2; star = ss(.0, .05, .86 * (w ** 1.9) + .20 - r) * ss(.0, .02, r); thin = np.abs(((th / (np.pi / 4) + .5) % 1) - .5) * 2; s.mix([.045, .085, .20], on); s.mix([.09, .19, .42], on * ss(.35, .8, s.noise(16, 2)) * .6); s.mix([.62, .84, 1.], on * star); s.mix([.93, .98, 1.], on * ss(.03, .0, np.abs(r - .20)) * 1.); s.mix([.55, .72, .90], on * np.maximum(ss(.86, .90, r), ss(.2, .15, r))); s.glow = np.maximum(s.glow, on * star * .55 * ss(.86, .8, r)); s.metal = np.where(on > .5, .5, s.metal); s.rough = np.where(on > .5, .4, s.rough); s.mix([.5, .97, 1.], eye); s.glow = np.maximum(s.glow, eye)
+SH = [np.array([.50, 1.03, .17]), np.array([.83, .34, .42])]
+def shield_mask(p): n = SH[1] / np.linalg.norm(SH[1]); d = p - SH[0]; h = d @ n; r = np.linalg.norm(d - h[:, None] * n, axis=1); return (np.abs(h) < .085) & (r < .36) & (p[:, 0] > .30), n
+def shield_of(s): n = SH[1] / np.linalg.norm(SH[1]); u = np.cross([0, 1, 0], n); u /= np.linalg.norm(u); v = np.cross(n, u); P = np.stack([s.x, s.y, s.z], 1); s.sp = P - SH[0]; m, _ = shield_mask(P); s.on = m.astype(float); return SH[0], n, .33, u, v
+def gasha_shape(p):  # a bigger shield, wider shoulders
+    p[:, 1] -= p[:, 1].min(); m, n = shield_mask(p); q = p.copy(); d = p[m] - SH[0]; h = (d @ n)[:, None] * n; q[m] = SH[0] + (d - h) * 1.42 + h * 1.2 + n * .03 + [0, .02, 0]; return q
 # name: [statue, paint, new shape]
 RECIPES = {
   'kit': ['kit-fox', kit, kit_shape], 'nine': ['swift-fox', nine, nine_shape],
+  'tara': ['brown-tarantula', tara, tara_shape], 'widow': ['black-widow-spider', widow, widow_shape], 'brood': ['giant-spider-monster', brood], 'jump': ['jumping-spider', jump], 'sac': ['alien-egg-pod', sac],
+  'isam': ['low-poly-samurai', isam, isam_shape], 'iknight': ['stylized-knight-character', iknight, iknight_shape], 'igolem': ['stone-golem', igolem], 'gasha': ['armored-skeleton-knight', gasha, gasha_shape],
 }
 if __name__ == '__main__':
     D = sys.argv[1]

@@ -1,7 +1,7 @@
 // The enemies: what each one is made of, how it moves and what it does. Their numbers are in data.js.
 import * as T from 'three';
 import { Cast, Crowd, at, withDetail, weapon, MODELS, G, mir } from './actors.js';
-import { foxfire } from './spells.js';
+import { foxfire, eyes } from './spells.js';
 import * as D from './data.js';
 
 const _q = new T.Quaternion(), _q2 = new T.Quaternion(), _e = new T.Euler(), _v = new T.Vector3(), TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), ease = k => 1 - (1 - k) ** 3;
@@ -31,6 +31,24 @@ export const LOOKS = {
   nine: { m: [['nine', { gait: [.5, .52, 0, 1], tone: [0, 1.25, .95, 1], lit: 3.4, hi: true }], tail(9, [0, .8, -.5], .86, { tone: [BLUE, 1.15, 1.12, 1], lit: 1.5, hi: true })], move: 'hop', max: 5, fan: 1.18 },
   threetail: { m: [['kit', { ...paws, tone: [0, 1.1, 1.05, 1], lit: 1, hi: true, tail: 0 }], tail(3, [0, .66, -.42], .95, { tone: [BLUE, 1.15, 1.1, 1] })], move: 'hop', max: 24, fan: .55 },
 };
+/* ---------- spiders ---------- */
+const legs = (x, k = 9) => ({ gait: [x, 0, k, 2] }), HOT = '#ff2a14', EYE = [.4, 0, 5], BONE = [.42, 0, .06];
+// the queen's head: a dark horned mask with burning eyes, and the orb she carries
+const queenly = () => [
+  [G.ball(.235, 14, 11), '#2c1e42', [.4, .1, 0], null, [0, .9, .42], [.25, 0, 0], [1.05, .9, 1.15], 0, 0, '#46345e'], [G.ball(.14, 12, 9), '#1c1228', [.4, .1, 0], null, [0, .77, .57], , [1.15, .7, .95]], [G.horn(.36, .075, .7, 7), '#8d7a92', BONE, null, [0, 1.05, .40], [-.55, 0, 0], , 0, 0, '#f0e0d8'],
+  ...mir(s => [[G.horn(.52, .085, 1, 8), '#8d7a92', BONE, null, [.14 * s, 1, .40], [-.25, 0, -.7 * s], , 0, 0, '#f6e8e0'], [G.horn(.28, .05, .8, 6), '#8d7a92', BONE, null, [.2 * s, .88, .38], [-.1, 0, -1.25 * s], , 0, 0, '#f6e8e0'], [G.horn(.3, .065, .5, 6), '#150c20', [.4, .1, 0], null, [.02 * s, .95, .66], [-.3, 0, -1.2 * s], [1, 1, .8]], [G.ball(.028, 8, 6), '#ff5a1a', EYE, null, [.06 * s, 1.01, .62]],
+    [G.horn(.38, .062, 1.5, 7), '#e8d6cc', BONE, null, [.15 * s, .77, .60], [2.55, 0, .75 * s]], [G.horn(.2, .04, 1.2, 5), '#e8d6cc', BONE, null, [.07 * s, .72, .66], [2.7, 0, .35 * s]], [G.horn(.2, .012, 1, 4), HOT, [.4, 0, 3], null, [.05 * s, 1.02, .55], [-.8, 0, -.5 * s]], [G.ball(.034, 8, 6), '#ffe08a', [.4, 0, 6], null, [.115 * s, .885, .675], [0, 0, .5 * s], [1.6, .6, .6]]]), ...eyes('#ff3a0a', .115, .885, .635, .072),
+  [G.ball(.15, 14, 10), '#ff2a7a', [.2, 0, 1.1], null, [0, .34, .86]], [G.ball(.085, 10, 8), '#ffd0e4', [.4, 0, 3], null, [0, .37, .9]], [G.ring(.185, .008, 6.28, 20), '#ff8ac0', [.4, 0, 2], null, [0, .34, .86], [1.2, .3, 0]],
+];
+Object.assign(LOOKS, {
+  spiderling: { m: [['tara', { ...legs(.24), tone: [0, .8, 1.05, 1], lit: 2 }]], move: 'crawl' },
+  redspider: { m: [['tara', { ...legs(.24), tone: [0, 1.35, 1.9, 1], tint: '#ff5a50', lit: 1.8 }]], move: 'crawl' },
+  spitter: { m: [['tara', { ...legs(.24), tone: [.95, 1.1, 1.9, 1], tint: '#a6e070', lit: 1.8 }]], move: 'crawl' },
+  brute: { m: [['jump', { ...legs(.42, 8), tone: [0, 1.15, 1.25, 1], lit: 2.4 }]], move: 'crawl', max: 60 },
+  egg: { m: [['sac', { lit: 1.4 }]], move: 'sit', max: 60 },
+  broodmother: { m: [['brood', { ...legs(.36, 8.4), tone: [0, 1.15, 1.35, 1], lit: 2.4, hi: true }]], move: 'crawl', max: 24 },
+  queen: { m: [['widow', { ...legs(.5, 5), tone: [0, 1.1, 1.25, 1], lit: 3, hi: true }], { parts: () => withDetail(1, queenly) }], move: 'crawl', max: 5 },
+});
 const layer = (S, d, max) => {
   if (Array.isArray(d)) return new Crowd(S, null, max, { body: { name: d[0], ...d[1] } }); if (d.tails) { tails(); return new Crowd(S, null, max * d.tails, { body: d.o }); } if (d.parts) return new Crowd(S, d.parts(), max, { shadow: d.shadow !== false }); if (d.cast) return new Cast(S, d.hold?.() || null, max, d.cast); return null;
 };
@@ -50,6 +68,8 @@ export class Kind {
     if (m === 'float') return this.put(g, x, up + (L.y ?? .55) + Math.sin(T1 * 3 + e.ph) * .13, z, e.f, s * (t ? 1 + k * .22 + Math.sin(t * 40) * .04 : 1), T1 * 3 + e.ph, fl, 0, gone, t ? -.3 * k : .12 + hit * .3, Math.sin(T1 * 1.9 + e.ph) * .09);
     if (m === 'fly') return this.put(g, x, up + (L.y ?? 1) * (e.leap ? 1 - e.leap.dive * .75 : 1) + Math.sin(T1 * 3 + e.ph) * .16, z, e.f, s, T1 * (L.beat || 13) * (e.leap ? .3 : 1) + e.ph, fl, 0, gone, e.leap ? .45 : t ? -.4 * k : .12, Math.sin(T1 * 2.2 + e.ph) * .12);
     if (m === 'glide') return this.put(g, x, up + (L.y ?? .1) + Math.sin(T1 * 2.6 + e.ph) * .07, z, e.f + Math.sin(T1 * 2 + e.ph) * .07 - hit * .6, s, T1 * 2.4 + e.ph, fl, 0, gone, t ? -.2 * k : .13 + hit * .4, Math.sin(T1 * 1.7 + e.ph) * .045);
+    // on two legs, with a weapon or bare fists. one: only the right arm strikes
+    if (m === 'march') { const w = L.one ? 200 : 100, lift = t ? k ** .6 : e.sw > 0 ? Math.max(0, (e.sw / .42 - .62) / .38) : hit, busy = t > 0 || e.sw > 0 || e.lunge > 0, st = Math.sin(e.ph); return this.put(g, x, up + Math.abs(Math.cos(e.ph)) * .07 * s * (busy ? 0 : 1), z, e.f, s, busy ? w + Math.min(.99, lift) : e.leap ? w + .8 * (1 - e.leap.k) : e.ph, fl, 0, gone, e.leap ? .25 : t ? -.2 * k : e.sw > 0 ? .3 * (1 - lift) : .07 + hit * .12, busy ? 0 : st * (L.sway ?? .06)); }
     if (m === 'slide') return this.put(g, x, up, z, e.f + Math.sin(e.ph * .8) * .16, s, e.ph * .7 + T1 * 2, fl, 0, gone, e.leap ? .5 : t ? -.32 * k : hit * .55, Math.sin(e.ph * .8 + 1) * .05, 0, 0, 0, 0, t ? 1 + k * .12 : 1 - hit * .12);
     if (m === 'sit') { const q = e.life > 0 ? 1 - Math.min(1, e.life / 2) : 0; return this.put(g, x, up, z, e.f0 ??= Math.random() * 6, s * (1 + Math.sin(T1 * (4 + q * 26) + e.ph) * (.025 + q * .05)), 0, q > 0 && Math.sin(T1 * 30) > .3 ? .5 : fl, 0, gone, 0, Math.sin(T1 * (3 + q * 30) + e.ph) * (.02 + q * .08)); }
     // bodies with bones

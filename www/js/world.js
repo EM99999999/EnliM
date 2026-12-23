@@ -5,7 +5,7 @@ import { EXTRA } from './creatures.js';
 import { YARD, CAMP } from './yard.js';
 import { ARENA } from './data.js';
 import { groundMat, bakeMap, bakeGround, WHERE } from './ground.js';
-import { masonry, Flames, lotus } from './kit.js';
+import { masonry, Flames, lotus, web } from './kit.js';
 import { plan } from './maps.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), col = c => ({ value: new T.Color(c) }), _c = new T.Color(), _o = new T.Object3D();
@@ -14,7 +14,13 @@ const premul = { transparent: true, depthWrite: false, blending: T.CustomBlendin
 
 /* what a thing is made of. m: [model, options] layers. cut: a piece of cut stone. more: sculpted parts in the same place. fire: [height, size]. glow: [colour, height, reach]. solid: how wide it is for feet. shade: the dark under it */
 const both = x => [[x, 0], [-x, 0]];
+const WEB = ['#d9ceff', [.8, 0, .55]], net = (o, sd, p, r, s) => [web(o, sd), ...WEB, null, p, r, s];
 export const KIND = {
+  // the spider's cave
+  hex: { cut: 'hex', solid: 1.05, shade: 2, tall: 1 }, hexfire: { cut: 'hex', fire: [2.5, 1.7], solid: 1.05, shade: 2, tall: 1 }, door: { cut: 'door', glow: ['#a03cff', 1.4, 4.4], tall: 1, solids: [[1.75, .1, .85], [-1.75, .1, .85], [2.75, -.2, .8], [-2.75, -.2, .8], [0, -.4, 1.2]], shades: [[1.9, 0, 1.6], [-1.9, 0, 1.6]] },
+  gems: { m: [['gemrock', { tone: [.45, 1.35, 1.3, 0], glow: [1.5, .16, 1.55, .13], size: 1.25 }]], glow: ['#c83cff', .7, 4], solid: .7, shade: 1.4 }, idol: { cut: 'plinth', m: [['brood', { tone: [0, .35, 1.3, 1], tint: '#a596d8', rough: 1.6, lit: 1.3, up: .8, size: 1.5 }]], glow: ['#ff2a3c', 1.4, 2.6], solid: 1.35, shade: 2.4 },
+  eggs: { m: [['sac', { lit: .5 }]], solid: .55, shade: 1.1 }, deadwood: { m: [['dead', { tone: [0, .2, .62, 1], tint: '#a99be0' }]], tall: 1, solid: .5, shade: 1.4 },
+  web1: { more: () => [net({ n: 9, rings: 5, r: 1.35 }, 5, [0, 1.15, 0], [-.42, 0, 0])] }, web2: { more: () => [net({ n: 7, rings: 4, r: 1.7, half: 1 }, 8, [0, .06, 0], [-.55, 0, 0])] }, webfloor: { more: () => [net({ n: 10, rings: 6, r: 1.6, flat: true }, 11)], flat: 1 },
   torii: { m: [['torii', { tone: [0, 1.05, 1.05, 1] }]], tall: 1, solids: both(2.55).map(p => [...p, .55]), shades: both(2.55).map(p => [...p, 1.1]) },
   sakura: { m: [['dead', { tone: [0, .9, .34, 1], tint: '#c9a08c' }], ['blossom', { limb: .007, tint: '#ff9ad2', tone: [0, 1.12, 1.32, 1], glow: [.05, .012, .035, -1] }]], tall: 1, solid: .5, shade: 1.6 },
   maple: { m: [['dead', { tone: [0, .8, .3, 1] }], ['mapleleaf', { limb: .007, tint: '#e0301a', tone: [0, 1.1, .85, 1] }]], tall: 1, solid: .5, shade: 1.5 },
@@ -66,7 +72,7 @@ export class World {
     for (const k in lay.items) {
       const K = KIND[k], list = lay.items[k], many = Math.min(list.length, 340); if (!K) { console.warn('no such thing', k); continue; }
       const L1 = [...(K.m || []).map(([name, o]) => [new Crowd(S, null, many, { shadow: !K.flat, body: { name, ...o } }), o]), ...(K.cut ? [[new Crowd(S, null, many, { body: { name: masonry(`${K.cut}|${L.cut}|${L.cap || ''}`, K.cut, L.cut, L.cap), rough: 1 } }), {}]] : []), ...(K.more ? [[new Crowd(S, withDetail(.7, () => K.more(L)), many, { shadow: false }), {}]] : [])];
-      for (const [c, o] of L1) { c.wave = K.wave; c.still = !o.limb && !K.wave; c.size = K.m?.[0][1].size || 1; c.list = list; c.ph = []; c.tall = K.tall; w.crowds.push(c); }
+      for (const [c, o] of L1) { c.wave = K.wave; c.still = !o.limb && !K.wave; c.size = o.size || (K.cut ? 1 : K.m?.[0][1].size) || 1; c.up = o.up || 0; c.list = list; c.ph = []; c.tall = K.tall; w.crowds.push(c); }
       if (K.fire) for (const [x, z, s, , y = 0] of list) { const f = K.cold ? L.fire2 || L.fire : L.fire; w.fires.list.push([x, y + K.fire[0] * s, z, K.fire[1] * s, f[0], f[1]]); gl.push([[f[0], K.fire[0] + .5, 3.6], x, z, s, y]); } if (K.glow) for (const [x, z, s, , y = 0] of list) gl.push([K.glow, x, z, s, y]);
     }
     // a soft light around everything that burns
@@ -94,7 +100,7 @@ export class World {
   gather(f, span, camp) {
     const w = this, k = span.join() + camp; if (w.at && w.key === k && Math.abs(w.at.x - f.x) < 1.5 && Math.abs(w.at.z - f.z) < 1.5) return; w.key = k; w.at = { x: f.x, z: f.z }; w.campfire.visible = camp;
     const C = [...w.lay.courts].sort((a, b) => Math.hypot(a[0] - f.x, a[1] - f.z) - a[2] - Math.hypot(b[0] - f.x, b[1] - f.z) + b[2]), u = w.ground.material.userData.u.uC.value; for (let i = 0; i < 4; i++) C[i] ? u[i].set(...C[i]) : u[i].set(0, 0, -1, 0);
-    for (const c of w.crowds) { c.begin(); c.ph = []; const old = new Map((c.on || []).map((o, i) => [o, c.see[i]])); c.on = []; c.see = []; if (!c.camp || camp) for (const o of c.list) { const [x, z, s, r, y = 0] = o; if (c.far ? span[1] > 40 : Math.abs(x - f.x) < span[0] && z - f.z > -span[1] && z - f.z < span[2]) { c.add(x, y, z, r, s * c.size); c.ph.push(x * 1.7 + z); c.on.push(o); c.see.push(old.get(o) || 0); } } c.end(); }
+    for (const c of w.crowds) { c.begin(); c.ph = []; const old = new Map((c.on || []).map((o, i) => [o, c.see[i]])); c.on = []; c.see = []; if (!c.camp || camp) for (const o of c.list) { const [x, z, s, r, y = 0] = o; if (c.far ? span[1] > 40 : Math.abs(x - f.x) < span[0] && z - f.z > -span[1] && z - f.z < span[2]) { c.add(x, y + (c.up || 0) * s, z, r, s * c.size); c.ph.push(x * 1.7 + z); c.on.push(o); c.see.push(old.get(o) || 0); } } c.end(); }
   }
   dispose() { const w = this, S = this.S; w.crowds.forEach(c => c.dispose()); w.env?.dispose(); w.map.dispose(); for (const m of [w.ground, w.rain, w.back, w.grass, w.glow, w.campfire, w.shafts, w.fires.m]) if (m) { S.remove(m); m.traverse(o => { o.geometry?.dispose(); if (o.material) { if (o.material.map !== this.gt && !Object.values(PAINT).includes(o.material.map)) o.material.map?.dispose(); o.material.dispose(); } }); m.dispose?.(); } }
 }

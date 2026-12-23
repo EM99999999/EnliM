@@ -11,6 +11,12 @@ export const tools = (g, b) => {
   return { p, a: Math.atan2(dx, dz), q: Math.hypot(dx, dz), F: rage ? .82 : 1, rage, S: g.sp, Z: o => g.zone({ d: b.dmg, b: 1, ...o }), free: o => g.zone({ d: b.dmg, ...o }), at: (t, fn) => g.later.push([t, () => { if (b.hp > 0 && b.s !== 'stun' && g.state === 'play') fn(); }]), lead: k => [p.x + p.vx * k, p.z + p.vz * k] };
 };
 const dash = (g, b, c, L, o = {}) => { b.act = () => { b.dash = { a: b.f, L, v: o.v || 36, d: 0, ...o }; g.sfx('dash'); }; b.al = L / (o.v || 36) + (o.rest ?? .15); c.Z({ x: b.x, z: b.z, ang: b.f, len: L, w: b.r * (o.w || 1.8), dl: b.tl }); };
+// the same move several times in a row: returns how many are already done
+const again = (b, name, n) => { const left = b.chain > 0 ? b.chain : n; b.chain = left - 1; b.next = b.chain ? name : null; return n - left; };
+// jumps to a place and does something where it lands
+const leap = (g, b, c, x, z, T, h, end) => { b.act = () => { b.jump = { x0: b.x, z0: b.z, x, z, t: 0, T, h, end }; g.sfx('dash'); }; b.al = T + .15; };
+// little ones come out of the ground around the boss
+const kids = (g, b, k, n, r = 3.2) => { for (let i = 0; i < n && g.foes.length < 26; i++) { const a = i / n * TAU + rnd(-.2, .2), x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r, e = g.spawn(k, x, z); if (e) { e.kx = Math.sin(a) * 7; e.kz = Math.cos(a) * 7; } g.fx.burst(x, .3, z, 6, g.stage.look.fire[0], 5, .24, 4); } g.blast(b.x, b.z, g.stage.uses.shot[0], r + 1.4); g.sfx('roar'); };
 export const ACTS = {
   fox: {
     // nine tails strike in two beats: first every other lane, then the lanes between
@@ -20,20 +26,36 @@ export const ACTS = {
     swarm(g, b, c) { const n = c.rage ? 11 : 7; b.tl = .5; b.al = .9; b.pose = 'howl'; for (let i = 0; i < n; i++) c.S.shoot(b.x, b.z, 0, 7.4, b.dmg * .62, 'spirit', { wait: .9 + i * .26, ring: b, ra: i / n * TAU, rr: 3.1, home: 1.75, t: 4.4, keep: 1 }); g.sfx('zap'); },
     tornado(g, b, c) { b.tl = .8 * c.F; b.al = .8; b.pose = 'spin'; b.act = () => { for (let i = 0; i < (c.rage ? 2 : 1); i++) { const a = c.a + (i ? 2.4 : 0); c.S.wind(b.x + Math.sin(a) * 2, b.z + Math.cos(a) * 2, { v: 3.7 + i * .5, d: 7, s: 1.15, dmg: b.dmg * .8 }); } g.sfx('evolve'); }; },
     // angry
-    spiritdash(g, b, c) { b.tl = .75; b.pose = 'low'; b.chain ??= 3; dash(g, b, c, c.q + 5, { trail: 'foxfire', burn: 1, v: 40, rest: .05 }); },
+    spiritdash(g, b, c) { b.tl = again(b, 'spiritdash', 3) ? .42 : .75; b.pose = 'low'; dash(g, b, c, c.q + 5, { trail: 'foxfire', burn: 1, v: 40, rest: .05 }); },
     storm(g, b, c) { b.tl = 1; b.al = .9; b.pose = 'spin'; c.Z({ x: b.x, z: b.z, r: 5.8, dl: b.tl, fn: () => { g.blast(b.x, b.z, 'fire', 5.8); g.shake = .8; } }); b.act = () => { const o = Math.random() * 6; for (let i = 0; i < 4; i++) c.S.wind(b.x, b.z, { a: o + i * TAU / 4, turn: .85, v: 5.2, d: 4.2, s: .95, dmg: b.dmg * .8 }); g.sfx('evolve'); }; },
+  },
+  spider: {
+    // nets come down around you and stay as webs. Whoever stands under one is stuck
+    webs(g, b, c) { const n = c.rage ? 8 : 6, r = 1.95; b.tl = .7 * c.F; b.al = .5; b.pose = 'rear'; g.sfx('swing'); for (let i = 0; i < n; i++) { const dl = b.tl + .5 + i * .15, a = i * 2.4 + c.a, o = i ? rnd(2.2, 5.4) : 0, [px, pz] = c.lead(.45), x = i ? c.p.x + Math.sin(a) * o : px, z = i ? c.p.z + Math.cos(a) * o : pz; c.free({ x, z, r, dl, d: b.dmg * .5, on: () => g.trap(.9, 'Caught in the web'), fn: () => { c.S.field(x, z, r, 'web', 7); g.fx.burst(x, .3, z, 10, '#efe8ff', 6, .2, 3); if (i % 2 < 1) g.sfx('swing'); } }); c.S.fall(x, z, dl, 'net', 1.05); } },
+    // three volleys of poison that burst into pools
+    spit(g, b, c) { b.tl = .55 * c.F; b.al = 1; b.pose = 'spit'; b.track = 5; for (let j = 0; j < 3; j++) c.at(b.tl + j * .34, () => { const a = Math.atan2(c.p.x - b.x, c.p.z - b.z), q = Math.hypot(c.p.x - b.x, c.p.z - b.z), n = c.rage ? 5 : 3 + j % 2; b.f = a; for (let i = 0; i < n; i++) { const w = a + (i - (n - 1) / 2) * .3, v = 11; c.S.shoot(b.x + Math.sin(w) * 1.6, b.z + Math.cos(w) * 1.6, w, v, b.dmg * .7, 'acid', { big: 1.35, t: Math.max(.35, (q - 1.6 + rnd(-.8, 1.4)) / v), pop: s => { c.S.field(s.x, s.z, 1.5, 'acid', 4.2, { dmg: b.dmg }); g.blast(s.x, s.z, 'acid', 1.4, 1); } }); } g.sfx('swing'); }); },
+    brood(g, b, c) { b.tl = .85 * c.F; b.al = .7; b.pose = 'rear'; const R = 4.4; c.Z({ x: b.x, z: b.z, r: R, dl: b.tl, d: b.dmg * .8, fn: () => { g.blast(b.x, b.z, 'dust', R); c.S.round(b.x, b.z, 2.4, .8); } }); b.act = () => { kids(g, b, 'spiderling', c.rage ? 9 : 6); if (c.rage) kids(g, b, 'redspider', 3, 4.6); g.shake = .6; }; },
+    // she rears up and drives her fangs into the floor: it breaks open in all directions
+    bite(g, b, c) { b.tl = .9 * c.F; b.al = .8; b.pose = 'rear'; const o = Math.min(3, c.q), x = b.x + Math.sin(c.a) * o, z = b.z + Math.cos(c.a) * o, n = c.rage ? 8 : 6; c.Z({ x, z, r: 2.6, dl: b.tl, fn: () => { g.blast(x, z, 'acid', 2.6); c.S.round(x, z, 1.7, 1); g.shake = .9; } }); for (let i = 0; i < n; i++) { const a = c.a + i / n * TAU + (c.rage ? 0 : .26); c.Z({ x, z, ang: a, len: 10, w: 1.25, dl: b.tl + .34, fn: () => { c.S.row(x, z, a, 10, 1.05); if (!i) { g.sfx('boom'); g.shake = Math.max(g.shake, .6); } } }); } if (c.rage) c.at(b.tl + .3, () => { for (let i = 0; i < n; i++) { const a = c.a + (i + .5) / n * TAU; c.Z({ x, z, ang: a, len: 10, w: 1.25, dl: .62, fn: () => c.S.row(x, z, a, 10, 1.05) }); } }); },
+    // angry
+    pounce(g, b, c) { const i = again(b, 'pounce', 3), [x, z] = c.lead(.35); b.tl = i ? .4 : .7; b.pose = 'low'; const T = .5, R = 3.1; c.Z({ x, z, r: R, dl: b.tl + T, fn: () => { g.blast(x, z, 'acid', R); c.S.round(x, z, 2.2, 1); c.S.field(x, z, 2, 'web', 4); g.shake = .7; } }); leap(g, b, c, x, z, T, 4.6); },
+    // a ring of webs closes around you, with one way out. Then the middle bursts
+    prison(g, b, c) { const n = 9, R = 4.3, x = c.p.x, z = c.p.z, gap = Math.random() * n | 0; b.tl = .8; b.al = 1.5; b.pose = 'rear'; for (let i = 0; i < n; i++) { if (i === gap) continue; const a = i / n * TAU, X = x + Math.sin(a) * R, Z = z + Math.cos(a) * R, dl = b.tl + i * .03; c.S.fall(X, Z, dl, 'net', 1); c.free({ x: X, z: Z, r: 1.6, dl, d: b.dmg * .4, on: () => g.trap(.7, 'Caught in the web'), fn: () => c.S.field(X, Z, 1.9, 'web', 5) }); } c.at(b.tl + .1, () => { c.Z({ x, z, r: 4.1, dl: 1.5, fn: () => { g.blast(x, z, 'acid', 4.1); for (const r of [1, 2.2, 3.4]) c.S.round(x, z, r, 1.1); g.shake = 1; } }); }); },
   },
 };
 
 /* ---------- standing, walking, striking ---------- */
 const POSE = {
+  // on eight legs
+  crawler(g, b, v) { const { up, hit, w, st, T1 } = v, P = b.pose, rear = P === 'rear' ? up : 0, low = P === 'low' ? up : 0, spit = P === 'spit' ? Math.max(up * .6, v.act ? .6 + pulse(v.k * 3 % 1) * .4 : 0) : 0, bite = P === 'rear' && v.act ? pulse(v.k * 1.8) : 0, air = b.jump ? 1 : 0;
+    return { y: rear * .5 - low * .3 - st * .42 + Math.abs(Math.sin(b.step * 1.6)) * w * .06, f: b.f, rx: -rear * .62 + bite * .34 + low * .12 - spit * .2 + air * (-.3 + b.jump?.t * .7 || 0) + st * .06, rz: st * .14 + Math.sin(T1 * 1.2) * .012 + (rear > .5 ? Math.sin(T1 * 26) * .012 : 0), ph: b.step * 1.35 + (rear > .3 ? T1 * 9 : 0), sy: 1 - low * .22 - st * .16 }; },
   // on four legs
   beast(g, b, v) { const { up, hit, w, st, T1 } = v, P = b.pose, on = up > 0 || v.act, K = b.body, spin = P === 'spin' && on ? (b.whirl = (b.whirl || 0) + v.dt * (6 + up * 16)) : (b.whirl = 0), run = b.dash ? 1 : w; K.c[0].mesh.material.userData.gait.value.x = .5 * run; const low = P === 'low' ? up : 0, howl = P === 'howl' ? Math.max(up, v.act ? 1 : 0) : 0, fan = P === 'fan' ? Math.max(up, v.act ? 1 - v.k * .4 : 0) : 0;
     return { y: Math.abs(Math.sin(b.step)) * run * .22 - st * .22 - low * .12, f: b.f + spin, rx: (b.dash ? .1 : 0) + low * .16 - howl * .34 - (P === 'spin' ? up * .12 : 0) + hit * .1 + Math.sin(b.step + .6) * .045 * run + st * .1, rz: st * .16 + Math.sin(T1 * 1.4) * .012, ph: b.step, sy: 1 - low * .1 + howl * .05, tail: { lift: .15 + howl * .42 + fan * .55 - (b.dash ? .75 : 0) - st * .7, fan: 1.18 + fan * .3 + howl * .2 - (b.dash ? .7 : 0), n: 9 - (b.broke || 0), beat: 1 + fan * 2 } }; },
 };
 // kind: its look in foes.js. scale: how big. greet: what it does when it arrives
 export const BODY = {
-  fox: { kind: 'nine', stand: 'beast', scale: 3, tall: 5.4 },
+  fox: { kind: 'nine', stand: 'beast', scale: 3, tall: 5.4 }, spider: { kind: 'queen', stand: 'crawler', scale: 2.35, tall: 4.6, greet: 'rear', ghost: -.9 },
 };
 export class Body {
   constructor(g, id, d) { this.K = new Kind(g.scene, d.kind); this.c = this.K.c; this.d = d; this.pose = POSE[d.stand]; }

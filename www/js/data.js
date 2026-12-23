@@ -19,10 +19,11 @@ export const STAGES = [
     foes: { kit: [10, 0], redkit: [5, 30], wisp: [3, 60], greykit: [4, 80], bluekit: [3, 110], threetail: [1, 140] }, minion: 'kit', chief: ['threetail', 'A three-tailed fox hunts you'], uses: { shot: ['fire', 'spirit'] }, models: ['kit', 'nine', 'bridge'],
     story: ['The road out of the ruins runs through a garden that should not be in bloom.', 'The foxes here serve one mistress. She has nine tails, and she wears your clan\'s seal around her neck.'],
     after: 'The first piece of the seal is yours. The fox laughed as she fell. "Ask your master who opened the gate."' },
-  { id: 'temple', name: 'Haunted Temple', big: 'Big map', bad: 'Strong enemies', col: '#5a86e8', mult: 2.4, size: 46, pay: 2, cost: { coins: 3000, usd: 1.99, ads: 8 }, boss: 'spider',
-    look: { sky: '#31456e', sky2: '#0c1328', fog: '#1d2a45', thick: .022, amb: '#26375c', light: '#a8c6ff', sunI: 2.6, hemi: ['#6f8cc8', '#1b2436', 1.15], rim: '#7fa4ff', g1: '#262e36', g2: '#33453f', stone: '#5c6a7e', crack: '#000', paved: .3, wet: 1, glow: 0, grass: [1300, '#16302c', '#5d8a78', .6], shaft: .05, sun: '#eef2ff', sunK: 2.2, hill: '#16213c', tint: '#a9c0ff', lamp: 11, weather: 'rain', wcol: '#b9cdf0' },
-    foes: { ghost: [9, 0], bandit: [4, 0], lantern: [3, 45], guard: [4, 60], archer: [2.5, 80], reaper: [3, 110], oni: [1.1, 140], lich: [.8, 160] },
-    story: ['It has rained on this temple for eleven years.', 'The monks still pray at night. None of them are alive. Something with eight legs is listening.'],
+  { id: 'temple', name: 'Spider Cave', big: 'Big map', bad: 'Strong enemies', col: '#a24cff', mult: 2.4, size: 46, pay: 2, cost: { coins: 3000, usd: 1.99, ads: 8 }, boss: 'spider',
+    look: { sky: '#5a2c9c', sky2: '#0c0420', fog: '#1b0d38', thick: .021, amb: '#2f1e58', light: '#e2d4ff', sunI: 2.4, hemi: ['#9078e0', '#281a48', 1.15], rim: '#b98cff', g1: '#150c26', g2: '#2a1b48', stone: '#43366a', crack: '#9a30ff', paved: 1, wet: .3, glow: .42, shaft: .04, sun: '#e2c4ff', sunK: 2, hill: '#1f1140', tint: '#e2d8ff', lamp: 0, weather: 'ember', wcol: '#b45cff',
+      floor: 'floor', sign: 'spider', plain: 1, court: '#4e4080', inlay: '#f2ecff', signR: 4.9, signLight: .6, slab: .062, cut: '#4d4070', cap: '#7464a8', pool: ['poison', '#8a2cff', '#2c0a5c', '#e890ff'], fire: ['#c42aff', '#ffb4ff'], far: ['temple', 0, -41, 1.5] },
+    foes: { spiderling: [10, 0], redspider: [5, 30], spitter: [3, 60], brute: [3, 80], egg: [1.5, 45], broodmother: [1, 130] }, minion: 'spiderling', chief: ['broodmother', 'A brood mother hunts you'], uses: { shot: ['web', 'acid'], spike: 'fang', fall: ['net', 'goo'] }, models: ['tara', 'widow', 'brood', 'jump', 'sac', 'gemrock'],
+    story: ['The old temple sank into the mountain. What lives there now has eight legs.', 'Every thread in this cave leads to her. She felt you step on the first one.'],
     after: 'Inside the web you find a letter in your master\'s hand. It thanks the Spider Queen for her patience.' },
   { id: 'snow', name: 'Snow Pass', big: 'Huge map', bad: 'Fierce enemies', col: '#a9d4ee', mult: 3.3, size: 54, pay: 3, cost: { coins: 12000, usd: 3.99, ads: 20 }, boss: 'skeleton',
     look: { sky: '#ffd3b8', sky2: '#7f9fc8', fog: '#bccde2', thick: .018, amb: '#8aa3c4', light: '#ffd9b4', sunI: 2.9, hemi: ['#9dbdee', '#6f80a4', .85], rim: '#a9c8f0', g1: '#8fa3c2', g2: '#c3cfe2', stone: '#67748a', crack: '#000', paved: .02, wet: 0, glow: 0, grass: [260, '#8f93c4', '#c4c6ff', .42], shaft: .05, sun: '#ff7a5a', sunK: 1.5, hill: '#8ea6c6', tint: '#dbe6ff', lamp: 0, exp: .86, weather: 'snow', wcol: '#ffffff' },
@@ -67,6 +68,13 @@ export const FOES = {
   greykit:   { do: 'run', hp: 34, spd: 2.6, dmg: 12, r: .62, xp: 2, size: 1.22, kb: .6 },
   bluekit:   { do: 'bomb', cast: 'fire', hp: 20, spd: 4.3, dmg: 17, r: .52, xp: 2, size: .92 },
   threetail: { do: ['slam', 'leap'], cast: 'fire', hp: 95, spd: 2.4, dmg: 18, r: .95, xp: 7, size: 1.6, kb: .4 },
+  // the spider's cave
+  spiderling:  { do: 'weave', hp: 18, spd: 3.6, dmg: 8, r: .5, xp: 1, size: .95 },
+  redspider:   { do: 'leap', hp: 20, spd: 3.8, dmg: 10, r: .55, xp: 1, size: 1.1 },
+  spitter:     { do: 'shoot', shot: 'web', hp: 20, spd: 2.4, dmg: 9, r: .58, xp: 2, size: 1.15 },
+  brute:       { do: 'run', hp: 44, spd: 2.4, dmg: 14, r: .75, xp: 3, size: 1.05, kb: .4 },
+  egg:         { do: 'egg', into: 'spiderling', n: 4, hatch: 6, cast: 'web', hp: 26, spd: 0, dmg: 0, r: .6, xp: 3, size: .95, kb: 0 },
+  broodmother: { do: ['slam', 'leap'], cast: 'web', hp: 110, spd: 2.5, dmg: 18, r: 1.05, xp: 8, size: 1.75, kb: .3 },
   bandit:  { hp: 16, spd: 2.7, dmg: 8, r: .5, xp: 1, size: 1 },
   fox:     { hp: 11, spd: 4.4, dmg: 7, r: .5, xp: 1, size: 1 },
   archer:  { hp: 14, spd: 2.4, dmg: 9, r: .5, xp: 2, size: 1 },
@@ -82,7 +90,6 @@ export const FOES = {
   captain: { as: 'oni', hp: 150, spd: 2.5, dmg: 22, r: .75, xp: 10, size: 1.2 },
   // from behind the gate
   skel:       { as: 'bandit', hp: 38, spd: 2.8, dmg: 13, r: .52, xp: 2, size: 1.08 },
-  spiderling: { as: 'fox', hp: 26, spd: 5, dmg: 12, r: .6, xp: 2, size: 1 },
   drake:      { as: 'archer', hp: 40, spd: 3.1, dmg: 12, r: .6, xp: 3, size: 1 },
   fiend:      { as: 'oni', hp: 175, spd: 2.7, dmg: 24, r: .9, xp: 11, size: 1.25 },
 };
@@ -90,7 +97,7 @@ export const FOES = {
 export const CHIEFS = { bandit: 'captain', guard: 'captain', archer: 'captain', fox: 'were', hound: 'were', ghost: 'reaper', lantern: 'lich', skel: 'fiend', spiderling: 'were', drake: 'lich' };
 export const BOSSES = {
   fox:      { name: 'Tamako', title: 'The Nine-Tailed Fox', hp: 19000, r: 1.6, spd: 4.4, part: 'tail', her: 1, acts: { tails: 'Tail Barrage', dash: 'Dash Attack', swarm: 'Spirit Swarm', tornado: 'Fox Tornado' }, rage: { spiritdash: 'Spirit Dash', storm: 'Tornado Tails' } },
-  spider:   { name: 'Orihime', title: 'The Spider Queen', hp: 21500, r: 2, spd: 3.4, moves: ['ring', 'summon', 'charge', 'rain'], minion: 'lantern', part: 'leg', her: 1 },
+  spider:   { name: 'Orihime', title: 'The Dark Spider', hp: 21500, r: 2, spd: 3.8, part: 'leg', her: 1, acts: { webs: 'Web Trap', spit: 'Poison Spit', brood: 'Spider Swarm', bite: 'Ground Bite' }, rage: { pounce: 'Shadow Pounce', prison: 'Web Prison' } },
   skeleton: { name: 'Gasha', title: 'The Clan of Bones', hp: 24000, r: 2.2, spd: 2.6, moves: ['sweep', 'slam', 'rain', 'summon', 'ring'], minion: 'ghost', part: 'rib', bolt: 1 },
   shogun:   { name: 'Master Kuro', title: 'The Demon Shogun', hp: 27000, r: 1.5, spd: 4.4, moves: ['charge', 'cross', 'fan', 'slam', 'ring'], minion: 'oni', part: 'armour' },
   tengu:    { name: 'Karasu', title: 'The Crow Prince', hp: 28000, r: 1.5, spd: 5, moves: ['spiral', 'charge', 'cross', 'fan', 'rain'], minion: 'lantern', part: 'pride' },

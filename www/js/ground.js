@@ -28,7 +28,7 @@ export function bakeMap(st, lay) {
   const seg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
   for (const [P, w] of lay.paths) for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], m = w + 1.5; box(Math.min(a[0], b[0]) - m, Math.min(a[1], b[1]) - m, Math.max(a[0], b[0]) + m, Math.max(a[1], b[1]) + m, (q, x, z) => { const d = seg(x, z, a, b); G[q] = Math.max(G[q], 1 - ss(w - .1, w + .9, d)); }); }
   for (const p of lay.pools) { const a = [p[0], p[1]], b = p.length > 3 ? [p[3], p[4]] : a, r = p[2], m = r + 2.2; box(Math.min(a[0], b[0]) - m, Math.min(a[1], b[1]) - m, Math.max(a[0], b[0]) + m, Math.max(a[1], b[1]) + m, (q, x, z) => { const d = r - seg(x, z, a, b), k = Math.max(0, 1 - Math.abs(Q[q] - d) / 1.1); Q[q] = Math.max(Q[q], d) + k * k * k * .18; }); }
-  for (const [x, z, r] of lay.courts) box(x - r - 3, z - r - 3, x + r + 3, z + r + 3, (q, X, Z) => { const d = Math.hypot(X - x, Z - z); if (d < r) G[q] = 0; A[q] *= ss(r - .25, r + .3, d); Q[q] = Math.min(Q[q], (d - r) - .35); });
+  for (const [x, z, r] of lay.courts) box(x - r - 3, z - r - 3, x + r + 3, z + r + 3, (q, X, Z) => { const d = Math.hypot(X - x, Z - z); if (L.plain) G[q] = Math.max(G[q], 1 - ss(r, r + 1, d)); else if (d < r) G[q] = 0; A[q] *= ss(r - .25, r + .3, d); Q[q] = Math.min(Q[q], (d - r) - .35); });
   for (let q = 0; q < N * N; q++) { if (Q[q] > -1) G[q] *= ss(.1, -.35, Q[q]); A[q] *= 1 - G[q] * .55; }
   for (const [x, z, r, k = .62] of lay.shade) box(x - r * 1.7, z - r * 1.7, x + r * 1.7, z + r * 1.7, (q, X, Z) => { const d = Math.hypot(X - x, Z - z) / r; B[q] *= 1 - k * Math.exp(-d * d * 1.8); });
   const D = new Uint8Array(N * N * 4); for (let q = 0; q < N * N; q++) { D[q * 4] = Math.max(0, Math.min(255, (Q[q] / 4 + .5) * 255)); D[q * 4 + 1] = G[q] * 255; D[q * 4 + 2] = B[q] * 255; D[q * 4 + 3] = A[q] * 255; }
@@ -53,17 +53,18 @@ vec2 su = vW*gK.x; vec4 c1 = texture2D(tA, su), b1 = texture2D(tB, su); vec2 mid
 float on = smoothstep(.46,.54, texture2D(tM, mid/(2.*gK.w)+.5).g + (c1.a-.6)*.36), e = c1.b + (a1.g-.5)*.07, id = c1.a;
 stoneM = on*smoothstep(.055,.115,e); tilt = (b1.xy*2.-1.)*on*1.15 + (vec2(H1(id), H1(id+.31))-.5)*.16*on; float gap = on*(1.-smoothstep(.0,.22,e)), hotJ = on*(1.-smoothstep(.015,.075,e)); vec3 tone = g3*(.7+id*.5); float sign_ = 0., inlay = 0.;
 inC = 0.; vec2 cp = vec2(0.); float cR = 1., cW = 0.; for (int i = 0; i < 4; i++) { vec2 d = vW-uC[i].xy; if (length(d) < uC[i].z*1.03) { cp = d; cR = uC[i].z; cW = uC[i].w; inC = 1.; } }
-if (inC > .5) { // rings of cut stone around a disc
-  float s = cR/5.4, r = length(cp)/s + (a1.r-.5)*.09, k = r<2.32?0.:r<2.76?1.:r<3.6?2.:r<4.48?3.:4., a = k<.5?0.:k<1.5?2.32:k<2.5?2.76:k<3.5?3.6:4.48, b = k<.5?2.32:k<1.5?2.76:k<2.5?3.6:k<3.5?4.48:5.4, n = k<1.5?20.:k<2.5?12.:k<3.5?15.:17., sd = k*31.+cW*7.;
+float s = cR/5.4; if (inC > .5 && gL.w < .5) { // rings of cut stone around a disc
+  float r = length(cp)/s + (a1.r-.5)*.09, k = r<2.32?0.:r<2.76?1.:r<3.6?2.:r<4.48?3.:4., a = k<.5?0.:k<1.5?2.32:k<2.5?2.76:k<3.5?3.6:4.48, b = k<.5?2.32:k<1.5?2.76:k<2.5?3.6:k<3.5?4.48:5.4, n = k<1.5?20.:k<2.5?12.:k<3.5?15.:17., sd = k*31.+cW*7.;
   float u = (atan(cp.x,-cp.y)/6.2831853+.5)*n + k*.37, i = floor(u), f = u-i, j0 = (H1(mod(i,n)+sd)-.5)*.42, j1 = (H1(mod(i+1.,n)+sd)-.5)*.42;
   if (f < j0) { i -= 1.; j1 = j0; j0 = (H1(mod(i,n)+sd)-.5)*.42; } else if (f > 1.+j1) { i += 1.; j0 = j1; j1 = (H1(mod(i+1.,n)+sd)-.5)*.42; }
   float lo = u-(i+j0), hi = (i+1.+j1)-u, da = min(lo,hi)/n*6.2831853*r, dr = min(k<.5?9.:r-a, b-r); if (k<.5) da = 9.; float d = min(min(da,dr), .16-length(max(vec2(0.), .16-vec2(da,dr)))) + (a1.g-.5)*.05, sid = H1(mod(i,n)*3.7+sd*1.9);
   float has = k<3.5 ? 1. : step(sid, .86), st = has*smoothstep(.03,.062,d); vec2 rd = cp/max(length(cp),.001), td = vec2(-rd.y, rd.x), way = da<dr ? td*(lo<hi?-1.:1.) : rd*(k<.5||b-r<r-a?1.:-1.);
   vec2 tc = way*smoothstep(.17,.03,d)*1.15 + (vec2(sid,H1(sid*9.))-.5)*.2*step(.5,k); tilt = mix(tilt*(1.-smoothstep(5.2,5.5,r)), tc, has*step(r,5.4)); stoneM = mix(stoneM*step(5.4,r), st, step(r,5.4)); gap = has*(1.-smoothstep(.02,.16,d)); hotJ = has*(1.-smoothstep(.01,.06,d)); tone = k<.5 ? g5 : (k<1.5 ? g5*.86 : mix(g3, g5, .35))*(.78+sid*.42);
-  vec2 eu = cp/(s*gL.y); if (max(abs(eu.x),abs(eu.y)) < 1.) { eu = eu*.5+.5; vec3 E = texture2D(tE, eu).rgb; float q = 1./380.; vec2 dh = vec2(texture2D(tE, eu+vec2(q,0.)).r, texture2D(tE, eu+vec2(0.,q)).r)-E.r; tilt -= dh*gN.x; inlay = E.g; sign_ = E.b; }
+}
+if (inC > .5) { vec2 eu = cp/(s*gL.y); if (gL.w > .5) tone = mix(tone, g5*(.7+id*.5), smoothstep(cR,cR*.8,length(cp))); if (max(abs(eu.x),abs(eu.y)) < 1.) { eu = eu*.5+.5; vec3 E = texture2D(tE, eu).rgb; float q = 1./380.; vec2 dh = vec2(texture2D(tE, eu+vec2(q,0.)).r, texture2D(tE, eu+vec2(0.,q)).r)-E.r; tilt -= dh*gN.x; inlay = E.g; sign_ = E.b; }
 }
 float lush = mm.a; vec3 soil = mix(g1, g2, clamp(fl.r*.95 + (a2.r-.5)*1.1 + (a1.r-.5)*.7 + lush*.22, 0., 1.))*(gN.y+fl.r*(1.-gN.y)*2.6); soil *= (1.-gap*.62)*mix(.62, 1.16, smoothstep(.34,.62,a2.r+(a1.r-.5)*.35));
-vec3 stn = tone*(.34+sl.r*1.32); float creep = smoothstep(.62,.32,a1.r)*smoothstep(.34,.05,inC>.5?gap*-.3+.34:e)*gN.w; stn = mix(stn, soil*1.05, clamp(creep,0.,.85)*(1.-inlay)); stn = mix(stn, g6*(.45+sl.r*1.1), inlay*gN.z);
+vec3 stn = tone*(.34+sl.r*1.32); float creep = smoothstep(.62,.32,a1.r)*smoothstep(.34,.05,inC>.5&&gL.w<.5?gap*-.3+.34:e)*gN.w; stn = mix(stn, soil*1.05, clamp(creep,0.,.85)*(1.-inlay)); stn = mix(stn, g6*(.45+sl.r*1.1), inlay*gN.z);
 vec3 gc = mix(soil, stn, stoneM); float gWet = gK.y*smoothstep(.40,.55,a2.r*.5+a1.r*.5); gc *= 1.-gWet*.42; rough = mix(.93-stoneM*(.16+sl.r*.24), .13, gWet*(1.-stoneM*.2)); tilt += mix((fl.gb-.5)*2.4*(1.-gap*.5), (sl.gb-.5)*1.5, stoneM); tilt *= mix(1., .3, gWet); if (gWet > .3) tilt += (texture2D(tB, vW*.2+vec2(uT*.06,uT*.04)).xy-.5)*.14;
 float beat = .8+.2*sin(uT*1.7+vW.x*.4+vW.y*.3); lightUp += g4*gK.z*hotJ*(1.-stoneM)*smoothstep(.40,.60,a2.r*.55+a1.r*.45+inC*.12)*2.4*beat; lightUp += g4*sign_*gL.z*beat;
 // water, poison, lava or ice
@@ -85,7 +86,7 @@ export const signs = {}; export const loadSign = async n => signs[n] ||= await p
 export function groundMat(st, map, uni) {
   const [tA, tB] = bakeGround(), L = st.look, q = L.pool || ['none', '#000', '#000', '#000'], m = new T.MeshStandardMaterial({ color: '#fff', roughness: 1 }), U = m.userData.u = { tA: { value: tA }, tB: { value: tB }, tM: { value: map }, tF: { value: PAINT[L.floor || 'floor'] }, tS: { value: PAINT.slab }, tE: { value: signs[L.sign] || null }, uT: uni.uT, uC: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, -1, 0)) }, uB: uni.uB, uBc: uni.uBc,
     g1: col(L.g1), g2: col(L.g2), g3: col(L.stone), g4: col(L.crack), g5: col(L.court || L.stone), g6: col(L.inlay || '#fff'), l1: col(q[1]), l2: col(q[2]), l3: col(q[3]),
-    gK: { value: new T.Vector4(L.slab || .075, L.wet, L.glow, ARENA + 14) }, gL: { value: new T.Vector4(LIQUID[q[0]] ?? -1, L.signR || 2.3, L.signLight || 0, 0) }, gN: { value: new T.Vector4(L.relief ?? 9, L.flat ?? .32, L.inlayK ?? .8, L.creep ?? .6) } };
+    gK: { value: new T.Vector4(L.slab || .075, L.wet, L.glow, ARENA + 14) }, gL: { value: new T.Vector4(LIQUID[q[0]] ?? -1, L.signR || 2.3, L.signLight || 0, L.plain ? 1 : 0) }, gN: { value: new T.Vector4(L.relief ?? 9, L.flat ?? .32, L.inlayK ?? .8, L.creep ?? .6) } };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix*vec4(position,1.)).xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tA, tB, tM; uniform vec4 gK;' + HEAD).replace('#include <map_fragment>', BODY).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, .05, 1.);')

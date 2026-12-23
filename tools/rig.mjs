@@ -59,6 +59,8 @@ const y1 = (x, y, z) => Math.max(0, y) * .12, THINGS = {
   spiderling: { f: 'giant-spider-monster', h: .95, hi: 3600, lo: 2200, px: 512 }, drake: { f: 'flying-dragon', h: 1.35, hi: 4500, lo: 2400, px: 512 },
   spider: { f: 'giant-spider-monster', h: 1.6, hi: 12000, lo: 7000, px: 1024 }, geisha: { f: 'japanese-geisha-character', h: 1.9, hi: 6000, lo: 3500, px: 512 },
   kit: { f: 'x-kit', h: 1.35, hi: 3600, lo: 1500, px: 512 }, nine: { f: 'x-nine', h: 1.35, hi: 9000, lo: 5000, px: 1024, cut: (x, y, z) => z < -.5 },
+  tara: { f: 'x-tara', h: .85, hi: 3200, lo: 1500, px: 512 }, widow: { f: 'x-widow', h: 1.62, hi: 12000, lo: 6500, px: 1024 }, brood: { f: 'x-brood', h: 1, hi: 4500, lo: 2400, px: 512 }, jump: { f: 'x-jump', h: 1.1, hi: 3400, lo: 1600, px: 512 }, sac: { f: 'x-sac', h: 1.25, hi: 2400, lo: 1100, px: 512 },
+  gemrock: { f: 'alien-crystal-cluster', h: 1.6, hi: 3200, lo: 1300, px: 512 },
   bridge: { f: 'wooden-garden-bridge', h: 1.35, hi: 3000, lo: 1500, px: 512 },
   lantern: { f: 'red-paper-lantern', h: 1.5, hi: 3000, lo: 1400, px: 512 }, torii: { f: 'red-japanese-torii-gate', h: 6.4, hi: 5000, lo: 2400, px: 512 }, lamp: { f: 'stone-pagoda-lantern', h: 2.1, hi: 2400, lo: 1000, px: 512 },
   bamboo: { f: 'bamboo-grove-cluster', h: 8, hi: 4000, lo: 1300, px: 512, base: .088 }, pine: { f: 'snow-covered-pine-tree', h: 6.4, hi: 9000, lo: 5000, px: 512 },

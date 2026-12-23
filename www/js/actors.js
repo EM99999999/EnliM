@@ -81,16 +81,21 @@ mat4 bm = boneMix(bw.x); if (bw.z > .01) bm = bm*(1.-bw.z) + boneMix(bw.y)*bw.z;
 #endif
 P = (bm*vec4(position,1.)).xyz;
 #else
+float tw = 0., tp = 0., lf = vFx.x > 99. ? vFx.x - (vFx.x > 199. ? 200. : 100.) : 0.;
 {
 #ifdef TEX
 float up1 = max(0., position.y); P.x += sin(vFx.x+position.z*.7)*up1*up1*uLimb; P.z += cos(vFx.x*.8+position.x*.9)*up1*up1*uLimb*.7; float limb = 0., pivot = uGait.y;
-if (uGait.w > 4.5) { if (uv.x < .44) P.z += (sin(vFx.x+position.y*2.6+position.x*1.7)*.6+sin(vFx.x*1.7+position.y*4.1)*.4)*uGait.x*(.3+position.x)*smoothstep(4.3,2.2,position.y); } // cloth on a pole
+if (uGait.w > 5.5) { // walks on two legs and swings its arms. gait: [how far, hips, where the arms begin, 6 + shoulders / 10]. A phase over 100 lifts both arms, over 200 the right one
+float sh = (uGait.w-6.)*10., sd = position.x > 0. ? 1. : -1., ax = smoothstep(uGait.z-.05, uGait.z+.05, abs(position.x))*smoothstep(sh+.16, sh-.02, position.y), lg = smoothstep(uGait.y+.06, uGait.y-.1, position.y)*smoothstep(0., .05, abs(position.x))*(1.-ax), s0 = vFx.x > 99. ? 0. : sin(vFx.x)*uGait.x;
+tw = lg*s0*sd - ax*(s0*sd*.8 + lf*2.6*(vFx.x > 199. && sd > 0. ? .2 : 1.)); tp = lg > ax ? uGait.y : sh; }
+else if (uGait.w > 4.5) { if (uv.x < .44) P.z += (sin(vFx.x+position.y*2.6+position.x*1.7)*.6+sin(vFx.x*1.7+position.y*4.1)*.4)*uGait.x*(.3+position.x)*smoothstep(4.3,2.2,position.y); } // cloth on a pole
 else if (uGait.w > 3.5) { float sy = position.y*uGait.y; P.x += sin(vFx.x+sy)*uGait.x*min(1., position.y); P.z += cos(vFx.x*.7+sy)*uGait.x*.6*min(1., position.y); } // a snake sways
 else if (uGait.w > 2.5) { float ox = max(0., abs(position.x)-uGait.x)*smoothstep(uGait.y, uGait.y+.25, position.y), fl = sin(vFx.x)*uGait.z; P.y += ox*fl; P.x -= sign(position.x)*ox*abs(fl)*.3; P.z -= cos(vFx.x)*ox*uGait.z*.35; } // wings beat
 else if (uGait.w > 1.5) { float ox = max(0., abs(position.x)-uGait.x), ph = vFx.x + position.z*uGait.z + (position.x > 0. ? 3.14 : 0.); P.z += sin(ph)*ox*.42; P.y += max(0., cos(ph))*ox*.4; }
 else if (uGait.w > .5) { limb = uGait.x*(position.x > 0. ? 1. : -1.)*smoothstep(.02, .12, abs(position.z-uGait.z))*(position.z > uGait.z ? 1. : -1.); if (position.y > pivot || position.z < -.62) limb = 0.; if (position.z < -.5) P.x += sin(vFx.x*.5)*(-.5-position.z)*.35; }
 #endif
-float sw = sin(vFx.x)*limb, hh = pivot-position.y; P.z += sw*hh; P.y += abs(sw)*abs(hh)*.25; }
+float sw = sin(vFx.x)*limb, hh = pivot-position.y; if (vFx.x > 99. && limb != 0.) { tw = -lf*2.6; tp = pivot; } else { P.z += sw*hh; P.y += abs(sw)*abs(hh)*.25; }
+if (tw != 0.) { float ct = cos(tw), st = sin(tw), dy = P.y-tp; P.y = tp+dy*ct-P.z*st; P.z = dy*st+P.z*ct; } }
 #endif
 `;
 const FR0 = `
@@ -139,7 +144,7 @@ const patch = (m, skin, fx, depth, tex) => {
   m.onBeforeCompile = s => {
     s.uniforms.uBones = uBones; s.uniforms.uLimb = m.userData.limb || (m.userData.limb = { value: 0 }); s.uniforms.uGait = m.userData.gait || (m.userData.gait = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uGlow = m.userData.glow || (m.userData.glow = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uTone = m.userData.tone || (m.userData.tone = { value: new T.Vector4(0, 1, 1, 0) }); s.uniforms.uFx = { value: fx || new T.Vector4(0, 0, 0, 0) }; s.uniforms.uPop = m.userData.pop ||= { value: 0 }; if (m.userData.dye) { s.uniforms.uDye = m.userData.dye; s.uniforms.uLit = m.userData.lit; s.uniforms.uEdge = m.userData.edge; }
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SK0).replace('#include <begin_vertex>', (depth ? SK1 : '') + 'vec3 transformed = P;')
-      .replace('#include <beginnormal_vertex>', SK1 + (skin ? 'vec3 objectNormal = mat3(bm)*normal;' : 'vec3 objectNormal = normal;'));
+      .replace('#include <beginnormal_vertex>', SK1 + (skin ? 'vec3 objectNormal = mat3(bm)*normal;' : 'vec3 objectNormal = normal; if (tw != 0.) { float ct = cos(tw), st = sin(tw); objectNormal.yz = vec2(normal.y*ct-normal.z*st, normal.y*st+normal.z*ct); }'));
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FR0).replace('#include <clipping_planes_fragment>', FR1);
     if (!depth && !tex) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;');
     if (tex && !depth) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef LEAFY\nnormal = normalize(vNormal);\n#endif').replace('#include <map_fragment>', TONE);
@@ -149,7 +154,7 @@ const patch = (m, skin, fx, depth, tex) => {
       .replace('#include <opaque_fragment>', `float rim = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 3.), softRim = 1., leafRim = 1.;\n#ifdef LEAFY\nleafRim = .12;\n#endif\n#ifdef KEEP\nsoftRim = mix(.3, 1., smoothstep(0., .1, dot(diffuseColor.rgb, vec3(.33))));\n#endif\noutgoingLight += rim*uRim*(.35+.65*saturate(normal.y*.6+.5))${tex ? '*(gl_FrontFacing ? .55 : 0.)*softRim*leafRim' : ''}; outgoingLight += max(vFx.y,0.)*rim*vec3(1.4,.5,.3); if (uPop > 0.) { float pr = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 2.4)${tex ? '*(gl_FrontFacing ? 1. : .2)' : ''}; vec3 pc = max(vec3(0.), mix(vec3(dot(diffuseColor.rgb, vec3(.33))), diffuseColor.rgb, 1.5)); float pk = 1.-smoothstep(.05, .34, max(pc.r, max(pc.g, pc.b))); outgoingLight += uPop*(pc*1.35*pk + pr*(pc*3.*pk + vec3(.12,.085,.055)*(.3+pk))); }\n#include <opaque_fragment>`)
       .replace('void main() {', 'uniform vec3 uRim; uniform vec4 uGlow; uniform vec4 uTone; uniform vec3 uDye[3]; uniform float uLit; uniform vec3 uEdge; uniform float uPop;\nvoid main() {'); s.uniforms.uRim = uRim;
   };
-  m.customProgramCacheKey = () => 'ink17' + !!skin + !!depth + !!tex + !!m.alphaTest; return m;
+  m.customProgramCacheKey = () => 'ink18' + !!skin + !!depth + !!tex + !!m.alphaTest; return m;
 };
 export const uRim = { value: new T.Color('#6a7890') };
 export const solid = (skin, fx) => patch(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, shadowSide: T.DoubleSide }), skin, fx);

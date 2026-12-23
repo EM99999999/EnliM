@@ -79,11 +79,23 @@ const P = {
   altar: c => new Stone(23).move().drum(8, 1.5, .24, { c, bev: .07 }).move(0, .22).drum(8, 1.12, .24, { c, bev: .06 }).move(0, .44).drum(8, .56, .62, { c, top: .82 }).move(0, 1.04).drum(8, .74, .2, { c, bev: .07 }),
   // slabs shaped like claws, leaning over the court
   talon: c => { const s = new Stone(29); s.move().box(1.3, .34, 1.1, { c, bev: .08 }); for (const [x, h, w] of [[-.42, 1.7, .34], [0, 2.35, .4], [.42, 1.7, .34]]) s.move(x, .28, -.05).block([[-w / 2, .26], [w / 2, .26], [w / 2, -.26], [-w / 2, -.26]], [[0, 1], [h * .45, .92, 0, .02], [h * .78, .62, 0, .3], [h, .1, 0, .72]], { c, bev: .04 }); return s; },
+  // a square stand for statues
+  plinth: c => new Stone(43).move().box(2.5, .3, 2.5, { c, bev: .08 }).move(0, .28).box(2.1, .42, 2.1, { c, bev: .06, top: .95 }).move(0, .68).box(2.3, .16, 2.3, { c, bev: .05 }),
+  // a dark way into the rock, between two pillars
+  door: (c, cap) => { const s = new Stone(47); for (const k of [1, -1]) { s.move(1.75 * k, 0, .1).drum(6, .78, 3.5, { c, cap, bev: .1, top: .84, turn: .52 }).move(1.75 * k, 3.42, .1).drum(6, .86, .3, { c, cap, bev: .08, turn: .52 }).move(1.7 * k, 3.7, .12, [0, 0, -.2 * k]).drum(5, .4, 1.15, { c, cap, lv: [[0, 1], [.7, .7, -.12 * k], [1.15, .06, -.34 * k]], bev: .03 }).move(2.75 * k, -.05, -.25, [0, .4, .06 * k]).drum(6, .7, 2.3, { c, cap, bev: .1, top: .7 }).move(3.55 * k, -.05, .1, [0, .8, .1 * k]).drum(6, .6, 1.35, { c, cap, bev: .1, top: .7 }); } s.move(0, 2.95, .05).box(3.1, .62, .9, { c, cap, bev: .08 }).move(0, 3.52, .1).box(1.3, .5, .7, { c, cap, bev: .09, top: .7 }); s.move(0, 0, -.25).block([[-1.3, .1], [1.3, .1], [1.3, -.1], [-1.3, -.1]], [[0, 1], [3, 1]], { c: '#07030f', bev: .01, ao: 0 }); for (let i = 0; i < 3; i++) s.move(0, -.02, .5 + i * .5).box(2.5 + i * .3, .3 - i * .1, .55, { c, bev: .05, ao: .3 }); return s; },
   wall: c => { const s = new Stone(31); for (let r = 0; r < 3; r++) { let x = -1.5 + (r % 2) * .25; while (x < 1.4) { const w = Math.min(rr(.55, 1.05), 1.55 - x); if (!(r === 2 && rand() < .4)) s.move(x + w / 2, r * .46, 0, [0, rr(-.05, .05), 0]).box(w - .03, .46, .62, { c, bev: .06 }); x += w; } } return s; },
   boulder: (c, cap) => new Stone(37).move().rock(1.02, { c, cap, y: .28, sy: .82 }).rock(.62, { c, cap, x: 1.02, z: .5, y: .16 }).rock(.42, { c, cap, x: -.85, z: .72, y: .1, sy: .7 }),
   crag: (c, cap) => { const s = new Stone(41); for (const [x, z, r, h, l] of [[0, 0, .74, 3.1, .1], [.85, .25, .56, 2.0, .2], [-.8, .2, .6, 2.3, -.16], [.2, .85, .5, 1.25, .06], [-.45, -.7, .6, 2.7, -.05]]) s.move(x, -.1, z, [rr(-.08, .08), rr(0, 1.5), -l]).drum(6, r, h, { c, cap, bev: .11, jit: .1, lv: [[0, 1.12], [h * .55, .96, rr(-.06, .06), rr(-.06, .06)], [h, .56, rr(-.1, .1), rr(-.1, .1)]] }); return s; },
 };
 export const masonry = (name, kind, c, cap) => { if (!MODELS[name]) P[kind](c, cap).save(name); return name; };
+
+/* ---------- a spider's web of thin strips, standing up or lying flat ---------- */
+export function web({ n = 9, rings = 5, r = 1.3, w = .032, sag = .16, flat = false, half = 0 } = {}, sd = 5) {
+  seed = sd; const P = [], N = [], I = [], put = (a, b, w0, w1) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, x = -dy / l / 2, y = dx / l / 2, o = P.length / 3; for (const [q, k] of [[a, w0], [b, w1]]) for (const e of [1, -1]) { const u = q[0] + x * k * e, v = q[1] + y * k * e, d = Math.hypot(u, v) / r; flat ? P.push(u, .03 + d * .02, -v) : P.push(u, v, -.22 * r * d * d); N.push(...(flat ? [0, 1, 0] : [0, .35, .94])); } I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); };
+  const A = [...Array(n)].map((_, i) => [(i + rr(-.24, .24)) / n * (half ? 3.6 : 6.2832) - (half ? .23 : 0), r * rr(.84, 1.16)]), at = (i, k) => { const [a, l] = A[i % n]; return [Math.cos(a) * l * k, Math.sin(a) * l * k]; };
+  for (let i = 0; i < n; i++) put([0, 0], at(i, 1.08), w * 1.5, w); for (let j = 1; j <= rings; j++) for (let i = 0; i < (half ? n - 1 : n); i++) { const k = (j + rr(-.12, .12)) / (rings + .15), a = at(i, k), b = at(i + 1, k), m = [(a[0] + b[0]) / 2 * (1 - sag), (a[1] + b[1]) / 2 * (1 - sag)]; if (j === rings && rand() < .2) continue; put(a, m, w, w * .8); put(m, b, w * .8, w); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;
+}
 
 /* ---------- plants made of single painted leaves ---------- */
 // cells of leaves.webp: 0 broad leaf, 1 fern, 2 jungle leaf, 3 lily pad
