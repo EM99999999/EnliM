@@ -20,7 +20,7 @@
   // Saves from before furniture models existed had upgrade levels. Turn those into the matching models.
   const OLD = { bar: ['bar', 'bar_cocktail', 'bar_copper', 'bar_copper', 'bar_copper'], dance: ['dance', 'dance_disco', 'dance_led', 'dance_mirror', 'dance_mirror'], dj: ['dj', 'dj_vinyl', 'dj_club', 'dj_arch', 'dj_arch'] };
   // Goals were added in version 3. Old goal number -> new one.
-  const GOAL3 = [0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 17, 18];
+  const GOAL3 = [0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17];
   function modernise(s) {
     if (+s.v >= 1 && +s.v < 3 && s.goal) s = { ...s, goal: GOAL3[Math.min(15, Math.max(0, Math.round(+s.goal) || 0))] };
     if (!s.upgrades || typeof s.upgrades !== 'object' || +s.v >= 2) return s;
@@ -221,7 +221,7 @@
     }
     nextCity() {
       if (!this.viral) return false;
-      const { archive, ...old } = this.toJSON();
+      const { archive, ups, ...old } = this.toJSON();
       this.load({ city: this.city + 1, avatar: this.avatar, name: this.name, items: START_ITEMS.slice(0, 3), archive: [...archive, old], lv: this.lv, ups: this.ups });
       this.say('city', {}); return true;
     }
@@ -471,7 +471,7 @@
       // Hype follows how many guests like the music, plus sound upgrades and a star in the room.
       const was = this.tier, aim = this.has('dj') && inside > 1 ? Math.min(100, this.parts.music / 30 * 74 + Math.min(30, this.dj.hype) + Math.min(18, this.kind('speaker').reduce((s, o) => s + this.stat(o.id).hype, 0)) + (star ? 25 : 0)) : 0;
       this.hype += (aim - this.hype) * .025; if (this.tier > was && this.tier > 1) this.say('hype', { tier: this.tier });
-      if (this.ups.length) this.checkUps(); this.checkGoal();
+      if (this.ups.length && !this.visiting) this.checkUps(); this.checkGoal();
       if (!this.viral && this.room === SIZES.length - 1 && this.fame >= this.cityInfo.goal) { this.viral = true; this.say('viral', {}); }
     }
     step(dt) {

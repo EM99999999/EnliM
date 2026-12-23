@@ -127,7 +127,7 @@ test('levels belong to the model: selling keeps them, a better model starts half
 });
 test('clubs from before levels keep their drinks and their place in the goals', () => {
   const items = [{ itemID: 'bar_copper', gridX: 0, gridY: 0 }, { itemID: 'dj', gridX: 5, gridY: 0 }], s = new Sim({ v: 2, goal: 7, level: 5, stock: 70, items }); assert.equal(s.lvOf('bar_copper'), 3); assert.ok(s.maxStock >= 70); assert.equal(s.stock, 70); assert.equal(D.GOALS[s.goal].t, 'Expand to a bigger room');
-  assert.equal(new Sim(JSON.parse(JSON.stringify(s))).goal, s.goal); assert.equal(new Sim({ v: 2, goal: 15, items }).goal, D.GOALS.length); assert.equal(new Sim({ v: 2, goal: 0, items }).goal, 0);
+  assert.equal(new Sim(JSON.parse(JSON.stringify(s))).goal, s.goal); assert.equal(D.GOALS[new Sim({ v: 2, goal: 15, items }).goal].t, 'Get a piece to silver'); assert.equal(D.GOALS[new Sim({ v: 2, goal: 14, items }).goal].t, 'Become a mega club'); assert.equal(new Sim({ v: 2, goal: 0, items }).goal, 0);
   const h = new Sim({ v: 3, items, lv: { __proto__: 5, constructor: 9, bar_copper: -4, dj: '7', nope: 3 }, ups: [null, { id: 'constructor', end: 5 }, { id: 'dj', end: 'x' }, { id: 'dj', end: 1 }, { id: 'dj', end: 2 }] }); assert.equal(h.lvOf('bar_copper'), 1); assert.equal(h.lvOf('dj'), 7); assert.equal(h.ups.length, 1); run(h, 2); assert.equal(h.lvOf('dj'), 8);
 });
 test('upgraded furniture earns more', () => {

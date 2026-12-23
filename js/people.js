@@ -112,6 +112,7 @@
     if (acc === 'shades') { for (const s of [-1, 1]) b.ball(.0225, .0175, .0055, s * .0305, 1.3405, .0845, '#060608', [.5, .06, 0, 0], { ...H, seg: 16, rows: 8, ry: s * .22 }).add(new T.TorusGeometry(.0195, .0017, 5, fine ? 24 : 12).scale(1.12, .88, 1).rotateY(s * .22).translate(s * .0305, 1.3405, .0865), gold, 'brass', HEAD).add(tube([[s * .05, 1.3455, .081], [s * .0735, 1.346, .045], [s * .078, 1.343, -.006]], [.0018, .0018, .0018], { seg: 4, n: 4, flat: 1 }), gold, 'brass', HEAD); b.add(tube([[-.012, 1.346, .0895], [0, 1.348, .0925], [.012, 1.346, .0895]], [.0016, .0016], { seg: 4, n: 4, flat: 1, out: [0, 1, 0] }), gold, 'brass', HEAD); }
     if (acc === 'stache') for (const s of [-1, 1]) b.add(tube([[.0008, 1.2915], [.011, 1.2912], [.0225, 1.2872], [.0295, 1.2805]].map(([x, y]) => [s * x, y, faceZ(x, y) + .0022]), [.0034, .0046, .0036, .0006], { seg: 6, n: 8, flat: .8, out: [0, 0, 1] }), hairs, 'hair', HEAD);
     if (acc === 'hat') { const c = '#17151b'; b.loft([[1.4035, .158, .172, 0, -.012], [1.4085, .160, .174, 0, -.012], [1.411, .150, .164, 0, -.012]], c, 'velvet', { ...H, seg: sg(32) }).loft([[1.41, .094, .108, 0, -.012], [1.462, .087, .1, 0, -.014], [1.492, .078, .088, 0, -.016], [1.5, .05, .062, 0, -.018]], c, 'velvet', { ...H, seg: sg(24) }).loft([[1.41, .0965, .1105, 0, -.012], [1.434, .0935, .1075, 0, -.013]], '#7d1022', 'silk', { ...H, seg: sg(24) }); }
+    if (acc === 'helmet') { const c = '#f0a81e', f = [.05, .3, 0, 0]; b.loft([[1.392, .118, .142, 0, .006], [1.397, .121, .146, 0, .008], [1.402, .108, .124, 0, -.004]], c, f, { ...H, seg: sg(30) }).loft([[1.398, .102, .117, 0, -.012], [1.43, .1, .115, 0, -.012], [1.462, .086, .099, 0, -.012], [1.486, .058, .068, 0, -.012], [1.496, .02, .024, 0, -.012]], c, f, { ...H, seg: sg(26) }).add(tube([[0, 1.41, .106], [0, 1.468, .088], [0, 1.5, .03], [0, 1.502, -.03], [0, 1.476, -.09], [0, 1.41, -.128]], [.01, .012, .012, .01], { seg: 6, n: 14, flat: 1.4 }), c, f, HEAD); }
     if (acc === 'crown') b.loft([[1.392, .1045, .1205, 0, -.012], [1.396, .1055, .1215, 0, -.012], [1.409, .1035, .1195, 0, -.012], [1.413, .1015, .117, 0, -.012]], gold, 'brass', { ...H, seg: sg(32) }).ball(.0085, .0205, .007, 0, 1.427, .1085, gold, 'brass', H).ball(.0055, .0055, .0055, 0, 1.4025, .1105, '#1fa5c8', [.2, .1, .4, 0], { ...H, seg: 8, rows: 6 });
     if (acc === 'phones') { b.add(new T.TorusGeometry(.099, .0075, 6, fine ? 26 : 14, R).scale(1, 1.08, 1).translate(0, 1.352, -.012), '#131218', 'satin', HEAD); for (const s of [-1, 1]) b.cyl(.031, .031, .026, s * .0935, 1.322, -.006, '#131218', 'satin', { ...H, rz: R / 2, seg: sg(18) }).cyl(.02, .02, .03, s * .0965, 1.32, -.006, '#ff2f56', 'glow', { ...H, rz: R / 2, seg: sg(14) }); }
     if (acc === 'chain') b.add(tube([[-.052, 1.196, .0], [-.05, 1.165, .05], [-.026, 1.112, .087], [0, 1.092, .096], [.026, 1.112, .087], [.05, 1.165, .05], [.052, 1.196, .0]], [.0042, .0042], { seg: 5, n: fine ? 26 : 12, flat: 1, out: [0, 0, 1] }), gold, 'brass', CHEST);
@@ -167,6 +168,7 @@
   function dimmer(c) { const l = new T.Color(c).getHSL({ h: 0, s: 0, l: 0 }).l; return l > .5 ? .5 : l > .2 ? .7 : 1; }
 
   const GLASS = new Builder().cyl(.026, .018, .06, 0, 0, 0, '#ff9a3c', 'soft', { seg: 8 }).geometry();
+  const HAMMER = new Builder().cyl(.0115, .0135, .24, 0, 0, 0, '#8a5a2c', 'wood', { seg: 8 }).box(.04, .042, .125, 0, .225, .012, '#c9ccd4', 'steel').geometry();
   function pose(g, mode, ph, id, holding) {
     const { bones: B, h0 } = g.userData, s = Math.sin(ph), c = Math.cos(ph), s2 = Math.sin(ph * 2), R = (i, x = 0, y = 0, z = 0) => B[i].rotation.set(x, y, z);
     let dx = 0, dy = 0, knee = 0, hz = 0, hy = 0, cz = 0, cy = 0, cx = 0, nx = 0, ny = 0, aL = [.02, 0, -.05], aR = [.02, 0, .05], fL = -.18, fR = -.18, tL = 0, tR = 0, kL = 0, kR = 0;
@@ -183,11 +185,12 @@
         default: cx = .16; nx = .16 + s2 * .12; aL = [-.85, 0, -.08]; aR = [-.8 + s * .05, 0, .08]; fL = -.75 + s * .1; fR = -.75 - s * .1; if (Math.sin(ph / 16) > .5) { aR = [-2.7 + s2 * .1, 0, .1]; fR = -.25; } knee *= .6;
       }
     } else if (mode === 'work') { aL = [-.8 + s * .12, 0, -.05]; aR = [-.8 - s * .12, 0, .05]; fL = -1.2; fR = -1.2 + Math.sin(ph * 3) * .25; nx = .22; }
+    else if (mode === 'hammer') { const k = Math.pow(.5 + .5 * Math.cos(ph), 2); knee = .2; cx = .2; nx = .3; aR = [-.75 - k * 1.15, 0, .1]; fR = -.75 - k * .6; aL = [-.7, 0, -.12]; fL = -.9; dy = 0; }
     else { const q = Math.sin(ph * .22 + id); dx = q * .015; hz = q * .035; cz = -q * .035; ny = Math.sin(ph * .13 + id * 2) * .5; }
     if (holding && mode !== 'work') { aR = [-.35, 0, .12]; fR = -1.55 - (Math.sin(ph * .3 + id) > .85 ? .7 : 0); }
     B[0].position.set(h0.x + dx, h0.y + dy - .7 * (1 - Math.cos(knee)), h0.z);
     R(0, 0, hy, hz); R(1, cx, cy, cz); R(2, nx - cx, ny, -cz * .5); R(AL, ...aL); R(AR, ...aR); R(FL, fL); R(FR, fR);
     R(TL, tL - knee, 0, -hz * .9 - dx * .9); R(TR, tR - knee, 0, -hz * .9 - dx * .9); R(SL, kL + knee * 2); R(SR, kR + knee * 2);
   }
-  Object.assign(Models, { person, pose, GLASS, FR, FEM, tube });
+  Object.assign(Models, { person, pose, GLASS, HAMMER, FR, FEM, tube });
 })(this);

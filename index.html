@@ -12,6 +12,7 @@
 <main id="stage">
   <canvas id="view" tabindex="0" aria-label="3D view of the club. Tap guests to serve them, cash to collect it, furniture to change it, or the floor to walk."></canvas>
   <div id="ui">
+    <div id="marks"></div>
     <header id="top">
       <button id="me" data-act="open" data-v="me" aria-label="My avatar and club"><img alt=""><b id="lvl"></b></button>
       <div class="id"><h1 id="name"></h1><p id="where"></p></div>
@@ -23,16 +24,17 @@
       </div>
     </header>
     <div id="cards">
-      <button id="now" data-act="open" data-v="music"><img data-i="vinyl" alt=""><span class="t"><strong id="trk"></strong><small id="gen"></small><i><b id="hypeb"></b></i></span><em id="mult"></em></button>
-      <button id="promo" data-act="promo"><img data-i="promo" alt=""><span id="promot"></span></button>
+      <button id="now" data-act="open" data-v="music" aria-label="Music and crowd"><img data-i="vinyl" alt=""><span class="t"><strong id="trk"></strong><small id="gen"></small><i><b id="hypeb"></b></i></span><em id="mult"></em></button>
+      <button id="promo" data-act="promo"><img data-i="promo" alt=""><span><small id="promol"></small><strong id="promot"></strong></span></button>
       <button id="todo" data-act="todo"><img id="todoi" alt=""><span class="t"><strong id="todot"></strong><small id="todos"></small><i><b id="todob"></b></i></span><em id="todog"></em></button>
     </div>
     <button id="tips" data-act="tips"><img data-i="cash" alt=""><span>Tips</span><strong id="tipn"></strong></button>
     <button id="tank" data-act="restock"><img data-i="drink" alt=""><span class="tube"><b id="tankb"></b></span><strong id="tankn"></strong><small id="tankc"></small></button>
-    <div id="tools"><button id="snd" data-act="sound" aria-pressed="false">Sound off</button><button class="z" data-act="zoom" data-v="1.3" aria-label="Zoom in">+</button><button class="z" data-act="zoom" data-v="0.77" aria-label="Zoom out">−</button></div>
+    <div id="tools"><button id="snd" data-act="sound" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" class="line" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="yes" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="no" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button><button class="z" data-act="zoom" data-v="1.3" aria-label="Zoom in">+</button><button class="z" data-act="zoom" data-v="0.77" aria-label="Zoom out">−</button></div>
     <nav id="dock" aria-label="Main menu"></nav>
     <section id="sheet" hidden><header><h2 id="sheett"></h2><button class="x" data-act="shut" aria-label="Close"><svg viewBox="0 0 20 20" width="20" height="20"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></header><div id="body"></div></section>
     <section id="strip" hidden><header id="cats"></header><div id="goods"></div></section>
+    <section id="piece" aria-label="Selected piece" hidden></section>
     <div id="visitbar" hidden></div>
     <div id="spot" hidden></div>
     <div id="float" aria-hidden="true"></div>
@@ -51,6 +53,7 @@
 <script src="js/city.js"></script>
 <script src="js/view.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/ads.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

@@ -15,6 +15,8 @@
       }
       this.on = !this.on; this.on ? this.ctx.resume() : this.ctx.suspend(); this.next = this.ctx.currentTime + .05; return this.on;
     },
+    // Quiet while an ad plays
+    hush(q) { if (this.ctx && this.on) q ? this.ctx.suspend() : this.ctx.resume(); },
     tone(f, t, len, vol, type, to) { const x = this.ctx, o = x.createOscillator(), g = x.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + len); },
     hit(t, len, vol, freq) { const x = this.ctx, s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(); s.buffer = this.noise; f.type = 'highpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(f); f.connect(g); g.connect(this.out); s.start(t); s.stop(t + len); },
     pump(track, playing) {

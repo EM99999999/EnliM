@@ -156,15 +156,15 @@
     { t: 'Promote your club', s: 'Fill the room for a minute', r: 100, p: s => s.stats.promos, go: ['promo'] },
     { t: 'Hire a second bartender', s: 'Nobody likes waiting for a drink', r: 200, p: s => s.count('bartender') / 2, go: ['open', 'staff'] },
     { t: 'Expand to a bigger room', s: 'More space, more guests, more sales', r: 300, p: s => s.room, go: ['open', 'expand'] },
-    { t: 'Finish three upgrades', s: 'They carry on while you are away', r: 400, p: s => s.stats.built / 3, go: ['open', 'up'] },
+    { t: 'Put two builders to work', s: 'Two upgrades can run side by side', r: 400, p: s => s.ups.length / 2, go: ['open', 'up'] },
     { t: 'Reach 250 luxury', s: 'Decor brings bigger spenders', r: 250, p: s => s.luxury / 250, go: ['shop', 'Decor'] },
     { t: 'Book a look-alike', s: 'Your popularity climbs while they are in', r: 300, p: s => s.stats.stars, go: ['open', 'stars'] },
     { t: 'Hire a bouncer', s: 'No more troublemakers', r: 300, p: s => s.count('bouncer'), go: ['open', 'staff'] },
     { t: 'Lay an LED wave floor', s: 'Premium floors earn bigger tips', r: 600, p: s => (s.best('dance') - 1) / 2, go: ['shop', 'Dance floors'] },
     { t: 'Become a big club', s: 'Room for 38 guests', r: 800, p: s => s.room / 2, go: ['open', 'expand'] },
     { t: 'Open a VIP lounge', s: 'VIPs only buy the best drinks', r: 1200, p: s => +s.has('vip'), go: ['shop', 'VIP lounges'] },
-    { t: 'Get a piece to silver', s: 'Reach level 5 with any piece', r: 1500, p: s => s.topLevel / 5, go: ['open', 'up'] },
     { t: 'Become a mega club', s: 'The biggest room there is', r: 2500, p: s => s.room / 3, go: ['open', 'expand'] },
+    { t: 'Get a piece to silver', s: 'Reach level 5 with any piece', r: 1500, p: s => s.topLevel / 5, go: ['open', 'up'] },
   ];
   const D = { UP, RANKS, groupOf, upTime, upCost, adCut, atLevel, says, rankOf, HYPE, GOALS, ITEMS, SIZES, DRINKS, TINTS, LIGHTS, ROLES, GENRES, TRACKS, STARS, CITIES, WALLS, FLOORS, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, MAX: 20, DOOR_X: 1 };
   if (typeof module !== 'undefined') module.exports = D; else root.D = D;

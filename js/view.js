@@ -1,6 +1,6 @@
 // Draws a Sim with three.js. Reads simulation state, never changes it.
 (function (root) {
-  const T = THREE, { ITEMS, SIZES, WALLS, FLOORS, DOOR_X } = D, { Builder, person, pose, furniture, accent, material, environment, car, iconModel, RIM, GLASS, FR } = Models;
+  const T = THREE, { ITEMS, SIZES, WALLS, FLOORS, DOOR_X } = D, { Builder, person, pose, furniture, accent, material, environment, car, iconModel, RIM, GLASS, HAMMER, FR } = Models;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const { lin, canvas, radial, mirror } = Surfaces, mixc = (a, b, t) => '#' + new T.Color(a).lerp(new T.Color(b), t).getHexString();
   const free = o => { o.parent && o.parent.remove(o); o.traverse(m => { if (m.geometry && !m.userData.shared) m.geometry.dispose(); if (m.skeleton) m.skeleton.dispose(); if (m.userData.own) { for (const k of ['map', 'bumpMap']) m.material[k] && m.material[k].dispose(); m.material.dispose(); } }); };
@@ -207,7 +207,7 @@
       this.t += dt; const t = this.t, bpm = D.TRACKS[sim.track].bpm, music = sim.has('dj'), r = this.r;
       const key = [sim.room, sim.city, sim.wall, sim.floor, sim.light, sim.name, sim.nonce].join('|'); if (key !== this.key) {  this.key = key; this.room(sim); }
       const ik = [sim.nonce, sim.city, sim.grid.version, sim.light, sim.look || 0].join('|'); if (ik !== this.ikey) { this.ikey = ik; this.furnish(sim); }
-      const ph = t * bpm / 60 * Math.PI; for (const d of this.djs) pose(d.p, music && !still ? 'dj' : '', ph, 0); this.lights(sim, t, bpm, music); this.city.move(t); this.sparks(dt); let foot = 0; const M4 = new T.Matrix4();
+      const ph = t * bpm / 60 * Math.PI; for (const d of this.djs) pose(d.p, music && !still ? 'dj' : '', ph, 0); this.lights(sim, t, bpm, music); this.city.move(t); this.sparks(dt); this.crew(sim, t); if (this.pick) this.pick.children[0].material.opacity = still ? .9 : .7 + .3 * Math.sin(t * 4); let foot = 0; const M4 = new T.Matrix4();
 
       const seen = new Set();
       for (const a of sim.guests.concat(sim.staff, sim.player)) {
@@ -240,6 +240,29 @@
       if (this.auto && this.q && ++this.frames > 40) { this.slow += dt > .045 ? 1 : -.6; this.slow = Math.max(0, this.slow); if (this.slow > 45) this.setQuality(this.q - 1); }
     }
 
+    // One builder hammers away beside each piece that is being upgraded.
+    crew(sim, t) {
+      const key = [this.ikey, ...sim.ups.map(u => u.id)].join(); if (key !== this.crewKey) {
+        this.crewKey = key; for (const w of this.workers || []) free(w.g); this.workers = [];
+        sim.ups.forEach((u, i) => {
+          const o = sim.items.find(k => k.id === u.id); if (!o) return; const it = ITEMS[o.id], [w, d] = o.r % 2 ? [it.d, it.w] : [it.w, it.d], X = o.x + w / 2, Z = o.y + d / 2, taken = G.anchors(o).map(String), at = [];
+          // Beside the piece, away from where guests stand and on the side the camera sees
+          for (let x = o.x - 1; x <= o.x + w; x++) for (let y = o.y - 1; y <= o.y + d; y++) if ((x < o.x || x >= o.x + w) !== (y < o.y || y >= o.y + d) && sim.grid.walk(x, y)) at.push([x, y, (taken.includes([x, y].join()) ? 0 : 9) + x + y]);
+          if (it.layer === 'ceil') at.push([o.x, o.y, 99]); if (!at.length) return; const [x, y] = at.sort((a, b) => b[2] - a[2])[0];
+          const g = person({ skin: (i * 2 + 1) % 5, hair: '#24160f', hs: 'short', fit: 'vest', top: '#c96a14', bot: '#2a2d3a', acc: 'helmet' }), h = new T.Mesh(HAMMER, Models.SOLID); h.userData.shared = true; h.position.set(0, -.27, .015); h.rotation.x = 1.45; g.userData.bones[FR].add(h);
+          const flash = new T.Sprite(new T.SpriteMaterial({ map: radial, color: lin('#ffd27a', 3), transparent: true, blending: T.AdditiveBlending, depthWrite: false })); flash.userData.own = true; flash.scale.set(.5, .5, 1); g.add(flash);
+          const dx = X - x - .5, dz = Z - y - .5, r = it.layer === 'ceil' ? Math.PI / 4 : Math.atan2(dx, dz), side = Math.abs(dx) > w / 2 ? [Math.sign(dx) * .22, 0] : Math.abs(dz) > d / 2 ? [0, Math.sign(dz) * .22] : [0, 0]; g.position.set(x + .5 + side[0], this.level(sim, x, y), y + .5 + side[1]); g.rotation.y = side[0] ? Math.sign(dx) * Math.PI / 2 : side[1] ? (dz > 0 ? 0 : Math.PI) : r; g.scale.setScalar(1.02); this.folk.add(g); this.workers.push({ g, flash, i });
+        });
+      }
+      for (const { g, flash, i } of this.workers) { const ph = t * 7 + i * 1.7; pose(g, still ? 'work' : 'hammer', ph, i); const k = still ? 0 : Math.max(0, -Math.cos(ph - .25)); flash.position.set(.17, .74, .42); flash.material.opacity = Math.pow(k, 14); }
+    }
+    // Brackets round the piece whose panel is open
+    setPick(o) {
+      const key = o ? [o.uid, o.id, o.x, o.y, o.r].join() : ''; if (key === this.pickKey) return; this.pickKey = key; if (this.pick) { free(this.pick); this.pick = null; } if (!o) return;
+      const it = ITEMS[o.id], odd = o.r % 2, w = (odd ? it.d : it.w) / 2 + .1, d = (odd ? it.w : it.d) / 2 + .1, m = new T.MeshBasicMaterial({ color: lin('#ffd27a', 2.2), transparent: true, depthWrite: false }), g = new T.Group(), L = .34;
+      for (const x of [-1, 1]) for (const z of [-1, 1]) for (const [a, b, px, pz] of [[L, .05, x * (w - L / 2), z * d], [.05, L, x * w, z * (d - L / 2)]]) { const q = new T.Mesh(new T.PlaneGeometry(a, b).rotateX(-Math.PI / 2), m); q.position.set(px, 0, pz); q.renderOrder = 3; g.add(q); }
+      g.children[0].userData.own = true; g.position.set(o.x + (odd ? it.d : it.w) / 2, .125, o.y + (odd ? it.w : it.d) / 2); this.pick = g; this.fx.add(g);
+    }
     // A finished upgrade: a ring runs out from the piece, light shoots up and sparks fall.
     celebrate(uid) {
       const g = this.things.children.find(k => k.userData.uid === uid); if (!g || still) return; const { x, z } = g.position, c = lin('#ffc65a'), add = o => ({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, ...o });
@@ -257,8 +280,9 @@
     cast(px, py) { this.ray.setFromCamera({ x: px / this.W * 2 - 1, y: 1 - py / this.H * 2 }, this.cam); }
     ground(px, py) { this.cast(px, py); const v = new T.Vector3(); return this.ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), v) ? [Math.floor(v.x), Math.floor(v.z)] : null; }
     item(px, py) { this.cast(px, py); for (const h of this.ray.intersectObjects(this.things.children.map(g => g.children[0]), false)) { let o = h.object; while (o && !o.userData.uid) o = o.parent; if (o) return o.userData.uid; } return 0; }
-    entity(sim, px, py) {
-      let best = null, bd = matchMedia('(pointer: coarse)').matches ? 40 : 30; const test = (type, a, h) => { const [x, y] = this.project(a.x, a.y, h), d = Math.hypot(x - px, y - py) - (type === 'trouble' ? 8 : 0); if (d < bd) { bd = d; best = { type, id: a.id }; } };
+    entity(sim, px, py, tight) {
+      // Reach in pixels. It is shorter over furniture, so a piece with guests or cash in front of it can still be tapped.
+      let best = null, bd = 0; const k = (tight ? .5 : 1) * (matchMedia('(pointer: coarse)').matches ? 1.2 : 1), reach = { coin: 26 * k, trash: 24 * k, trouble: 34 * Math.max(.8, k), serve: 24 * k }, test = (type, a, h) => { const [x, y] = this.project(a.x, a.y, h), d = Math.hypot(x - px, y - py) - reach[type]; if (d < bd) { bd = d; best = { type, id: a.id }; } };
       for (const c of sim.coins) test('coin', c, .15); for (const c of sim.trash) test('trash', c, .1);
       for (const g of sim.guests) if (g.trouble && g.state !== 'queue' && g.state !== 'leave') { test('trouble', g, .8); test('trouble', g, 1.78); }
       for (const g of sim.guests) if (g.state === 'waitDrink') { test('serve', g, .8); test('serve', g, 1.78); }
@@ -266,16 +290,16 @@
     }
 
     // ---------- thumbnails for the shop ----------
-    thumb(make, size = 192) {
+    thumb(make, size = 192, exposure = 1.3) {
       if (!this.tr) {
-        const r = this.tr = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(size, size, false); r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.3;
+        const r = this.tr = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.3;
         this.ts = new T.Scene(); this.ts.environment = environment(r, '#ff1f3d', '#2f6bff'); this.ts.add(new T.HemisphereLight('#cdd6ff', '#1a1416', .3)); for (const [c, k, x, y, z] of [['#fff1e0', 1.25, 3, 5, 7], ['#ff1f3d', 1, -7, 2, -2], ['#2f6bff', 1.1, 7, 3, -4]]) { const l = new T.DirectionalLight(c, k); l.position.set(x, y, z); this.ts.add(l); } this.tc = new T.OrthographicCamera(-1, 1, 1, -1, .1, 60);
       }
-      const g = make(); this.ts.add(g); g.updateMatrixWorld(true); const s = g.userData.view || new T.Box3().setFromObject(g).getBoundingSphere(new T.Sphere()), c = s.center, k = s.radius * (g.userData.fit || .9);
-      this.tc.position.set(c.x + 9, c.y + (g.userData.view ? 2.5 : 7), c.z + 12); this.tc.lookAt(c); Object.assign(this.tc, { left: -k, right: k, top: k, bottom: -k }); this.tc.updateProjectionMatrix(); this.tr.toneMappingExposure = g.userData.view ? .82 : 1.3; this.tr.render(this.ts, this.tc); const url = this.tr.domElement.toDataURL(); free(g); return url;
+      if (this.tr.domElement.width !== size) this.tr.setSize(size, size, false); const g = make(); this.ts.add(g); g.updateMatrixWorld(true); const s = g.userData.view || new T.Box3().setFromObject(g).getBoundingSphere(new T.Sphere()), c = s.center, k = s.radius * (g.userData.fit || .9);
+      this.tc.position.set(c.x + 9, c.y + (g.userData.view ? 2.5 : 7), c.z + 12); this.tc.lookAt(c); Object.assign(this.tc, { left: -k, right: k, top: k, bottom: -k }); this.tc.updateProjectionMatrix(); this.tr.toneMappingExposure = g.userData.view ? .82 : exposure; this.tr.render(this.ts, this.tc); const url = this.tr.domElement.toDataURL(); free(g); return url;
     }
-    itemThumb(id, c = 0) { return this.thumb(() => { const u = accent(id, c, ['#ff1f3d', '#2f6bff']), g = furniture(id, u); Surfaces.dress(g, id, u); if (ITEMS[id].layer === 'floor') g.userData.fit = 1; return g; }); }
-    iconThumb(name) { return this.thumb(() => iconModel(name)); }
+    itemThumb(id, c = 0, size) { return this.thumb(() => { const u = accent(id, c, ['#ff1f3d', '#2f6bff']), g = furniture(id, u); Surfaces.dress(g, id, u); if (ITEMS[id].layer === 'floor') g.userData.fit = 1; return g; }, size); }
+    iconThumb(name) { return this.thumb(() => iconModel(name), 192, .92); }
     personThumb(look) { return this.thumb(() => { const g = new T.Group(), p = person(look, 1); pose(p, '', 3, 1); p.rotation.y = .42; g.add(p); g.userData.view = new T.Sphere(new T.Vector3(0, 1.255, 0), .265); return g; }); }
   }
   root.View = View;
