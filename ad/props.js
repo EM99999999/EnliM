@@ -31,7 +31,7 @@
     return f => {
       const b = Math.floor(f / beat), big = b ? [1, .5, .2, .06][f - b * beat] || 0 : 0, pick = [(b * 3) % half, half + (b * 3 + 2) % half]; lamps.forEach((l, j) => { l.position.copy(L[pick[j]].position); l.intensity = 1.6 * big; });
       L.forEach((m, i) => {
-        const c = Math.floor(f / 8), on = R(i * 7.7 + c * 3.1) > .4 ? Math.floor(R(i * 5 + c) * 6) : 99, d = f - c * 8 - on, main = big > 0 && pick.includes(i), k = main ? big : d === 0 ? .8 : d === 1 ? .35 : d === 2 ? .1 : 0; m.visible = k > 0 && m.position.distanceTo(V.cam.position) > 1.3; if (!m.visible) return;
+        const c = Math.floor(f / 8), on = R(i * 7.7 + c * 3.1) > .4 ? Math.floor(R(i * 5 + c) * 6) : 99, d = f - c * 8 - on, main = big > 0 && pick.includes(i), k = main ? big : d === 0 ? .8 : d === 1 ? .35 : d === 2 ? .1 : 0; m.visible = k > 0 && m.position.distanceTo(V.cam.position) > (main ? 1.3 : 2); if (!m.visible) return;
         m.scale.setScalar(main ? .45 + .55 * k : .3 + .24 * k); m.material.opacity = k; m.quaternion.copy(V.cam.quaternion);
       });
       return big;
