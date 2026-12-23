@@ -8,9 +8,13 @@ Play locally: `npm start`, then open http://localhost:8080. There is no build st
 |---|---|
 | `www/js/data.js` | All content and balance: samurai, stages, difficulties, swords, items, powers, bosses. Start here to tune the game |
 | `www/js/game.js` | Combat rules, waves, boss behaviour, drawing |
-| `www/js/actors.js` | Samurai, soldiers and demons: sculpting, skeleton, animation, materials |
+| `www/js/hero.js` | The samurai: body, armour, helmet, mask, cape, katana, stances and strokes |
+| `www/js/wardrobe.js` | All clothes, helmets, masks and capes with their prices, and the piece of the week |
+| `www/js/actors.js` | Soldiers and demons, the skeleton, instanced drawing, materials |
+| `www/js/yard.js` | Banners, paper lanterns, wooden lantern and crate |
 | `www/models/` | Textured characters and scenery, made by the two tools below |
 | `tools/rig.mjs` | Fits still models to the game's skeleton and shrinks them |
+| `tools/poses.mjs` | Builds the samurai's stances and strokes: guard, sword draw, overhead cut, low sweep, leap, thrust, sprint |
 | `tools/paint.py` | Paints the ground, grass and leaf textures |
 | `www/js/motion.js` | Animation data for the skeleton |
 | `www/js/creatures.js` | Beasts, bosses, scenery and pickups |
@@ -28,6 +32,7 @@ Play locally: `npm start`, then open http://localhost:8080. There is no build st
 | Tomoe | Dancer | Rising Rhythm | Blossom Step | Storm of Petals |
 | Daichi | Tank | Stone Skin | Mountain Breaker | Sleeping Dragon |
 | Kohana | Mage | Soul Thief | Soul Orb | Spirit Rush |
+| Tenka | Commander | Fear of the Throne | War Banner | Golden Army |
 
 You choose the samurai and the sword before every fight. To add one, add an entry to `HEROES` in `data.js` and its skill and ultimate to `useSkill` and `useUlt` in `game.js`.
 
@@ -69,6 +74,19 @@ Forty katanas in five ranks. A higher rank has more abilities and costs more to 
 
 To add a katana, add a `blade(...)` line to `SWORDS` in `data.js` and a picture `www/models/sword-<id>.webp`. To add an ability, describe it in `ABILITIES` and give it its effect in `game.js`.
 
+## Clothes
+
+Every samurai has four places for clothes, and every piece fits every samurai. Clothes change only the look, never the strength, and each samurai remembers what they wear. Touch a piece to try it on before buying; drag to turn the samurai.
+
+| Place | Pieces | Come with a samurai | Coins, money or ads | Only for ads | One week at a time |
+|---|---|---|---|---|---|
+| Armour | 17 | 7 | 7 | Deep Abyss (20), Thunder God (35) | Moonlit Armour |
+| Helmets | 16 | 7 | 6 | Fox Ears (6), Storm Helmet (18) | Comet Helmet |
+| Masks | 15 | 6 | 6 | White Oni (10), Night Fox (24) | Ice Oni |
+| Capes | 15 | 7 | 5 | Three Tails (14), Violet Curse (28) | Burning Hem |
+
+Prices run from 800 coins, $0.99 or 2 ads to 60,000 coins, $9.99 or 35 ads. The piece of the week changes every Monday (UTC) and cannot be bought with coins. To add a piece, add a line to `wardrobe.js` and a picture `www/models/wear-<id>.webp`.
+
 ## Unlocks, chests and ads
 
 Everything below is set in `www/js/data.js` (`HEROES`, `STAGES`, `SWORDS`, `CHARMS`, `TOOLS`, `BOOSTS`, `CHESTS`, `FOES`).
@@ -81,6 +99,7 @@ Everything below is set in `www/js/data.js` (`HEROES`, `STAGES`, `SWORDS`, `CHAR
 | Kohana | 142 | 16,000 | $4.99 | 20 |
 | Kage | 162 | 35,000 | $7.99 | 32 |
 | Daichi | 190 | 75,000 | $12.99 | 50 |
+| Tenka | 225 | 150,000 | $19.99 | 80 |
 
 | Map | Rewards | Enemy strength | Boss | Coins | Money | Ads |
 |---|---|---|---|---|---|---|
@@ -93,7 +112,7 @@ Everything below is set in `www/js/data.js` (`HEROES`, `STAGES`, `SWORDS`, `CHAR
 | Thunder Peak | x14 | 17 | Raiga | 240,000 | $13.99 | 65 |
 | The Other Side | x20 | 24 | Enma | 400,000 | $16.99 | 80 |
 
-The shop puts samurai, katanas, power-ups, maps and chests in one place, one tab each. Every katana except the secret one can be bought with coins, money or ads; the ones with a challenge can still be earned free. Charms and tools can be bought early or come free with your level.
+The shop puts samurai, clothes, katanas, power-ups, maps and chests in one place, one tab each. Every katana except the secret one can be bought with coins, money or ads; the ones with a challenge can still be earned free. Charms and tools can be bought early or come free with your level.
 
 Power-ups last one fight and are switched on before it (`BOOSTS`): Dragon Tea (+30% damage), Iron Skin (+40% health), Head Start (3 powers at the start), Second Life (one more revival). One costs 400 to 900 coins or one ad, and $0.99 buys five.
 

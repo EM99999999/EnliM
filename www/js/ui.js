@@ -1,6 +1,8 @@
 // Menus, saved progress, input and the in-battle display.
 import { Game } from './game.js';
-import { loadModels, loadPaint, MODELS } from './actors.js';
+import { loadModels, loadPaint, loadPics, MODELS } from './actors.js';
+import { needs, canWear, fetchLook } from './hero.js';
+import { WEAR, SLOTS, weekly, wearOf } from './wardrobe.js';
 import { sfx, wake, sleep, setSound } from './audio.js';
 import * as D from './data.js';
 import * as store from './store.js';
@@ -9,7 +11,7 @@ const coin = n => `<span class="coin">${icon('coin')}${Math.round(n).toLocaleStr
 
 /* ---------- saved progress ---------- */
 const KEY = 'last-blade-v1';
-let S = { coins: 0, lv: 1, xp: 0, kills: 0, own: ['rusty'], up: {}, mods: {}, sword: 'rusty', hero: 'ren', used: {}, charm: 'paper', tool: 'sandals', stage: 0, diff: 0, clear: {}, hunts: 0, told: [], sound: true, shake: true, slashes: 0, runs: 0, fresh: [], heroes: ['ren'], maps: null, seen: {}, daily: '', boxes: 0, items: [], boosts: {} };
+let S = { coins: 0, lv: 1, xp: 0, kills: 0, own: ['rusty'], up: {}, mods: {}, sword: 'rusty', hero: 'ren', used: {}, charm: 'paper', tool: 'sandals', stage: 0, diff: 0, clear: {}, hunts: 0, told: [], sound: true, shake: true, slashes: 0, runs: 0, fresh: [], heroes: ['ren'], maps: null, seen: {}, daily: '', boxes: 0, items: [], boosts: {}, wear: {}, closet: [] };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const xpNeed = () => 60 + S.lv * 45, upOf = id => S.up[id] || 1, sword = id => SWORDS.find(s => s.id === id);
@@ -21,6 +23,9 @@ const cleared = (s, d) => !!S.clear[s + '-' + d], anyClear = s => DIFFS.some((_,
 if (!S.maps) S.maps = STAGES.filter((s, i) => i && (anyClear(i - 1) || anyClear(i))).map(s => s.id); if (!S.heroes.includes(S.hero)) S.hero = 'ren';
 const stageOpen = s => s === 0 || S.maps.includes(STAGES[s].id), has = h => S.heroes.includes(h.id), adsOf = id => S.seen[id] || 0, hasItem = k => S.lv >= ITEMS[k].lv || S.items.includes(k);
 const diffOpen = (s, d) => stageOpen(s) && (d === 0 || cleared(s, d - 1));
+// clothes: every piece fits every samurai, and each samurai remembers what they wear
+const CLOTHES = Object.entries(WEAR).flatMap(([slot, L]) => L.filter(x => !x.free).map(x => [x.id, slot])), slotOf = id => CLOTHES.find(x => x[0] === id)?.[1], piece = id => { const k = slotOf(id); return k && wearOf(k, id); };
+const mine = x => !!x.free || S.closet.includes(x.id) || S.heroes.includes(x.of), lookOf = h => { const L = { ...h.wear }; for (const k in SLOTS) { const w = S.wear[h.id]?.[k], x = w && WEAR[k].find(q => q.id === w); if (x && mine(x)) L[k] = w; } return L; };
 let bestKills = 0, secret = false;
 const need = s => { const g = s.get; return { start: '', level: `Reach level ${g.n}`, clear: `Clear ${STAGES[g.s]?.name} on ${DIFFS[g.d]?.name}`, coins: 'Sold in the shop', kills: `Cut down ${g.n} enemies in one run`, total: `Cut down ${(g.n || 0).toLocaleString()} enemies in total (${S.kills.toLocaleString()} so far)`, hunt: `Win ${g.n} hunts (${S.hunts} so far)`, secret: 'Take the rusty blade and a mirror to the end of any road' }[g.t]; };
 function unlocks() { const out = []; for (const s of SWORDS) { if (S.own.includes(s.id)) continue; const g = s.get; if ((g.t === 'level' && S.lv >= g.n) || (g.t === 'clear' && cleared(g.s, g.d)) || (g.t === 'kills' && bestKills >= g.n) || (g.t === 'total' && S.kills >= g.n) || (g.t === 'hunt' && S.hunts >= g.n) || (g.t === 'secret' && secret)) { S.own.push(s.id); S.fresh.push(s.id); out.push(s); } } return out; }
@@ -70,11 +75,11 @@ const ui = {
   },
 };
 let eye = S.hero; // the samurai on show, which may still be locked
-const who = () => HEROES.find(h => h.id === (view === 'pick' || (view === 'shop' && aisle === 'hero') ? eye : S.hero)) || HEROES[0]; let view = 'main', aisle = 'hero', from = 'main'; const CAST = [...new Set([who().body, 'samurai'])].concat('ronin ninja yurei oni wolf lantern bones demon spider geisha bamboo pine dead torii lamp grave rock cliff lavarock firepit fence temple castle chest'.split(' '), STAGES[S.stage]?.models || []); let got = 0;
-await Promise.all([loadPaint(['floor', 'slab', 'tuft', 'spray', 'shrub', 'bloom', 'cloud']), loadModels(CAST, () => { $('loadt').textContent = `Sharpening the blade, ${Math.round(++got / CAST.length * 100)}%`; })]);
+const who = () => HEROES.find(h => h.id === (view === 'pick' || (view === 'shop' && aisle === 'hero') ? eye : S.hero)) || HEROES[0]; let view = 'main', aisle = 'hero', from = 'main'; const FIRST = needs(lookOf(who())), CAST = [...new Set(FIRST[0])].concat('ronin ninja yurei oni wolf lantern bones demon spider geisha bamboo pine dead torii lamp grave rock cliff lavarock firepit fence temple castle chest'.split(' '), STAGES[S.stage]?.models || []); let got = 0;
+await Promise.all([loadPaint(['floor', 'slab', 'tuft', 'spray', 'shrub', 'bloom', 'cloud', 'yard']), loadPics([...FIRST[1], 'slash']), loadModels(CAST, () => { $('loadt').textContent = `Sharpening the blade, ${Math.round(++got / CAST.length * 100)}%`; })]);
 const G = new Game($('gl'), $('ov'), ui);
 // the other samurai arrive while you are in the menu
-const rest = Promise.all([loadModels(HEROES.map(h => h.body)).then(() => { G.hero.dirty = 1; }), loadModels(['guard', 'hound', 'captain', 'reaper', 'were', 'lich']).then(() => G.moreFoes())]);
+const rest = Promise.all([Promise.all(HEROES.map(h => fetchLook(lookOf(h)))), loadModels(['guard', 'hound', 'captain', 'reaper', 'were', 'lich']).then(() => G.moreFoes())]);
 function open(html) { modal = true; $('modal').hidden = false; $('modal').innerHTML = html; $('modal').scrollTop = 0; endStick(); }
 function shut() { modal = false; $('modal').classList.remove('ink'); $('modal').hidden = true; $('modal').onclick = null; $('modal').innerHTML = ''; }
 let toastT; const toast = t => { $('toast').textContent = t; $('toast').className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => $('toast').className = '', 2200); };
@@ -88,9 +93,15 @@ const packs = i => STAGES[i].models || [], ready = i => packs(i).every(n => MODE
 function visit(i) { if (ready(i)) return G.look(i); toast(`On the road to ${STAGES[i].name}`); loadModels(packs(i)).then(() => { if (S.stage === i && G.mode === 'home') G.look(i); }).catch(() => toast('Could not load this map. Check your connection')); }
 function home() { const at = ready(S.stage) ? S.stage : Math.max(0, STAGES.indexOf(G.stage)); G.home(at); if (at !== S.stage) visit(S.stage); $('hud').hidden = true; $('cine').hidden = true; $('home').hidden = false; view = 'main'; eye = S.hero; sel = S.sword; if (!diffOpen(S.stage, S.diff)) S.diff = 0; render(); }
 const pick = h => { hunting = !!h; home(); view = 'pick'; render(); };
-function dress(id) { G.dress(sword(id), upOf(id), who()); }
+let slot = 'suit', trying = {}, aimed = ''; // the dressing room: which piece of clothing, and what is tried on but not bought
+const inRoom = () => view === 'shop' && aisle === 'wear', worn = () => ({ ...lookOf(who()), ...(inRoom() ? trying : {}) });
+let busy = ''; // clothes on their way from the server
+function dress(id) {
+  const L = worn(), key = Object.values(L).join(); if (inRoom() && !canWear(L) && busy !== key) { busy = key; fetchLook(L).then(() => { if (busy === key) busy = ''; if (inRoom()) render(); }, () => { busy = ''; toast('Could not load this. Check your connection'); }); }
+  G.dress(sword(id), upOf(id), who(), L); const at = inRoom() ? slot : '', V = G.view; if (at !== aimed) { aimed = at; V.to = at === 'cape' ? 3.5 : at === 'helm' || at === 'mask' ? -.12 : .35; } G.hero.pop(at ? .55 : 0); V.zoom = at === 'helm' || at === 'mask' ? 1 : 0;
+}
 function render() {
-  const st = STAGES[S.stage], P = $('panel'), daily = S.daily !== today(); $('home').className = view === 'pick' || view === 'shop' ? 'choosing' : ''; G.raise = !!$('home').className; $('lv').textContent = 'Level ' + S.lv; $('lvbar').style.width = S.xp / xpNeed() * 100 + '%'; $('coins').innerHTML = coin(S.coins); for (const k of use) if (!S.boosts[k]) use.delete(k); $('set').innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 5h18v3H3zM3 11h18v3H3zM3 17h18v3H3z" fill="currentColor"/></svg>'; dress(view === 'swords' || (view === 'shop' && aisle === 'sword') ? sel : S.sword);
+  const st = STAGES[S.stage], P = $('panel'), daily = S.daily !== today(); if (!inRoom()) trying = {}; $('home').className = (view === 'pick' || view === 'shop' ? 'choosing' : '') + (inRoom() ? ' room' : ''); G.raise = !!$('home').className; G.room = inRoom(); $('lv').textContent = 'Level ' + S.lv; $('lvbar').style.width = S.xp / xpNeed() * 100 + '%'; $('coins').innerHTML = coin(S.coins); for (const k of use) if (!S.boosts[k]) use.delete(k); $('set').innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 5h18v3H3zM3 11h18v3H3zM3 17h18v3H3z" fill="currentColor"/></svg>'; dress(view === 'swords' || (view === 'shop' && aisle === 'sword') ? sel : S.sword);
   if (view === 'main') {
     const op = stageOpen(S.stage), can = op && (!hunting || anyClear(S.stage)), d = DIFFS[S.diff];
     P.innerHTML = `<div class="stage"><button data-go="prev" aria-label="Previous stage" ${S.stage ? '' : 'disabled'}>&lt;</button><div><h2>${st.name}</h2><p>${D.BOSSES[st.boss].name}, ${D.BOSSES[st.boss].title}</p></div><button data-go="next" aria-label="Next stage" ${S.stage < STAGES.length - 1 ? '' : 'disabled'}>&gt;</button></div>
@@ -102,7 +113,7 @@ function render() {
       ${op ? `<button class="go" data-go="pick" ${can ? '' : 'disabled'}>${hunting ? 'Start the hunt' : 'Fight'}</button>` : unlock('map', st)}`;
   } else if (view === 'pick') { // the samurai and the katana, before every fight
     const h = who(), s = sword(S.sword), x = P.querySelector('.strip')?.scrollLeft || 0, K = { pas: 'Passive', skill: touch ? 'Skill' : 'Skill, Q', ult: touch ? `Level ${D.ULT_LEVEL}` : `Level ${D.ULT_LEVEL}, R` };
-    P.innerHTML = `<div class="top"><div class="who"><h2>${h.name}</h2><span style="color:var(--dim)">${h.title}</span></div><button data-view="main">Back</button></div>
+    P.innerHTML = `<div class="top"><div class="who"><h2>${h.name}</h2><span style="color:var(--dim)">${h.title}</span></div><div class="acts2">${has(h) ? `<button data-shop="wear" class="cream">${icon('suit')}Clothes</button>` : ''}<button data-view="main">Back</button></div></div>
       <div class="faces" role="group" aria-label="Samurai">${HEROES.map(q => `<button data-hero="${q.id}" aria-pressed="${q === h}" aria-label="${q.name}, ${q.role}${has(q) ? '' : ', locked'}" class="${has(q) ? '' : 'lock'}" style="--c:${q.col}"><img src="models/face-${q.id}.webp" alt="">${has(q) ? '' : icon('lock')}</button>`).join('')}</div>
       <div class="pick"><b style="color:${h.col}">${h.role}</b><span>${h.ease}</span><b>Strength ${Math.round(h.str * 100)}</b></div>
       <div class="kit" style="--c:${h.col}">${Object.keys(K).map(k => `<button data-tab="${k}" aria-pressed="${tab === k}">${icon(h[k].k)}${h[k].name}<small>${K[k]}</small></button>`).join('')}</div>
@@ -112,8 +123,8 @@ function render() {
       ${has(h) ? `<div class="uses" role="group" aria-label="Power-ups for this fight">${Object.entries(BOOSTS).map(([k, b]) => { const n = S.boosts[k] || 0; return `<button ${n ? `data-use="${k}" aria-pressed="${use.has(k)}"` : 'data-shop="item" class="none"'} style="--c:${b.col}" aria-label="${b.name}, ${n ? n + ' left' : 'get it in the shop'}">${icon(k)}<span>${b.name}</span><em>${n || '+'}</em></button>`; }).join('')}</div>` : ''}
       ${has(h) ? '<button class="go" data-go="fight">Enter battle</button>' : ''}`; P.querySelector('.strip').scrollLeft = x;
   } else if (view === 'shop') {
-    const y = P.scrollTop, tabs = { hero: ['helm', 'Samurai'], sword: ['sword', 'Katanas'], item: ['head', 'Power-ups'], map: ['map', 'Maps'], box: ['box', 'Chests'] };
-    P.innerHTML = `<div class="aisles"><div class="top"><h2>Shop</h2><button data-view="${from}">Back</button></div><div class="seg" role="group" aria-label="Shop">${Object.entries(tabs).map(([k, [i, n]]) => `<button data-shop="${k}" aria-pressed="${aisle === k}" class="${k === 'box' && daily ? 'free' : ''}">${icon(i)}${n}</button>`).join('')}</div></div>${aisle === 'box' ? chests(daily) : aisles[aisle]()}`; P.scrollTop = y;
+    const y = P.scrollTop, x2 = P.querySelector('.who2')?.scrollLeft || 0, tabs = { hero: ['helm', 'Samurai'], wear: ['suit', 'Clothes'], sword: ['sword', 'Katanas'], item: ['head', 'Power-ups'], map: ['map', 'Maps'], box: ['box', 'Chests'] };
+    P.innerHTML = `<div class="aisles"><div class="top">${(aisle === 'wear' && dolls()) || '<h2>Shop</h2>'}<button data-view="${from}">Back</button></div><div class="seg" role="group" aria-label="Shop">${Object.entries(tabs).map(([k, [i, n]]) => `<button data-shop="${k}" aria-pressed="${aisle === k}" class="${k === 'box' && daily ? 'free' : ''}">${icon(i)}${n}</button>`).join('')}</div>${aisle === 'wear' ? racks() : ''}</div>${aisle === 'box' ? chests(daily) : aisles[aisle]()}`; P.scrollTop = y; if (x2) P.querySelector('.who2')?.scrollTo(x2, 0); G.free = P.offsetTop / innerHeight;
   } else if (view === 'swords') {
     const s = sword(sel), own = S.own.includes(sel), lv = upOf(sel), t = D.STYLES[s.style], f = now(s), pow = D.powOf(s, lv), R = RANKS[s.rank], ab = k => f.abs.includes(k), m = S.mods[sel] || {}; S.fresh = S.fresh.filter(x => x !== sel); const y = P.scrollTop, bar = (n, v) => `<span>${n}</span><span class="bar"><u style="width:${Math.min(100, v)}%"></u></span>`;
     P.innerHTML = `<div class="top"><h2>${f.name}</h2><button data-view="main">Back</button></div><p>${rankTag(f.rank)} ${f.text} <span style="color:var(--dim)">${t.name}. ${t.text}.</span></p>
@@ -136,13 +147,16 @@ function unlock(kind, it) {
   const c = it.cost, n = adsOf(it.id); return `<div class="unlock"><div class="pick"><b>Unlock ${it.name}</b><span>${n} of ${c.ads} ads watched</span></div><span class="bar"><u style="width:${n / c.ads * 100}%"></u></span>
     <div class="ways3"><button data-pay="${kind}:${it.id}:coins">${coin(c.coins)}</button><button class="yes" data-pay="${kind}:${it.id}:usd">${store.usd(c.usd)}</button><button class="adb" data-pay="${kind}:${it.id}:ad">${icon('ad')}Watch ad</button></div></div>`;
 }
-const GOODS = { hero: [id => HEROES.find(q => q.id === id), () => S.heroes], map: [id => STAGES.find(q => q.id === id), () => S.maps], sword: [sword, () => S.own], item: [id => ({ id, ...ITEMS[id] }), () => S.items] };
+const adKey = (kind, id) => kind === 'wear' ? 'w.' + id : id; // clothes count their ads apart, some share a name with a sword
+const GOODS = { wear: [piece, () => S.closet], hero: [id => HEROES.find(q => q.id === id), () => S.heroes], map: [id => STAGES.find(q => q.id === id), () => S.maps], sword: [sword, () => S.own], item: [id => ({ id, ...ITEMS[id] }), () => S.items] };
 function gain(kind, it) { // it is yours, and you put it to use at once
   GOODS[kind][1]().push(it.id); S.fresh = S.fresh.filter(x => x !== it.id);
-  if (kind === 'hero') { S.hero = eye = it.id; G.hero.attack(1); } if (kind === 'sword') { S.sword = sel = it.id; G.hero.attack(-1); } if (kind === 'item') S[CHARMS[it.id] ? 'charm' : 'tool'] = it.id;
+  if (kind === 'wear') putOn(it.id); if (kind === 'hero') { S.hero = eye = it.id; G.hero.attack(1); } if (kind === 'sword') { S.sword = sel = it.id; G.hero.attack(-1); } if (kind === 'item') S[CHARMS[it.id] ? 'charm' : 'tool'] = it.id;
   if (kind === 'map' && STAGES[S.stage] !== it) see('map', it.id); save(); sfx('evolve'); toast(`${it.name} is yours`);
 }
+function putOn(id, k = slotOf(id)) { (S.wear[S.hero] ||= {})[k] = id; delete trying[k]; G.hero.attack(1); }
 function see(kind, id) { // look at something before buying it
+  if (kind === 'wear') { slot = slotOf(id); if (!mine(piece(id))) trying[slot] = id; }
   if (kind === 'hero' && id !== eye) { eye = id; G.hero.attack(1); sfx('draw'); } if (kind === 'sword' && id !== sel) { sel = id; G.hero.attack(-1); sfx('swing'); }
   if (kind === 'map') { const i = STAGES.findIndex(q => q.id === id); if (i !== S.stage) { S.stage = i; if (!diffOpen(i, S.diff)) S.diff = 0; visit(i); } }
 }
@@ -151,14 +165,26 @@ async function boost(id, way) {
   S.boosts[id] = (S.boosts[id] || 0) + n; use.add(id); save(); if (way !== 'coins') sfx('buy'); toast(`${b.name}: you have ${S.boosts[id]}`); render();
 }
 /* ---------- the shop: samurai, katanas, power-ups, maps and chests in one place ---------- */
-const price = (kind, id, c, ad, usd = store.usd(c.usd)) => `<div class="ways"><button data-pay="${kind}:${id}:coins">${coin(c.coins)}</button><button class="yes" data-pay="${kind}:${id}:usd">${usd}</button><button class="adb" data-pay="${kind}:${id}:ad">${icon('ad')}${ad || `Ad ${adsOf(id) + 1} of ${c.ads}`}</button></div>`;
+const price = (kind, id, c, ad, usd = c.usd && store.usd(c.usd), seen = adsOf(adKey(kind, id))) => `<div class="ways">${c.coins ? `<button data-pay="${kind}:${id}:coins">${coin(c.coins)}</button>` : ''}${c.usd ? `<button class="yes" data-pay="${kind}:${id}:usd">${usd}</button>` : ''}${c.ads ? `<button class="adb" data-pay="${kind}:${id}:ad">${icon('ad')}${ad || (c.coins || c.usd ? `Ad ${seen + 1} of ${c.ads}` : `Watch ad ${seen + 1} of ${c.ads}`)}</button>` : ''}</div>`;
 const good = ({ kind, id, col, pic, name, tag = '', text, mine, on, act, ways, more = '', look = true }) => `<div class="chest good ${mine ? 'mine' : ''}" style="--c:${col}"><${look ? `button class="see" data-see="${kind}:${id}" aria-label="Look at ${name}"` : 'div class="see"'}>${pic}<span><b>${name}</b>${tag ? `<em>${tag}</em>` : ''}<small>${text}</small></span></${look ? 'button' : 'div'}>${more}${mine ? `<div class="ways">${on ? `<button disabled>${icon('tick')}In use</button>` : `<button class="cream" data-equip="${kind}:${id}">${act}</button>`}${ways || ''}</div>` : ways}</div>`;
 let rankOn = -1; // which rank of katana the shop shows, -1 for all
 const ware = s => {
   const own = S.own.includes(s.id), lv = upOf(s.id), f = now(s); return good({ kind: 'sword', id: s.id, col: RANKS[f.rank].col, pic: blade(s, lv), name: f.name, tag: `Power ${powerOf(s)}`, text: `${own ? `Level ${lv}. ` : ''}${D.STYLES[s.style].name}${f.abs.length ? '' : '. ' + s.text}${own || !s.cost || s.get.t === 'coins' ? '' : `. <i>Free: ${need(s).replace(/^./, c => c.toLowerCase())}</i>`}`, more: f.abs.length ? chips(f.abs) : '', mine: own, on: S.sword === s.id, act: 'Carry',
     ways: own ? (lv < D.SWORD_MAX ? `<button data-pay="up:${s.id}:coins">Level ${lv + 1} ${coin(D.upCost(lv, s))}</button>` : '') : s.cost ? price('sword', s.id, s.cost) : `<div class="ways"><button disabled>${need(s)}</button></div>` });
 };
+const short = n => n < 1e4 ? n.toLocaleString() : `${+(n / 1e3).toFixed(1)}k`, left = ms => { const h = Math.max(1, Math.ceil(ms / 36e5)); return h > 47 ? `${Math.floor(h / 24)} days` : h > 24 ? '1 day' : h > 1 ? `${h} hours` : '1 hour'; };
+// above the clothes: who gets dressed, and which kind of clothes
+const dolls = () => { const L = HEROES.filter(has); return L.length > 1 ? `<div class="who2" role="group" aria-label="Samurai">${L.map(q => `<button data-hero="${q.id}" aria-pressed="${q.id === S.hero}" aria-label="${q.name}" style="--c:${q.col}"><img src="models/face-${q.id}.webp" alt=""></button>`).join('')}</div>` : ''; };
+const racks = () => `<div class="ranks racks" role="group" aria-label="Clothes">${Object.entries(SLOTS).map(([k, n]) => `<button data-rack="${k}" aria-pressed="${slot === k}">${icon(k)}${n}</button>`).join('')}</div>`;
 const aisles = {
+  wear: () => {
+    const W = weekly(), now = worn(), at = wearOf(slot, now[slot]), own = mine(at), all = CLOTHES.length, got = CLOTHES.filter(([id]) => mine(piece(id))).length, h = at.of && HEROES.find(q => q.id === at.of);
+    const L = WEAR[slot].filter(x => !x.week || x === W.item || mine(x)), rank = x => mine(x) ? 0 : x.week ? 1 : 2; L.sort((a, b) => rank(a) - rank(b));
+    return `${mine(W.item) ? '' : `<button class="weekly" data-try="${W.item.id}"><img src="models/wear-${W.item.id}.webp" alt=""><span><b>${W.item.name}</b><small>Only this week. Gone in ${left(W.left)}</small></span></button>`}
+      <div class="tiles" role="group" aria-label="${SLOTS[slot]}">${L.map(x => { const o = mine(x), on = x === at, c = x.cost || {}, n = adsOf('w.' + x.id); return `<button class="tile ${on && busy ? 'busy' : ''} ${o ? 'own' : ''} ${x.only && !o ? 'only' : ''}" data-try="${x.id === 'none' ? slot + '.none' : x.id}" aria-pressed="${on}" aria-label="${x.name}">${x.free ? icon('none') : `<img src="models/wear-${x.id}.webp" alt="">`}<span>${o ? (on ? `${icon('tick')}On` : 'Yours') : x.of ? `${icon('lock')}${HEROES.find(q => q.id === x.of).name}` : x.only ? `${icon('ad')}${n} of ${c.ads}` : c.coins ? `${icon('coin')}${short(c.coins)}` : store.usd(c.usd)}</span>${x.only && !o ? '<em>Ads only</em>' : x.week && !o ? '<em class="wk">This week</em>' : ''}</button>`; }).join('')}</div>
+      <p class="note"><span>Clothes only change how you look</span><span>You own ${got} of ${all}</span></p>
+      <div class="tag"><div><b>${at.name}</b><small>${at.text}</small></div>${own ? `<div class="ways"><button disabled>${icon('tick')}Wearing</button></div>` : h ? `<div class="ways"><button class="cream" data-meet="${h.id}">Comes with ${h.name}. Meet them</button></div>` : price('wear', at.id, at.cost)}</div>`;
+  },
   hero: () => HEROES.map(h => good({ kind: 'hero', id: h.id, col: h.col, pic: `<img src="models/face-${h.id}.webp" alt="">`, name: h.name, tag: `Strength ${Math.round(h.str * 100)}`, text: `${h.role}. ${h.skill.name}, ${h.ult.name}`, mine: has(h), on: S.hero === h.id, act: 'Choose', ways: has(h) ? '' : price('hero', h.id, h.cost) })).join(''),
   sword: () => `<div class="ranks" role="group" aria-label="Rank"><button data-rank="-1" aria-pressed="${rankOn < 0}">All</button>${RANKS.map((r, i) => `<button data-rank="${i}" aria-pressed="${rankOn === i}" style="--r:${r.col}">${r.name}</button>`).join('')}</div>${RANKS.map((r, i) => { if (rankOn >= 0 && rankOn !== i) return ''; const L = SWORDS.filter(s => s.rank === i).sort((a, b) => (a.cost?.coins || (i ? 1e9 : 0)) - (b.cost?.coins || (i ? 1e9 : 0))); return `<h3 class="rankh" style="--r:${r.col}">${r.name}<span>${L.filter(s => S.own.includes(s.id)).length} of ${L.length}</span></h3>${L.map(ware).join('')}`; }).join('')}`,
   item: () => `<p class="note">For one fight. Switch them on before you enter battle.</p>${Object.entries(BOOSTS).map(([id, b]) => good({ kind: 'boost', id, col: b.col, pic: `<i class="pic">${icon(id)}</i>`, name: b.name, tag: S.boosts[id] ? `You have ${S.boosts[id]}` : '', text: b.text, look: false, ways: price('boost', id, b.cost, 'Watch ad', `${D.PACK} for ${store.usd(b.cost.usd)}`) })).join('')}<p class="note">Yours forever. You carry one charm and one tool.</p>${Object.entries(ITEMS).map(([id, c]) => good({ kind: 'item', id, col: '#e9b95a', pic: `<i class="pic">${icon(id)}</i>`, name: c.name, tag: CHARMS[id] ? 'Charm' : 'Tool', text: `${c.text}${c.cd ? `. Ready every ${c.cd} seconds` : ''}${hasItem(id) ? '' : `. <i>Free at level ${c.lv}</i>`}`, look: false, mine: hasItem(id), on: S.charm === id || S.tool === id, act: 'Carry', ways: hasItem(id) ? '' : price('item', id, c.cost) })).join('')}`,
@@ -169,9 +195,9 @@ const chests = daily => CHESTS.map(c => { const free = c.daily && daily, n = ads
       <details ${odds === c.id ? 'open' : ''} data-odds="${c.id}"><summary>Chances</summary>${Object.entries(c.odds).map(([k, v]) => `<span>${D.DROPS[k]}${k === 'scroll' ? ` (${c.scroll})` : k === 'gold' ? ` (${D.goldOf(c).toLocaleString()})` : ''}<b>${v}%</b></span>`).join('')}<small>For each prize. When it is a sword:</small>${rankOdds(c).map(([r, v]) => `<span style="color:${RANKS[r].col}">${RANKS[r].name}<b>${+v.toFixed(1)}%</b></span>`).join('') || '<span>You own every sword in here<b>Coins</b></span>'}<small>A scroll counts as one ad towards your next samurai. A sword level goes to a katana of rank ${RANKS[c.up].name} or below. If there is nothing left to win, you get coins instead.</small></details></div>`; }).join('');
 async function payFor(kind, id, way) {
   if (kind === 'boost') return boost(id, way); if (kind === 'up') { forge(id); save(); return render(); }
-  const it = GOODS[kind][0](id); if (!it?.cost || GOODS[kind][1]().includes(id) || (kind === 'item' && hasItem(id))) return; see(kind, id); render();
+  const it = GOODS[kind][0](id), key = adKey(kind, id); if (!it?.cost?.[way === 'ad' ? 'ads' : way] || (it.week && weekly().item !== it) || GOODS[kind][1]().includes(id) || (kind === 'item' && hasItem(id))) return; see(kind, id); render();
   if (way === 'coins' && !pay(it.cost.coins)) return; if (way === 'usd' && !await store.buy(`${kind}.${id}`, it.name, it.cost.usd)) return;
-  if (way === 'ad') { if (!await watch(`${kind}.${id}`)) return; S.seen[id] = adsOf(id) + 1; if (S.seen[id] < it.cost.ads) { save(); toast(`${it.cost.ads - S.seen[id]} more for ${it.name}`); return render(); } }
+  if (way === 'ad') { if (!await watch(`${kind}.${id}`)) return; S.seen[key] = adsOf(key) + 1; if (S.seen[key] < it.cost.ads) { save(); toast(`${it.cost.ads - S.seen[key]} more for ${it.name}`); return render(); } }
   gain(kind, it); render();
 }
 /* ---------- chests ---------- */
@@ -203,9 +229,10 @@ $('panel').onclick = e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset; sfx('ui');
   if (d.ab) return toast(`${ABILITIES[d.ab].name}: ${ABILITIES[d.ab].text}`); if (d.pay) return payFor(...d.pay.split(':')); if (d.box) return openBox(...d.box.split(':'));
   if (d.shop !== undefined) { if (view !== 'shop') from = view; view = 'shop'; aisle = d.shop || aisle; eye = S.hero; sel = S.sword; $('panel').scrollTop = 0; }
+  if (d.rack) { slot = d.rack; $('panel').scrollTop = 0; } if (d.try) { const none = d.try.endsWith('.none'), id = none ? 'none' : d.try, k = none ? d.try.slice(0, -5) : slotOf(id); slot = k; if (mine(wearOf(k, id))) putOn(id, k); else { trying[k] = id; G.hero.attack(-1); } sfx('draw'); if (b.classList.contains('weekly')) $('panel').scrollTop = 0; } if (d.meet) { aisle = 'hero'; $('panel').scrollTop = 0; see('hero', d.meet); }
   if (d.rank) rankOn = +d.rank; if (d.see) see(...d.see.split(':')); if (d.use) use.has(d.use) ? use.delete(d.use) : use.add(d.use);
   if (d.equip) { const [k, id] = d.equip.split(':'); see(k, id); if (k === 'hero') S.hero = id; if (k === 'sword') S.sword = id; if (k === 'item') S[CHARMS[id] ? 'charm' : 'tool'] = id; if (k === 'map') { hunting = false; view = 'main'; $('panel').scrollTop = 0; } }
-  if (d.view) { view = d.view; eye = S.hero; if (view === 'swords') sel = S.sword; $('panel').scrollTop = 0; } if (d.diff) S.diff = +d.diff; if (d.mode) hunting = d.mode === '1'; if (d.item) S[view] = d.item; if (d.hero && d.hero !== eye) { eye = d.hero; if (S.heroes.includes(eye)) S.hero = eye; G.hero.attack(1); sfx('draw'); } if (d.tab) tab = d.tab; if (d.take) { S.sword = d.take; G.hero.attack(-1); sfx('swing'); } if (d.sw) { sel = d.sw; $('panel').scrollTop = 0; }
+  if (d.view) { view = d.view; eye = S.hero; if (view === 'swords') sel = S.sword; $('panel').scrollTop = 0; } if (d.diff) S.diff = +d.diff; if (d.mode) hunting = d.mode === '1'; if (d.item) S[view] = d.item; if (d.hero && d.hero !== eye) { eye = d.hero; trying = {}; if (S.heroes.includes(eye)) S.hero = eye; G.hero.attack(1); sfx('draw'); } if (d.tab) tab = d.tab; if (d.take) { S.sword = d.take; G.hero.attack(-1); sfx('swing'); } if (d.sw) { sel = d.sw; $('panel').scrollTop = 0; }
   if (d.mod) { const [k, id] = d.mod.split(':'), m = S.mods[sel] ||= {}; m.has ||= []; if (m[k] !== id) { if (!m.has.includes(id)) { if (pay((k === 'edge' ? D.EDGES : D.GRIPS)[id].cost * RANKS[sword(sel).rank].mod)) { m.has.push(id); m[k] = id; } } else m[k] = id; } }
   switch (d.go) {
     case 'prev': case 'next': S.stage += d.go === 'next' ? 1 : -1; if (!diffOpen(S.stage, S.diff)) S.diff = 0; visit(S.stage); break;
@@ -216,8 +243,8 @@ $('panel').onclick = e => {
 };
 $('panel').addEventListener('toggle', e => { if (e.target.dataset?.odds) odds = e.target.open ? e.target.dataset.odds : odds === e.target.dataset.odds ? '' : odds; }, true);
 $('set').onclick = () => { sfx('ui'); view = view === 'set' ? 'main' : 'set'; render(); };
-async function begin() { if (!ready(S.stage)) { toast('Loading the map'); try { await loadModels(packs(S.stage)); } catch { return toast('Could not load this map. Check your connection'); } if (view !== 'pick') return; } const st = STAGES[S.stage], go = () => fight(hunting), id = st.id; if (hunting || S.told.includes(id)) return go(); const lines = S.told.length ? st.story : [...D.PROLOGUE.slice(0, 3), st.story[1]]; tale(lines, () => { S.told.push(id); save(); go(); }); }
-function fight(h) { $('home').hidden = true; $('hud').hidden = false; const m = S.mods[S.sword] || {}, boosts = [...use].filter(k => S.boosts[k] > 0); for (const k of boosts) S.boosts[k]--; use.clear(); save(); G.start({ boosts, stage: S.stage, diff: S.diff, hero: who(), sword: sword(S.sword), lv: upOf(S.sword), edge: m.edge, grip: m.grip, charm: S.charm, tool: S.tool, level: S.lv, hunt: h }); }
+async function begin() { if (!canWear(lookOf(who()))) { toast('Getting dressed'); try { await fetchLook(lookOf(who())); } catch { return toast('Could not load these clothes. Check your connection'); } if (view !== 'pick') return; } if (!ready(S.stage)) { toast('Loading the map'); try { await loadModels(packs(S.stage)); } catch { return toast('Could not load this map. Check your connection'); } if (view !== 'pick') return; } const st = STAGES[S.stage], go = () => fight(hunting), id = st.id; if (hunting || S.told.includes(id)) return go(); const lines = S.told.length ? st.story : [...D.PROLOGUE.slice(0, 3), st.story[1]]; tale(lines, () => { S.told.push(id); save(); go(); }); }
+function fight(h) { $('home').hidden = true; $('hud').hidden = false; const m = S.mods[S.sword] || {}, boosts = [...use].filter(k => S.boosts[k] > 0); for (const k of boosts) S.boosts[k]--; use.clear(); save(); G.start({ boosts, stage: S.stage, diff: S.diff, hero: who(), look: lookOf(who()), sword: sword(S.sword), lv: upOf(S.sword), edge: m.edge, grip: m.grip, charm: S.charm, tool: S.tool, level: S.lv, hunt: h }); }
 function pause() { if (modal || G.mode !== 'run' || G.state !== 'play') return; if (G.aiming) G.aiming = null; const p = G.p; open(`<div class="box"><h2 style="font-size:48px;text-align:center">Paused</h2>${Object.entries(p.L).map(([k, l]) => `<div class="row"><i style="color:${TINT[k]}">${icon(k)}</i><span><b>${POWERS[k].name}, level ${l}</b><small>${POWERS[k].text(l)}</small></span></div>`).join('')}<button class="go" id="res">Continue</button><button id="snd">Sound ${S.sound ? 'on' : 'off'}</button><button id="quit">Give up this run</button></div>`); $('modal').onclick = e => { const i = e.target.id; if (i === 'res') shut(); if (i === 'snd') { S.sound = !S.sound; setSound(S.sound); save(); e.target.textContent = 'Sound ' + (S.sound ? 'on' : 'off'); } if (i === 'quit') { shut(); G.state = 'dead'; G.deadT = 1.4; } }; }
 $('pause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18h-5z" fill="currentColor"/></svg>'; $('pause').onclick = pause;
 
@@ -225,9 +252,10 @@ $('pause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18
 let touch = matchMedia('(pointer:coarse)').matches, stick = null, keys = {}, mouse = null, spaceAim = false;
 const I = G.input;
 function endStick() { stick = null; $('stick').hidden = true; readKeys(); }
-$('gl').onpointerdown = e => { if (G.mode !== 'run' || modal || stick) return; touch = e.pointerType !== 'mouse'; stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { $('gl').setPointerCapture(e.pointerId); } catch {} const s = $('stick'); s.hidden = false; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.firstChild.style.transform = ''; };
-$('gl').onpointermove = e => { if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY, t: performance.now() }; if (!stick || e.pointerId !== stick.id) return; let dx = e.clientX - stick.x, dy = e.clientY - stick.y; const d = Math.hypot(dx, dy), m = 46; if (d > m * 1.5) { stick.x += dx * (1 - m * 1.5 / d); stick.y += dy * (1 - m * 1.5 / d); $('stick').style.left = stick.x + 'px'; $('stick').style.top = stick.y + 'px'; dx = e.clientX - stick.x; dy = e.clientY - stick.y; } const k = Math.min(1, m / (d || 1)); $('stick').firstChild.style.transform = `translate(${dx * k}px,${dy * k}px)`; const on = d > 7 ? Math.min(1, d / 30) / (d || 1) : 0; I.x = (e.clientX - stick.x) * on; I.z = (e.clientY - stick.y) * on; };
-$('gl').onpointerup = $('gl').onpointercancel = e => { if (stick && e.pointerId === stick.id) endStick(); };
+let spin = null; // in the camp a finger turns the samurai around
+$('gl').onpointerdown = e => { if (G.mode === 'home' && !modal) { spin = { id: e.pointerId, x: e.clientX }; G.view.held = true; try { $('gl').setPointerCapture(e.pointerId); } catch {} return; } if (G.mode !== 'run' || modal || stick) return; touch = e.pointerType !== 'mouse'; stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { $('gl').setPointerCapture(e.pointerId); } catch {} const s = $('stick'); s.hidden = false; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.firstChild.style.transform = ''; };
+$('gl').onpointermove = e => { if (spin && e.pointerId === spin.id) { const V = G.view; V.to += (e.clientX - spin.x) * .011; V.a = V.to; spin.x = e.clientX; return; } if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY, t: performance.now() }; if (!stick || e.pointerId !== stick.id) return; let dx = e.clientX - stick.x, dy = e.clientY - stick.y; const d = Math.hypot(dx, dy), m = 46; if (d > m * 1.5) { stick.x += dx * (1 - m * 1.5 / d); stick.y += dy * (1 - m * 1.5 / d); $('stick').style.left = stick.x + 'px'; $('stick').style.top = stick.y + 'px'; dx = e.clientX - stick.x; dy = e.clientY - stick.y; } const k = Math.min(1, m / (d || 1)); $('stick').firstChild.style.transform = `translate(${dx * k}px,${dy * k}px)`; const on = d > 7 ? Math.min(1, d / 30) / (d || 1) : 0; I.x = (e.clientX - stick.x) * on; I.z = (e.clientY - stick.y) * on; };
+$('gl').onpointerup = $('gl').onpointercancel = e => { if (spin && e.pointerId === spin.id) { spin = null; G.view.held = false; } if (stick && e.pointerId === stick.id) endStick(); };
 const sb = $('slash'); let sp = null;
 sb.onpointerdown = e => { e.preventDefault(); if (modal || !G.aim()) return; sp = { id: e.pointerId, x: e.clientX, y: e.clientY }; sb.setPointerCapture(e.pointerId); };
 sb.onpointermove = e => { if (sp && G.aiming) { const dx = e.clientX - sp.x, dy = e.clientY - sp.y; if (Math.hypot(dx, dy) > 16) G.aiming.dir = Math.atan2(dx, dy); } };

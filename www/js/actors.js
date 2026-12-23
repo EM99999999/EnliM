@@ -11,7 +11,7 @@ export const BONE = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 const NB = 22, LEG = 1.75;
 
 let boneTex, uBones = { value: null };
-const local = new Float32Array(ROWS * 3), CPU = []; // hip path and rotations, kept for the scarf anchor
+const CPU = [], TURN = new Float32Array(ROWS * NB * 4), SPOT = new Float32Array(ROWS * NB * 3); // every joint of every pose, for capes, ribbons and grips
 function motion() {
   if (boneTex) return boneTex;
   const raw = atob(DATA), u = new Uint8Array(raw.length); for (let i = 0; i < u.length; i++) u[i] = raw.charCodeAt(i); const D = new Int16Array(u.buffer), S = 3 + NB * 4;
@@ -21,7 +21,7 @@ function motion() {
       q[b].set(D[o + 3 + b * 4], D[o + 4 + b * 4], D[o + 5 + b * 4], D[o + 6 + b * 4]).normalize(); const P = PARENT[b];
       if (P < 0) w[b].set(D[o] / 8000 * 1.3, POS[0][1] + D[o + 1] / 8000 * LEG, D[o + 2] / 8000 * 1.3); else w[b].set(POS[b][0] - POS[P][0], POS[b][1] - POS[P][1], POS[b][2] - POS[P][2]).applyQuaternion(q[P]).add(w[P]);
       m.makeRotationFromQuaternion(q[b]); v.set(...POS[b]).applyQuaternion(q[b]); const e = m.elements, tx = w[b].x - v.x, ty = w[b].y - v.y, tz = w[b].z - v.z, i = (r * NB * 3 + b * 3) * 4;
-      [e[0], e[4], e[8], tx, e[1], e[5], e[9], ty, e[2], e[6], e[10], tz].forEach((x, k) => px[i + k] = h(x));
+      [e[0], e[4], e[8], tx, e[1], e[5], e[9], ty, e[2], e[6], e[10], tz].forEach((x, k) => px[i + k] = h(x)); q[b].toArray(TURN, (r * NB + b) * 4); w[b].toArray(SPOT, (r * NB + b) * 3);
     }
     CPU[r] = [w[2].clone().add(v.set(0, .2, -.12).applyQuaternion(q[2])), w[12].clone(), new T.Vector3(0, 0, 1).applyQuaternion(q[12])];
   }
@@ -31,6 +31,9 @@ function motion() {
 export const at = (clip, k) => { const c = CLIPS[clip]; k = c[3] ? k - Math.floor(k) : Math.min(1, Math.max(0, k)); return c[0] + k * (c[1] - 1); };
 export const secs = clip => CLIPS[clip][2];
 export const anchor = (row, i = 0) => CPU[Math.round(row)][i];
+// where joint b is between two rows, k of the way from the first to the second
+const _qa = new T.Quaternion(), _va = new T.Vector3();
+export const jointAt = (b, r0, r1, k, p, q) => { const i = Math.round(r0) * NB + b, j = Math.round(r1) * NB + b; p.fromArray(SPOT, i * 3); q.fromArray(TURN, i * 4); if (k > .01 && i !== j) { p.lerp(_va.fromArray(SPOT, j * 3), k); q.slerp(_qa.fromArray(TURN, j * 4), k); } };
 
 /* ---------- material shared by every solid thing in the game ---------- */
 const SK0 = `
@@ -81,7 +84,8 @@ P = (bm*vec4(position,1.)).xyz;
 {
 #ifdef TEX
 float up1 = max(0., position.y); P.x += sin(vFx.x+position.z*.7)*up1*up1*uLimb; P.z += cos(vFx.x*.8+position.x*.9)*up1*up1*uLimb*.7; float limb = 0., pivot = uGait.y;
-if (uGait.w > 3.5) { float sy = position.y*uGait.y; P.x += sin(vFx.x+sy)*uGait.x*min(1., position.y); P.z += cos(vFx.x*.7+sy)*uGait.x*.6*min(1., position.y); } // a snake sways
+if (uGait.w > 4.5) { if (uv.x < .44) P.z += (sin(vFx.x+position.y*2.6+position.x*1.7)*.6+sin(vFx.x*1.7+position.y*4.1)*.4)*uGait.x*(.3+position.x)*smoothstep(4.3,2.2,position.y); } // cloth on a pole
+else if (uGait.w > 3.5) { float sy = position.y*uGait.y; P.x += sin(vFx.x+sy)*uGait.x*min(1., position.y); P.z += cos(vFx.x*.7+sy)*uGait.x*.6*min(1., position.y); } // a snake sways
 else if (uGait.w > 2.5) { float ox = max(0., abs(position.x)-uGait.x)*smoothstep(uGait.y, uGait.y+.25, position.y), fl = sin(vFx.x)*uGait.z; P.y += ox*fl; P.x -= sign(position.x)*ox*abs(fl)*.3; P.z -= cos(vFx.x)*ox*uGait.z*.35; } // wings beat
 else if (uGait.w > 1.5) { float ox = max(0., abs(position.x)-uGait.x), ph = vFx.x + position.z*uGait.z + (position.x > 0. ? 3.14 : 0.); P.z += sin(ph)*ox*.42; P.y += max(0., cos(ph))*ox*.4; }
 else if (uGait.w > .5) { limb = uGait.x*(position.x > 0. ? 1. : -1.)*smoothstep(.02, .12, abs(position.z-uGait.z))*(position.z > uGait.z ? 1. : -1.); if (position.y > pivot || position.z < -.62) limb = 0.; if (position.z < -.5) P.x += sin(vFx.x*.5)*(-.5-position.z)*.35; }
@@ -100,22 +104,40 @@ float h13(vec3 p){ return fract(sin(dot(floor(p*16.), vec3(12.9,78.2,37.7)))*437
 `;
 const FR1 = `
 if (abs(vFx.z) > .5 && (vL.y - MID + vL.x * .6) * vFx.z < 0.) discard;
-float lip = abs(vFx.z) > .5 ? 1.-smoothstep(0., .07, abs(vL.y - MID + vL.x * .6)) : 0.; float dis = vFx.w > 0. ? h13(vL) - vFx.w : 1.; if (dis < 0.) discard;
+float lip = abs(vFx.z) > .5 ? 1.-smoothstep(0., .07, abs(vL.y - MID + vL.x * .6)) : 0.; float dis = vFx.w > 0. ? h13(vL) - vFx.w : vFx.w < 0. ? fract(52.983*fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) + vFx.w : 1.; if (dis < 0.) discard;
 `;
 // models can be shifted in hue, colour and brightness; bright red-hot parts of a texture can glow
 const TONE = `
 #include <map_fragment>
-{ vec3 c0 = diffuseColor.rgb; float gr = dot(c0, vec3(.3,.59,.11)); if (uTone.x != 0.) { float a = uTone.x, cs = cos(a), sn = sin(a); vec3 k = vec3(.57735); float w = smoothstep(.02,.12, max(c0.r,max(c0.g,c0.b))-min(c0.r,min(c0.g,c0.b))); c0 = mix(c0, c0*cs + cross(k,c0)*sn + k*dot(k,c0)*(1.-cs), w); } diffuseColor.rgb = max(vec3(0.), mix(vec3(gr), c0, uTone.y))*uTone.z; diffuseColor.rgb = min(diffuseColor.rgb, vec3(.8));
-#ifndef LEAFY
+{ vec3 c0 = diffuseColor.rgb;
+#ifdef DYE
+{ vec3 k0 = texture2D(map, vMapUv).rgb; c0 = uDye[0]*k0.r*k0.r*1.25 + uDye[1]*k0.g + uDye[2]*k0.b; }
+#endif
+float gr = dot(c0, vec3(.3,.59,.11)); if (uTone.x != 0.) { float a = uTone.x, cs = cos(a), sn = sin(a); vec3 k = vec3(.57735); float w = smoothstep(.02,.12, max(c0.r,max(c0.g,c0.b))-min(c0.r,min(c0.g,c0.b)));
+#ifdef KEEP
+w *= 1. - smoothstep(.3,.6, texture2D(metalnessMap, vMapUv).b);
+#endif
+ c0 = mix(c0, c0*cs + cross(k,c0)*sn + k*dot(k,c0)*(1.-cs), w); } diffuseColor.rgb = max(vec3(0.), mix(vec3(gr), c0, uTone.y))*uTone.z; diffuseColor.rgb = min(diffuseColor.rgb, vec3(.8));
+#ifdef EDGE
+diffuseColor.rgb *= mix(vec3(1.), uEdge, smoothstep(.2,.45, texture2D(metalnessMap, vMapUv).b));
+#endif
+#if !defined(LEAFY) && !defined(DYE)
 if (!gl_FrontFacing) diffuseColor.rgb *= .3;
 #endif
 }
 vec3 glowOf = uGlow.rgb * smoothstep(uGlow.w, uGlow.w+.25, texture2D(map, vMapUv).r - max(texture2D(map, vMapUv).g, texture2D(map, vMapUv).b)*uTone.w);
+#ifdef LIT
+#ifdef KEEP
+glowOf += diffuseColor.rgb * smoothstep(.25, .6, texture2D(metalnessMap, vMapUv).b) * uLit;
+#else
+glowOf += diffuseColor.rgb * texture2D(metalnessMap, vMapUv).r * uLit;
+#endif
+#endif
 `;
 const patch = (m, skin, fx, depth, tex) => {
   m.defines = { ...m.defines }; if (skin) m.defines.SKIN = 1; if (tex) m.defines.TEX = 1;
   m.onBeforeCompile = s => {
-    s.uniforms.uBones = uBones; s.uniforms.uLimb = m.userData.limb || (m.userData.limb = { value: 0 }); s.uniforms.uGait = m.userData.gait || (m.userData.gait = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uGlow = m.userData.glow || (m.userData.glow = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uTone = m.userData.tone || (m.userData.tone = { value: new T.Vector4(0, 1, 1, 0) }); s.uniforms.uFx = { value: fx || new T.Vector4(0, 0, 0, 0) };
+    s.uniforms.uBones = uBones; s.uniforms.uLimb = m.userData.limb || (m.userData.limb = { value: 0 }); s.uniforms.uGait = m.userData.gait || (m.userData.gait = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uGlow = m.userData.glow || (m.userData.glow = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uTone = m.userData.tone || (m.userData.tone = { value: new T.Vector4(0, 1, 1, 0) }); s.uniforms.uFx = { value: fx || new T.Vector4(0, 0, 0, 0) }; s.uniforms.uPop = m.userData.pop ||= { value: 0 }; if (m.userData.dye) { s.uniforms.uDye = m.userData.dye; s.uniforms.uLit = m.userData.lit; s.uniforms.uEdge = m.userData.edge; }
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SK0).replace('#include <begin_vertex>', (depth ? SK1 : '') + 'vec3 transformed = P;')
       .replace('#include <beginnormal_vertex>', SK1 + (skin ? 'vec3 objectNormal = mat3(bm)*normal;' : 'vec3 objectNormal = normal;'));
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FR0).replace('#include <clipping_planes_fragment>', FR1);
@@ -124,10 +146,10 @@ const patch = (m, skin, fx, depth, tex) => {
     if (!depth) s.fragmentShader = s.fragmentShader
       .replace('#include <emissivemap_fragment>', `${tex ? 'totalEmissiveRadiance += glowOf;' : 'totalEmissiveRadiance += diffuseColor.rgb*vSurf.z;'} if (dis < .09 && vFx.w > 0.) totalEmissiveRadiance += vec3(3.,.55,.12);
         totalEmissiveRadiance += lip*vec3(5.,.7,.2); totalEmissiveRadiance += vFx.y >= 0. ? vec3(1.,.42,.28)*vFx.y*.9 : vec3(.12,.4,.7)*-vFx.y;`)
-      .replace('#include <opaque_fragment>', `float rim = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 3.); outgoingLight += rim*uRim*(.35+.65*saturate(normal.y*.6+.5))${tex ? '*(gl_FrontFacing ? .55 : 0.)' : ''}; outgoingLight += max(vFx.y,0.)*rim*vec3(1.4,.5,.3);\n#include <opaque_fragment>`)
-      .replace('void main() {', 'uniform vec3 uRim; uniform vec4 uGlow; uniform vec4 uTone;\nvoid main() {'); s.uniforms.uRim = uRim;
+      .replace('#include <opaque_fragment>', `float rim = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 3.), softRim = 1.;\n#ifdef KEEP\nsoftRim = mix(.3, 1., smoothstep(0., .1, dot(diffuseColor.rgb, vec3(.33))));\n#endif\noutgoingLight += rim*uRim*(.35+.65*saturate(normal.y*.6+.5))${tex ? '*(gl_FrontFacing ? .55 : 0.)*softRim' : ''}; outgoingLight += max(vFx.y,0.)*rim*vec3(1.4,.5,.3); if (uPop > 0.) { float pr = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 2.4)${tex ? '*(gl_FrontFacing ? 1. : .2)' : ''}; vec3 pc = max(vec3(0.), mix(vec3(dot(diffuseColor.rgb, vec3(.33))), diffuseColor.rgb, 1.5)); float pk = 1.-smoothstep(.05, .34, max(pc.r, max(pc.g, pc.b))); outgoingLight += uPop*(pc*1.35*pk + pr*(pc*3.*pk + vec3(.12,.085,.055)*(.3+pk))); }\n#include <opaque_fragment>`)
+      .replace('void main() {', 'uniform vec3 uRim; uniform vec4 uGlow; uniform vec4 uTone; uniform vec3 uDye[3]; uniform float uLit; uniform vec3 uEdge; uniform float uPop;\nvoid main() {'); s.uniforms.uRim = uRim;
   };
-  m.customProgramCacheKey = () => 'ink5' + !!skin + !!depth + !!tex + !!m.alphaTest; return m;
+  m.customProgramCacheKey = () => 'ink16' + !!skin + !!depth + !!tex + !!m.alphaTest; return m;
 };
 export const uRim = { value: new T.Color('#6a7890') };
 export const solid = (skin, fx) => patch(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, shadowSide: T.DoubleSide }), skin, fx);
@@ -135,7 +157,7 @@ export const shadowMat = (skin, tex, u) => { const m = new T.MeshDepthMaterial({
 
 /* ---------- textured models from www/models ---------- */
 export const MODELS = {}; const loader = new T.TextureLoader(), F0 = T.ClampToEdgeWrapping;
-const picture = (n, srgb, aniso) => new Promise(ok => loader.load(new URL(`../models/${n}.webp`, import.meta.url).href, t => { t.flipY = false; t.wrapS = t.wrapT = F0; if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; ok(t); }, undefined, () => ok(null)));
+export const picture = (n, srgb, aniso) => new Promise(ok => loader.load(new URL(`../models/${n}.webp`, import.meta.url).href, t => { t.flipY = false; t.wrapS = t.wrapT = F0; if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; ok(t); }, undefined, () => ok(null)));
 // painted textures: floor, slab and cloud repeat; the plants have see-through edges
 export const PAINT = {}; export const loadPaint = names => Promise.all(names.map(async n => { const flat = /floor|slab|cloud/.test(n), t = await new Promise(ok => loader.load(new URL(`../models/${n}.webp`, import.meta.url).href, ok, undefined, () => ok(new T.Texture()))); if (flat) t.wrapS = t.wrapT = T.RepeatWrapping; else t.colorSpace = T.SRGBColorSpace; t.anisotropy = flat ? 8 : 4; PAINT[n] = t; }));
 // foliage made of painted cards around a few round clumps. blobs: [x, y, z, radius, flatness]
@@ -147,18 +169,25 @@ export function foliage(name, paint, n, blobs, size, droop = 0) {
 export async function loadModels(names, step = () => {}) {
   await Promise.all(names.filter(n => !MODELS[n]).map(n => coming[n] ||= fetchModel(n, step).catch(e => { delete coming[n]; throw e; })));
 }
+// pieces of the wardrobe that bring only some of the usual pictures: c colour, n bumps, m shine
+const PLAIN = { suit: 'n', menpo: '', robe: 'c', ragged: 'c', coat: 'c', poncho: 'c', scarf: 'c', skullmask: 'c', kasa: 'c', blades: 'cm' };
 const coming = {}, fetchModel = async (n, step) => {
-    const [{ default: d }, c, nr, m] = await Promise.all([import(`../models/${n}.js`), picture(n + '-c', true, 4), picture(n + '-n', false, 2), picture(n + '-m', false, 1)]), raw = atob(d.data), u = new Uint8Array(raw.length); for (let i = 0; i < u.length; i++) u[i] = raw.charCodeAt(i);
+    const p0 = PLAIN[n], pic = (k, ...a) => p0 === undefined || p0.includes(k) ? picture(`${n}-${k}`, ...a) : null, [{ default: d }, c, nr, m] = await Promise.all([import(`../models/${n}.js`), pic('c', n !== 'kabuto', 4), pic('n', false, 2), pic('m', false, 1)]), raw = atob(d.data), u = new Uint8Array(raw.length); for (let i = 0; i < u.length; i++) u[i] = raw.charCodeAt(i);
     let o = 0; const cut = (K, k) => { const a = new K(u.buffer.slice(o, o += k * K.BYTES_PER_ELEMENT)); return a; }, N = d.n, q = cut(Uint16Array, N * 4), nn = cut(Int8Array, N * 4), uv = cut(Uint16Array, N * 2), p = new Float32Array(N * 3); for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = d.min[k] + q[i * 4 + k] / 65535 * (d.max[k] - d.min[k]);
     const at = { position: new T.BufferAttribute(p, 3), normal: new T.BufferAttribute(nn, 4, true), uv: new T.BufferAttribute(uv, 2, true) }; if (d.skin) { at.bj = new T.BufferAttribute(cut(Uint8Array, N * 4), 4); at.bk = new T.BufferAttribute(cut(Uint8Array, N * 4), 4, true); }
-    MODELS[n] = { at, hi: new T.BufferAttribute(cut(Uint16Array, d.hi), 1), lo: new T.BufferAttribute(cut(Uint16Array, d.lo), 1), c, n: nr, m, skin: !!d.skin, min: d.min, max: d.max }; step(n);
+    MODELS[n] = { at, hi: new T.BufferAttribute(cut(Uint16Array, d.hi), 1), lo: new T.BufferAttribute(cut(Uint16Array, d.lo), 1), c, n: nr, m, skin: !!d.skin, min: d.min, max: d.max, parts: d.parts, info: d.info }; step(n);
 };
-// tone: [turn hue, colour, brightness, ignore]. glow: [r, g, b, from how red]
-export function skinOf(name, { fx, tone, glow, gait, limb = 0, rough = 1, metal = 1, bump = 1, tint = '#fff' } = {}) {
-  const M = MODELS[name], m = new T.MeshStandardMaterial({ map: M.c, normalMap: M.n || null, roughnessMap: M.m || null, metalnessMap: M.m || null, roughness: rough, metalness: metal, color: tint, normalScale: new T.Vector2(bump, bump), side: T.DoubleSide, shadowSide: T.DoubleSide });
+export const PICS = {}; const fetching = {};
+export const loadPics = names => Promise.all(names.filter(n => !PICS[n]).map(n => fetching[n] ||= picture(n, !/-m$|spark/.test(n), /^cape/.test(n) ? 4 : 2).then(t => { if (!t) { delete fetching[n]; throw new Error(n); } PICS[n] = t; })));
+// tone: [turn hue, colour, brightness, ignore]. glow: [r, g, b, from how red]. map and orm replace the model's own pictures.
+// dye: [lacquer, metal, laces] for grey pieces. keep: gold stays gold when the hue turns. lit: how much the marked parts shine by themselves
+export function skinOf(name, { fx, tone, glow, gait, limb = 0, rough = 1, metal = 1, bump = 1, tint = '#fff', map, orm, dye, keep, lit, cut, geo, edge } = {}) {
+  const M = MODELS[name], O = orm || M.m || null, m = new T.MeshStandardMaterial({ map: map || M.c, normalMap: M.n || null, roughnessMap: O, metalnessMap: O, roughness: rough, metalness: metal, color: tint, normalScale: new T.Vector2(bump, bump), side: T.DoubleSide, shadowSide: T.DoubleSide });
   if (M.leafy) { m.alphaTest = .42; m.defines = { ...m.defines, LEAFY: 1 }; m.normalMap = m.roughnessMap = m.metalnessMap = null; m.roughness = .75; m.metalness = 0; }
-  m.userData = { leafy: M.leafy && M.c, limb: { value: limb }, gait: { value: new T.Vector4(...(gait || [0, 0, 0, 0])) }, tone: { value: new T.Vector4(...(tone || [0, 1, 1, 1])) }, glow: { value: new T.Vector4(...(glow || [0, 0, 0, 9])) } }; return patch(m, M.skin, fx, false, true);
+  if (!O && metal === 1) m.metalness = 0; if (dye) { m.defines = { ...m.defines, DYE: 1 }; } if (keep && O) m.defines = { ...m.defines, KEEP: 1 }; if (lit !== undefined) m.defines = { ...m.defines, LIT: 1 }; if (edge) m.defines = { ...m.defines, EDGE: 1 };
+  m.userData = { dye: { value: (dye || ['#fff', '#fff', '#fff']).map(c => new T.Color(c)) }, lit: { value: lit ?? 0 }, edge: { value: new T.Color(edge || '#fff') }, leafy: M.leafy && M.c, limb: { value: limb }, gait: { value: new T.Vector4(...(gait || [0, 0, 0, 0])) }, tone: { value: new T.Vector4(...(tone || [0, 1, 1, 1])) }, glow: { value: new T.Vector4(...(glow || [0, 0, 0, 9])) } }; if (cut) m.alphaTest = .5; return patch(m, M.skin || !!geo, fx, false, true);
 }
+export { patch as skinned };
 export const bodyOf = (name, hi) => { const M = MODELS[name], g = new T.BufferGeometry(); for (const k in M.at) g.setAttribute(k, M.at[k]); g.setIndex(hi ? M.hi : M.lo); return g; };
 
 /* ---------- sculpting ---------- */
@@ -190,6 +219,8 @@ export const G = {
   tube: (a, b, h, n = 12, open = false, f = 0, t = 6.2832) => new T.CylinderGeometry(a, b, h, sg(n, 5), 1, open, f, t), cone: (r, h, n = 12) => new T.ConeGeometry(r, h, sg(n, 4)), ring: (r, t, arc = 6.2832, n = 20) => new T.TorusGeometry(r, t, lod < .7 ? 3 : 6, sg(n, 6), arc),
   // a horn, fang or strand that bends as it narrows
   horn: (len, r, bend, n = 8, prof = k => 1 - k * .97) => { n = sg(n, 4); const M = lod < .7 ? 4 : 9, S = n + 1, c = new T.CatmullRomCurve3([...Array(7)].map((_, i) => { const k = i / 6; return new T.Vector3(0, Math.sin(k * bend) / bend * len, (1 - Math.cos(k * bend)) / bend * len); })), g = new T.TubeGeometry(c, M, 1, n, false), p = g.attributes.position; for (let i = 0; i <= M; i++) { const k = i / M, q = c.getPointAt(k), f = r * prof(k); for (let j = 0; j < S; j++) { const o = i * S + j; p.setXYZ(o, q.x + (p.getX(o) - q.x) * f, q.y + (p.getY(o) - q.y) * f, q.z + (p.getZ(o) - q.z) * f); } } g.computeVertexNormals(); return g; },
+  // a flat outline with some thickness: [[x, y], ...]
+  sheet: (pts, d = .012, round = .003) => { const s = new T.Shape(pts.map(([x, y]) => new T.Vector2(x, y))); const g = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: round > 0, bevelThickness: round, bevelSize: round * .8, bevelSegments: 1, curveSegments: 4 }); g.translate(0, 0, -d / 2); return g; },
   plume: (len, r, bend, n = 10) => G.horn(len, r, bend, n, k => .3 + Math.sin(Math.min(1, k * 1.08) * Math.PI * .93) ** .8 * .95 * (k > .97 ? .2 : 1)),
   // a curved single-edged blade along +y, edge towards +z
   blade: (len, w, t = .012, curve = .1) => { const P = [], I = [], N = 14; for (let i = 0; i <= N; i++) { const k = i / N, y = k * len, tip = k > .9 ? 1 - (k - .9) / .1 : 1, z = -curve * len * k * k, e = w * (1 - k * .22); P.push(0, y, z + e * .5 * (tip * 1.9 - .9), -t, y, z - e * .1, 0, y, z - e * .5, t, y, z - e * .1); } for (let i = 0; i < N; i++) for (let j = 0; j < 4; j++) { const a = i * 4 + j, b = i * 4 + (j + 1) % 4; I.push(a, b, a + 4, b, b + 4, a + 4); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); const q = g.toNonIndexed(); q.computeVertexNormals(); return q; },
@@ -287,10 +318,10 @@ export class Cast {
   constructor(scene, parts, max, body) {
     motion(); this.max = max; this.n = 0; this.scene = scene; this.all = [];
     for (const k of ['anim', 'fx']) { this[k] = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); this[k].setUsage(T.DynamicDrawUsage); } this.at = new T.InstancedBufferAttribute(new Float32Array(max * 16), 16); this.at.setUsage(T.DynamicDrawUsage);
-    if (body) this.mesh = this.put(bodyOf(body.name, body.hi), skinOf(body.name, body), true); if (parts?.length) { const m = this.put(sculpt(parts), solid(true), false); this.mesh ||= m; }
+    for (const b of [body || []].flat()) { const mat = b.mat || skinOf(b.name, b), m = this.put(b.geo || bodyOf(b.name, b.hi), mat, true, b.cut && mat.map); if (b.mat) { m.castShadow = false; m.renderOrder = 5; } this.mesh ||= m; } if (parts?.length) { const m = this.put(sculpt(parts), solid(true), false); this.mesh ||= m; }
     this.geo = this.mesh.geometry; this.tris = this.all.reduce((a, m) => a + m.geometry.index.count / 3, 0);
   }
-  put(g, mat, tex) { g.setAttribute('aAnim', this.anim); g.setAttribute('aFx', this.fx); const m = new T.InstancedMesh(g, mat, this.max); m.customDepthMaterial = shadowMat(true, tex); m.instanceMatrix = this.at; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; this.scene.add(m); this.all.push(m); return m; }
+  put(g, mat, tex, holes) { g.setAttribute('aAnim', this.anim); g.setAttribute('aFx', this.fx); const m = new T.InstancedMesh(g, mat, this.max); m.customDepthMaterial = shadowMat(true, tex, holes && { leafy: holes, limb: { value: 0 }, gait: { value: new T.Vector4() } }); m.instanceMatrix = this.at; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; this.scene.add(m); this.all.push(m); return m; }
   begin() { this.n = 0; }
   // a and b are rows from at(); up and low say how far the upper and lower body follow b
   add(x, y, z, ry, s, a, b = a, up = 0, low = up, flash = 0, cut = 0, gone = 0, rx = 0, rz = 0) {
@@ -319,40 +350,4 @@ export class Rig {
   constructor(scale = 1) { this.root = new T.Group(); this.root.scale.setScalar(scale); this.fx = new T.Vector4(0, 0, 0, 0); this.m = solid(false, this.fx); this.j = {}; }
   part(name, parent, pos, list) { const g = new T.Group(); g.position.set(...pos); if (list) { const x = new T.Mesh(sculpt(list), this.m); x.frustumCulled = false; x.castShadow = x.receiveShadow = true; g.add(x); } (parent ? this.j[parent] : this.root).add(g); this.j[name] = g; return g; }
   dispose() { this.root.traverse(o => o.geometry?.dispose()); this.m.dispose(); }
-}
-
-/* ---------- the player and the samurai who fight beside them ---------- */
-const N = 12, ease = k => 1 - (1 - k) ** 3, MOVES = { katana: [['cut1', .22, .72], ['cut2', .2, .7]], twin: [['dual', .15, .75], ['cut2', .2, .7]], nodachi: [['chop', .18, .6], ['cut2', .15, .75]], spear: [['stab', .2, .62], ['stab', .2, .62]], chain: [['spin', 0, 1], ['cut1', .2, .75]] };
-export const BITS = { // sculpted extras worn on top of a body
-  fox: () => [...mir(s => [[G.cone(.05, .16, 5), '#f4f1f6', FURRY, 'head', [.085 * s, 1.93, .02], [-.12, 0, -.28 * s], [1, 1, .5]], [G.cone(.028, .1, 4), '#e86a8c', FURRY, 'head', [.085 * s, 1.92, .042], [-.12, 0, -.28 * s], [1, 1, .3]]]),
-    ...[-1, 0, 1].flatMap(i => { const L = 1.02 - Math.abs(i) * .1, p = [.05 * i, .96, -.12], r = [-1.15 + Math.abs(i) * .12, i * .62, 0]; return [[G.plume(L, .115, 1.1, 10), '#f4f1f6', FURRY, 'hips', p, r], [G.plume(L * 1.012, .118, 1.1, 10), '#7fc0ff', [.6, 0, 1.1], 'hips', p, r, [.7, 1.01, 1.01]]]; })],
-};
-const FURRY = [.9, 0, .06];
-export class Hero {
-  constructor(o = {}) {
-    this.o = { red: '#a3172a', ...o }; this.root = new T.Object3D(); this.fx = new T.Vector4(0, 0, 0, 0); this.tier = 1; this.style = 'katana'; this.col = '#e8edf4'; this.t = Math.random(); this.ph = 0; this.run = 0; this.sw = 9; this.mv = MOVES.katana[0]; this.row = 0; this.lastP = '';
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 6), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(N * 6), 3)); const ix = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
-    this.rope = [...Array(N)].map(() => ({ x: 0, y: 1.5, z: 0, px: 0, py: 1.5, pz: 0 })); this.scarf = new T.Mesh(g, new T.MeshStandardMaterial({ color: this.o.red, emissive: this.o.red, emissiveIntensity: .25, roughness: .85, side: T.DoubleSide })); this.scarf.castShadow = true; this.scarf.frustumCulled = false; this.dirty = 1;
-  }
-  // who: one of HEROES
-  setBody(h) { if (h !== this.o.who) { this.o.who = h; this.dirty = 1; this.scarf.material.color.set(h.cloth); this.scarf.material.emissive.set(h.cloth); } }
-  setTier(n) { if (n !== this.tier) { this.tier = n; this.dirty = 1; } }
-  setSword(style, col, lv = 1, rank = 0) { const k = style + col + (lv >= 10) + rank; if (k === this.key) return; this.key = k; this.style = style; this.col = col; this.rank = rank; this.glow = lv >= 10 ? .9 : [0, 0, 0, .3, .6][rank]; this.dirty = 1; }
-  build() { this.dirty = 0; const h = this.o.who || {}, body = MODELS[h.body] ? h.body : 'samurai', lit = body === h.body ? h.bright || 1 : 1; this.cast?.dispose(); const t = this.tier; this.cast = new Cast(this.root, [...weapon(this.style, this.col, { glow: this.glow, rank: this.rank }), ...(this.style === 'twin' ? weapon(this.style, this.col, { k: 'L', glow: this.glow, rank: this.rank }) : []), ...(h.bits && body === h.body ? BITS[h.bits]() : [])], 1, { name: body, hi: this.o.hi ?? true, tint: this.o.ink ? '#4a3a78' : '#fff', tone: [0, this.o.ink ? .1 : [.8, .9, .96, 1][t], [.95, 1.03, 1.12, 1.22][t] * lit, 1], glow: this.o.ink ? [.22, .1, .5, -2] : undefined, rough: [1, .9, .8, .7][t] }); }
-  attack(side) { this.sw = 0; this.mv = MOVES[this.style][side > 0 ? 0 : 1]; }
-  // speed: 0 to 1. pose: '', 'aim', 'home', 'pray', 'dash' or 'dead'; k is how far through it
-  animate(dt, speed, pose = '', k = 0) {
-    if (this.dirty) this.build(); this.t += dt; this.sw += dt; this.run += (speed - this.run) * Math.min(1, dt * 12); this.ph += dt * (.6 + speed * .95); const r = this.run, idle = at('idle', this.t / 1.9), run = at('run', this.ph), p = this.sw / (this.style === 'nodachi' ? .46 : .32), C = this.cast; let a = idle, b = run, up = r, low = r;
-    if (pose === 'aim') { b = at('cut2', .17); up = low = 1; } else if (pose === 'pray') { b = at('block', this.t); up = low = 1; } else if (pose === 'dead') { b = at('die', k); up = low = 1; } else if (pose === 'dash') { b = at('dash', k); up = low = 1; } else if (pose === 'whirl') { a = run; b = at('cut1', .5); up = 1; low = 0; } else if (pose === 'sky') { b = at('spin', this.t * 2.2 % 1); up = low = 1; } else if (pose === 'slam') { b = at('chop', .2 + k * .5); up = low = 1; } else if (pose === 'home' && p >= 1) { a = at('idle', this.t / 2.4); up = low = 0; }
-    else if (p < 1) { const [c, s, e] = this.mv; a = r > .5 ? run : idle; b = at(c, s + (e - s) * ease(p)); up = Math.min(1, (1 - p) * 4); low = up * (1 - r); }
-    this.row = a; C.begin(); C.add(0, 0, 0, 0, 1, a, b, up, low, this.fx.y, this.fx.z, this.fx.w); C.end(); this.ribbon(dt);
-  }
-  ribbon(dt, reset) {
-    const R = this.rope, a = this.root, y = a.rotation.y, sc = a.scale.x, o = anchor(this.row), c = Math.cos(y), s = Math.sin(y), sx = a.position.x + (o.x * c + o.z * s) * sc, sz = a.position.z + (o.z * c - o.x * s) * sc, sy = a.position.y + o.y * sc, L = .15 * sc;
-    if (reset || Math.hypot(R[0].x - sx, R[0].z - sz) > 4) R.forEach((p, i) => { p.x = p.px = sx - s * i * L; p.y = p.py = sy - i * .05; p.z = p.pz = sz - c * i * L; }); R[0].x = sx; R[0].y = sy; R[0].z = sz; const d = Math.min(dt, .033), w = this.wt = (this.wt || 0) + d;
-    for (let i = 1; i < N; i++) { const p = R[i], vx = (p.x - p.px) * .93, vy = (p.y - p.py) * .93, vz = (p.z - p.pz) * .93; p.px = p.x; p.py = p.y; p.pz = p.z; p.x += vx + (Math.sin(w * 3 + i * .7) * 1.6 - s * 4 + 2.2) * d * d * 5; p.y += vy + (-1.7 + Math.sin(w * 4.4 + i * .8) * 3) * d * d * 4; p.z += vz + (Math.cos(w * 2.3 + i * .6) * 1.4 - c * 4) * d * d * 5; }
-    for (let n = 0; n < 3; n++) for (let i = 1; i < N; i++) { const a = R[i - 1], b = R[i], x = b.x - a.x, yy = b.y - a.y, z = b.z - a.z, l = Math.hypot(x, yy, z) || 1, f = (l - L) / l * (i === 1 ? 1 : .5); b.x -= x * f; b.y -= yy * f; b.z -= z * f; if (i > 1) { a.x += x * f; a.y += yy * f; a.z += z * f; } if (b.y < .1) b.y = .1; if (i > 1) { const c = R[i - 2], X = b.x - c.x, Y = b.y - c.y, Z = b.z - c.z, q = Math.hypot(X, Y, Z) || .01, w = 1.72 * L; if (q < w) { const h = (w - q) / q * .5; b.x += X * h; b.y += Y * h; b.z += Z * h; } } }
-    const v = this.scarf.geometry.attributes.position; R.forEach((p, i) => { const k = i / (N - 1), h = (.045 + .11 * Math.min(1, k * 2.4)) * sc, t = Math.sin(w * 3.4 - i * .55) * .5 * k; v.setXYZ(i * 2, p.x + c * h * t, p.y + h, p.z - s * h * t); v.setXYZ(i * 2 + 1, p.x - c * h * t, p.y - h * (i === N - 1 ? .2 : 1), p.z + s * h * t); }); v.needsUpdate = true; this.scarf.geometry.computeVertexNormals();
-  }
-  dispose() { this.cast?.dispose(); this.scarf.geometry.dispose(); this.scarf.material.dispose(); }
 }

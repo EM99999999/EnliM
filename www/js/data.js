@@ -93,30 +93,34 @@ export const BOSSES = {
 
 // The samurai, cheapest first. str multiplies damage and (partly) health. cost: coins, real money, or ads watched. hp, spd and dmg multiply the HERO numbers. body, tone and bits are how they look; cloth is the scarf.
 export const HEROES = [
-  { id: 'ren', name: 'Ren', title: 'The Last Blade', role: 'Fighter', ease: 'Easy to play', str: 1, col: '#ff4a3c', cloth: '#a3172a', body: 'samurai', hp: 1.12, spd: 1, dmg: 1,
+  { id: 'ren', name: 'Ren', title: 'The Last Blade', role: 'Fighter', ease: 'Easy to play', str: 1, col: '#ff4a3c', cloth: '#a3172a', wear: { suit: 'crow', helm: 'moon', mask: 'war', cape: 'red' }, hp: 1.12, spd: 1, dmg: 1,
     pas: { k: 'unbroken', name: 'Unbroken', text: 'The lower your health, the harder you hit. Up to 60% more damage' },
     skill: { k: 'spin', name: 'Crimson Wheel', cd: 9, text: 'Spin for 2.5 seconds, cutting everything around you and taking half damage' },
     ult: { k: 'cuts', name: 'Thousand Cuts', cd: 38, text: 'Everything near you is cut again and again' } },
-  { id: 'hayate', name: 'Hayate', title: 'The Wandering Wind', role: 'Duelist', ease: 'Hard to master', str: 1.12, cost: { coins: 2500, usd: 1.99, ads: 6 }, col: '#6fd8ff', cloth: '#1f8fd0', body: 'hayate', bright: .78, hp: .95, spd: 1.06, dmg: 1, crit: .1,
+  { id: 'hayate', name: 'Hayate', title: 'The Wandering Wind', role: 'Duelist', ease: 'Hard to master', str: 1.12, cost: { coins: 2500, usd: 1.99, ads: 6 }, col: '#6fd8ff', cloth: '#1f8fd0', wear: { suit: 'road', helm: 'straw', mask: 'none', cape: 'samurai' }, hp: .95, spd: 1.06, dmg: 1, crit: .1,
     pas: { k: 'walker', name: 'Wind Walker', text: 'Running builds a wind shield that blocks one hit. +10% critical chance' },
     skill: { k: 'thrust', name: 'Gale Thrust', cd: 3.5, text: 'Stab through a line. Every third thrust throws a whirlwind that lifts enemies off the ground' },
     ult: { k: 'sky', name: 'Falling Sky', cd: 36, text: 'Leap into the thickest crowd, lift everyone and cut them apart in the air' } },
-  { id: 'tomoe', name: 'Tomoe', title: 'The Petal Dancer', role: 'Dancer', ease: 'Takes some practice', str: 1.26, cost: { coins: 7000, usd: 2.99, ads: 12 }, col: '#ff9fc4', cloth: '#e0608f', body: 'tomoe', bright: 1.15, hp: 1, spd: 1.03, dmg: .95,
+  { id: 'tomoe', name: 'Tomoe', title: 'The Petal Dancer', role: 'Dancer', ease: 'Takes some practice', str: 1.26, cost: { coins: 7000, usd: 2.99, ads: 12 }, col: '#ff9fc4', cloth: '#e0608f', wear: { suit: 'crane', helm: 'travel', mask: 'cloth', cape: 'crest' }, hp: 1, spd: 1.03, dmg: .95,
     pas: { k: 'tempo', name: 'Rising Rhythm', text: 'Every cut that lands makes you attack 7% faster, up to 8 times' },
     skill: { k: 'step', name: 'Blossom Step', cd: 6, text: 'Dash through an enemy. If it falls, you can dash again at once' },
     ult: { k: 'petals', name: 'Storm of Petals', cd: 36, text: 'For 6 seconds razor petals circle you, cutting and slowing everything inside' } },
-  { id: 'kohana', name: 'Kohana', title: 'The Fox Witch', role: 'Mage', ease: 'Takes some practice', str: 1.42, cost: { coins: 16000, usd: 4.99, ads: 20 }, col: '#6fb4ff', cloth: '#f2f4ff', body: 'kohana', bright: .85, bits: 'fox', hp: .85, spd: 1.05, dmg: .95,
+  { id: 'kohana', name: 'Kohana', title: 'The Spirit Caller', role: 'Mage', ease: 'Takes some practice', str: 1.42, cost: { coins: 16000, usd: 4.99, ads: 20 }, col: '#6fb4ff', cloth: '#f2f4ff', wear: { suit: 'tide', helm: 'silver', mask: 'spirit', cape: 'white' }, hp: .85, spd: 1.05, dmg: .95,
     pas: { k: 'thief', name: 'Soul Thief', text: 'Every 15 enemies you cut down heal 5% of your health' },
     skill: { k: 'orb', name: 'Soul Orb', cd: 4.5, text: 'Throw a spirit orb that flies out and comes back, burning everything both ways' },
-    ult: { k: 'rush', name: 'Spirit Rush', cd: 38, text: 'Dash up to 3 times. Each dash sends foxfire at the 6 nearest enemies' } },
-  { id: 'kage', name: 'Kage', title: 'The Second Shadow', role: 'Assassin', ease: 'Hard to master', str: 1.62, cost: { coins: 35000, usd: 7.99, ads: 32 }, col: '#b48cff', cloth: '#5a2f9c', body: 'kage', bright: 1.75, hp: .9, spd: 1.05, dmg: 1.05,
+    ult: { k: 'rush', name: 'Spirit Rush', cd: 38, text: 'Dash up to 3 times. Each dash sends spirit fire at the 6 nearest enemies' } },
+  { id: 'kage', name: 'Kage', title: 'The Second Shadow', role: 'Assassin', ease: 'Hard to master', str: 1.62, cost: { coins: 35000, usd: 7.99, ads: 32 }, col: '#b48cff', cloth: '#5a2f9c', wear: { suit: 'ruin', helm: 'wraith', mask: 'skull', cape: 'end' }, hp: .9, spd: 1.05, dmg: 1.05,
     pas: { k: 'weak', name: 'Weak Point', text: '40% more damage to enemies below 40% health' },
     skill: { k: 'shadow', name: 'Living Shadow', cd: 10, text: 'Send out a shadow that fights for 6 seconds. Press again to trade places with it' },
     ult: { k: 'mark', name: 'Final Mark', cd: 34, text: 'Mark the 8 strongest enemies nearby. After 3 seconds the marks burst, harder for every hit you landed' } },
-  { id: 'daichi', name: 'Daichi', title: 'The Iron Mountain', role: 'Tank', ease: 'Easy to play', str: 1.9, cost: { coins: 75000, usd: 12.99, ads: 50 }, col: '#ffc85a', cloth: '#c98a22', body: 'daichi', bright: 1.25, size: 1.04, hp: 1.4, spd: .92, dmg: .95,
+  { id: 'daichi', name: 'Daichi', title: 'The Iron Mountain', role: 'Tank', ease: 'Easy to play', str: 1.9, cost: { coins: 75000, usd: 12.99, ads: 50 }, col: '#ffc85a', cloth: '#c98a22', wear: { suit: 'ember', helm: 'flare', mask: 'lord', cape: 'banner' }, size: 1.04, hp: 1.4, spd: .92, dmg: .95,
     pas: { k: 'stone', name: 'Stone Skin', text: 'A shield worth 20% of your health. It grows back when nothing hits you for 6 seconds' },
     skill: { k: 'stomp', name: 'Mountain Breaker', cd: 8, text: 'Slam the ground. Throws enemies into the air and repairs half your shield' },
     ult: { k: 'dragon', name: 'Sleeping Dragon', cd: 34, text: 'Wake a dragon of ink that tears across the battlefield' } },
+  { id: 'tenka', name: 'Tenka', title: 'The Golden Shogun', role: 'Commander', ease: 'Easy to play', str: 2.25, cost: { coins: 150000, usd: 19.99, ads: 80 }, col: '#ffcf4a', cloth: '#c98a22', wear: { suit: 'sun', helm: 'shogun', mask: 'gold', cape: 'golden' }, size: 1.05, hp: 1.25, spd: 1, dmg: .95,
+    pas: { k: 'throne', name: 'Fear of the Throne', text: 'Enemies close to you walk 20% slower and take 20% more damage' },
+    skill: { k: 'banner', name: 'War Banner', cd: 11, text: 'Plant your banner for 7 seconds. It strikes everything around it. Near it you hit 30% harder and take 35% less damage' },
+    ult: { k: 'army', name: 'Golden Army', cd: 40, text: 'Three lines of golden samurai charge across the battlefield and cut down everything in their way' } },
 ];
 export const ULT_LEVEL = 6;
 // Chests. coins: always inside. rolls: how many prizes on top, each drawn with these chances (they add up to 100 and are shown to the player).
@@ -146,7 +150,7 @@ export const STYLES = {
   twin:   { name: 'Twin blades', arc: 210, range: 2.8, every: .36, dmg: .58, kb: 2, text: 'Very fast, short reach' },
   nodachi:{ name: 'Nodachi', arc: 230, range: 4.3, every: 1, dmg: 1.75, kb: 10, text: 'Slow, huge swings that throw enemies back' },
   spear:  { name: 'Spear blade', arc: 42, range: 6.2, every: .52, dmg: 1.25, kb: 5, text: 'Long thrusts through a line' },
-  chain:  { name: 'Chain sickle', arc: 360, range: 3.8, every: .8, dmg: .95, kb: 3, text: 'Cuts everything around you' },
+  chain:  { name: 'Chain blade', arc: 360, range: 3.8, every: .8, dmg: .95, kb: 3, text: 'Cuts everything around you' },
 };
 // What a katana can do besides cutting. The rarer the blade, the more of these it has
 export const ABILITIES = {
@@ -190,7 +194,7 @@ export const SWORDS = [
   blade(0, 'hook', 'Fisher\'s Hook', 'chain', 1.1, '#9fc4c0', 1400, .99, 5, ['fortune'], 0, 'It never caught a fish. It found a lot of purses.'),
 
   blade(1, 'lily', 'Blood Lily', 'katana', 1.2, '#e0243a', 1800, 1.99, 6, ['blood', 'crit'], 0, 'It blooms when it is fed.'),
-  blade(1, 'moon', 'Chain Moon', 'chain', 1.22, '#f2dfa0', 2200, 1.99, 7, ['wave', 'reach'], { t: 'kills', n: 1500 }, 'A sickle on a chain. Nobody gets close.'),
+  blade(1, 'moon', 'Chain Moon', 'chain', 1.22, '#f2dfa0', 2200, 1.99, 7, ['wave', 'reach'], { t: 'kills', n: 1500 }, 'A blade on a chain. Nobody gets close.'),
   blade(1, 'storm', 'Thunder Tooth', 'twin', 1.25, '#ffe14d', 3000, 1.99, 8, ['storm', 'swift'], clear(1), 'You can hear it before you see it.'),
   blade(1, 'viper', 'Viper\'s Kiss', 'twin', 1.27, '#9be04a', 3400, 2.99, 9, ['venom', 'crit'], 0, 'The cut is small. The rest takes a minute.'),
   blade(1, 'ember', 'Ember Fang', 'nodachi', 1.28, '#ff7a2a', 4000, 2.99, 10, ['fire', 'quake'], { t: 'hunt', n: 2 }, 'Pulled out of a volcano by someone very brave.'),
@@ -226,7 +230,15 @@ export const SWORDS = [
   blade(4, 'eternity', 'Eternity', 'chain', 3.4, '#ff8ae0', 260000, 27.99, 135, ['phoenix', 'ward', 'blood', 'ice', 'stars'], 0, 'The chain has no last link. People have looked.'),
   blade(4, 'yomi', 'Yomi, the Final Blade', 'katana', 3.6, '#ff3050', 300000, 29.99, 150, ['dragon', 'phoenix', 'soul', 'exec', 'echo'], clear(7, 1), 'The other side of the gate, folded a thousand times.'),
 ];
-export const AWAKE = { name: 'Gatekeeper', pow: 1.6, col: '#ff3b3b', rank: 2, abs: ['soul', 'wave', 'crit'], text: 'The rust was a seal. Now it remembers what it is.' };
+// Which of the nine katanas in the picture each one is made from: [number, turn of its colours, strength of its colours, brightness, colour of the steel].
+// 1 steel, 2 red blossoms, 3 violet lightning, 4 black and gold, 5 blood, 6 white handle, 7 short red, 8 short black, 9 wooden
+const ART = { rusty: [1, 0, .5, .85, '#b8693a'], ash: [1], reed: [9, .55, .9, 1], crows: [8, 0, 1, .9, '#7f8db8'], promise: [9], cleaver: [1, 0, .6, 1.1, '#dfeadf'], hook: [8, 0, .5, 1.1, '#9fd6d0'],
+  lily: [2], moon: [6, 0, 1, 1, '#ffe39a'], storm: [7, 1.05, 1.1, 1.25, '#ffe14d'], viper: [7, 2.2, 1, 1.1, '#a6e85a'], ember: [7, .35, 1.3, 1.25, '#ff8a3a'], crane: [6, 0, 1, 1.15], soul: [3, 0, .75, .8], wasp: [7, .95, 1.2, 1.2, '#ffd23a'], kite: [6, 3.4, 1.1, 1.1, '#8fdcff'], sisters: [6, 3.6, 1.2, 1.05, '#a8dcff'],
+  frost: [3, -.95, .8, 1.15], raven: [8, 4.2, 1.2, 1.1, '#8a7cd8'], mirror: [3, -1.75, .8, 1], tide: [3, -.8, 1.05, 1], dawn: [4, 0, 1.2, 1.4], gong: [4, 0, 1, 1.15, '#e8b860'], cutter: [5], silk: [2, -.75, 1, 1.15, '#f0b0ff'], wisp: [3, -1.85, .9, 1.2], tiger: [6, 0, .7, 1.25, '#fff0d8'],
+  raijin: [3, 2.4, 1.1, 1.25], rain: [5, 0, 1.25, 1.15, '#ff7080'], longwinter: [3, -1.1, .55, 1.35], splitter: [2, .4, 1.3, 1.3, '#ff9a4a'], harvest: [3], feather: [2, .55, 1.3, 1.4, '#ffc060'], anchor: [3, -2, 1, 1], emperor: [4, 0, .9, 1.7, '#fff2c0'],
+  inkfang: [3, -1.65, 1.15, 1.15], nothing: [3, .15, 1.25, 1.1], heavens: [3, -.6, 1.1, 1.25], eternity: [2, -.55, 1.2, 1.3, '#ff9ae4'], yomi: [5, 0, 1.4, 1.35, '#ff5a6a'] };
+for (const s of SWORDS) s.art = ART[s.id];
+export const AWAKE = { name: 'Gatekeeper', pow: 1.6, col: '#ff3b3b', rank: 2, art: [2, 0, 1.2, 1.1, '#ff8a80'], abs: ['soul', 'wave', 'crit'], text: 'The rust was a seal. Now it remembers what it is.' };
 export const SWORD_MAX = 10;
 // what a sword is right now: the rusty one turns into something else at the last level
 export const formOf = (s, lv) => s.id === 'rusty' && lv >= SWORD_MAX ? { ...s, ...AWAKE } : s;
@@ -278,6 +290,9 @@ export const EVOS = {
   legion: { base: 'clone', with: 'swift', name: 'Shadow Legion', text: 'Three shadows fight beside you' },
 };
 const I = {
+  throne: 'M2 20h20v3H2zM3 18L1 6l6 5 5-9 5 9 6-5-2 12zM12 12l-2.500 2.500L12 17l2.500-2.500z',
+  banner: 'M4 1h2.200v2H21v1.800h-1.500V17l-3-2.200-2.800 2.700-2.700-2.700L8 17V4.800H6.200V23H4zM13.700 6.500a3.300 3.300 0 1 0 0 6.600 3.300 3.300 0 0 0 0-6.600z',
+  army: 'M12 1l3 4-1.500 1L15 14h-2v8h-2v-8H9l1.500-8L9 5zM4.500 6l2.400 3.200-1.200.8 1.100 6H5.300v6H3.700v-6H2.200l1.100-6-1.200-.8zM19.500 6l2.400 3.200-1.200.8 1.100 6h-1.500v6h-1.600v-6h-1.500l1.100-6-1.200-.8z',
   fire: 'M12 1c1 5 7 7 7 14a7 7 0 0 1-14 0c0-3 1-5 3-7 0 2 1 3 2 3 1-3 0-6 2-10z',
   wind: 'M2 8c5-6 14-7 20-3-6 0-12 2-16 6zM4 15c5-5 12-6 18-3-6 0-10 2-14 6zM9 21c3-3 7-4 12-3-4 1-7 2-9 4z',
   storm: 'M14 1L4 14h7l-3 9 12-14h-8z',
@@ -308,6 +323,7 @@ Object.assign(I, {
   unbroken: 'M12 22C4 16 1 12 1 8c0-6 8-8 11-2 3-6 11-4 11 2 0 4-3 8-11 14zM13 7l-5 7h3l-1 5 6-8h-3z', shadow: I.clone, walker: I.wind, weak: I.skull, tempo: I.rhythm, stone: I.iron, thief: I.lure });
 Object.assign(I, {
   life: 'M12 22C5 16 1 12 1 7.500a5.800 5.800 0 0 1 11-2.500 5.800 5.800 0 0 1 11 2.500C23 12 19 16 12 22z', fury: 'M13 1c1 5 7 7 7 13a8 8 0 0 1-16 0c0-3 2-5 3-7 1 2 2 3 3 3 1-3 1-6 3-9z', hide: 'M12 1l9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V4zM10.500 6v4h-4v3h4v4h3v-4h4v-3h-4V6z', head: 'M12 2l9 9-3 3-6-6-6 6-3-3zM12 10l9 9-3 3-6-6-6 6-3-3z',
+  none: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 5a7 7 0 0 1 4.300 1.500L6.500 16.300A7 7 0 0 1 12 5zM12 19a7 7 0 0 1-4.300-1.500L17.500 7.700A7 7 0 0 1 12 19z', suit: 'M8 1.500l4 4.500 4-4.500 6.500 4-2.500 8.500-3-1V16H7v-3l-3 1L1.500 5.500zM7 17.500h10l2 5h-6l-1-3-1 3H5z', mask: 'M3 5l5 1.500L12 5l4 1.500L21 5v8c0 5-4 9-9 9s-9-4-9-9zM6 11c1.500 2 3.500 2 4.500 1L6 10zM18 11c-1.500 2-3.500 2-4.500 1L18 10zM8 16l1.500 2.500L11 17l1 1.500L13 17l1.500 1.500L16 16l-4 .8z', cape: 'M8 2h8l1.500 4 4 14-3.500-1.500-2 3.500-2-3-2 3-2-3-2 3-2-3.500L2.500 20l4-14zM9.500 4l-.7 2h6.400l-.7-2z',
   shop: 'M7 8V6a5 5 0 0 1 10 0v2h4l1 14H2L3 8zM9.500 8h5V6a2.500 2.500 0 0 0-5 0z', helm: 'M12 2c5 0 8 4 8 9l3 5h-5l-1 6h-3v-6h-4v6H7l-1-6H1l3-5c0-5 3-9 8-9z', map: 'M2 5l6-3v17l-6 3zM9.500 2l5 3v17l-5-3zM16 5l6-3v17l-6 3z',
   tick: 'M9 20L2 13l3-3 4 4L19 4l3 3z', lock: 'M12 1a6 6 0 0 1 6 6v3h2v13H4V10h2V7a6 6 0 0 1 6-6zm0 3a3 3 0 0 0-3 3v3h6V7a3 3 0 0 0-3-3zm-1.500 10v5h3v-5z', ad: 'M2 4h20v16H2zM9 8v8l7-4z', box: 'M4 4h16l2 6v11H2V10zM10 9v5h4V9z', up: 'M12 1l9 10h-5v5H8v-5H3zM8 18h8v4H8z', scroll: 'M4 2h14c3 0 4 2 4 5h-4v11c0 3-1 4-4 4H5c-3 0-4-2-4-5h11v2h2V6c0-1 0-1 1-2H4zM6 8h7v2H6zM6 12h7v2H6z', gold: 'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22zM8 8v8h8V8z', sword: 'M20 1l3 3-12 13-3-3zM5 13l6 6-2 2-2-2-4 4-2-2 4-4-2-2z' });
 Object.assign(I, {
