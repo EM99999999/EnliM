@@ -14,6 +14,8 @@ const tubeOf = (pts, r) => { const L = pts.slice(1).map((b, i) => rod(pts[i], b)
 const F2 = tubeOf([[.31, 1.18, -.05], [.18, 1.06, .12], [.1, 1.04, .19]], .068), F3 = tubeOf([[.375, 1.28, -.05], [.25, 1.17, .12], [.2, 1.14, .19]], .07);
 const S1 = rod([.09, 1.32, .26], [.4, .46, -.12]), S2 = rod([-.06, 1.19, .26], [.4, .68, -.38]), S3 = rod([.12, 1.22, .28], [.52, .8, -.27]), S4 = rod([.06, 1.15, .42], [.5, .5, -.12]);
 
+const G1 = rod([.21, 1.02, .39], [.39, .6, -.4]), C1 = rod([0, 1.3, .17], [.42, .87, -.2]);
+
 /* joints are read off front and side views, in the statue's own units with the feet at 0 */
 const HUMANS = {
   samurai: { f: 'samurai-warrior-character', arms: both([[.2, 1.42, -.02], [.325, 1.19, -.03], [.38, .97, .05], [.41, .82, .09]]), legs: both([[.11, .92, 0], [.2, .5, .04], [.25, .12, -.03], [.27, .03, .1]]), neck: [0, 1.5, .03], hi: 9000, lo: 3200, px: 1024, force: (x, y, z) => y > 1.56 || y > 1.5 && Math.abs(x) < .1 ? 'head' : x > -.07 && y > .55 && y < 1.24 && (z > .2 && x < .2 || z < -.02 && x > .13 && x < .5 && y < .98 && z < -.13 || z > .13 && y > .95 && x > .08 && x < .2) ? 'hips' : 0 },
@@ -36,10 +38,16 @@ const HUMANS = {
     force: (x, y, z) => y > 1.5 && Math.abs(x) < .33 || y > 1.4 && Math.abs(x) < .13 && z > .02 ? 'head' : S4(x, y, z)[0] < .06 && S4(x, y, z)[1] > -.05 && S4(x, y, z)[1] < 1.08 && z > -.2 && (y > .9 || z > .14 || x > .28 && y < .75) ? 'hips' : 0 },
   kohana: { f: 'anime-girl-in-kimono', dx: .07, arms: [[[.15, 1.46, 0], [.26, 1.2, 0], [.385, 1.01, .03], [.44, .92, .04]], [[-.15, 1.46, 0], [-.27, 1.2, 0], [-.37, 1.3, .08], [-.42, 1.38, .1]]], legs: both([[.07, .93, 0], [.065, .5, 0], [.063, .13, -.03], [.063, .04, .09]]), side: (x, y) => y > 1.38 && x > -.2 ? 0 : (x < -.192 || x > .172) && y > .76 ? 2 : 1, neck: [0, 1.56, 0], hi: 8000, lo: 3200, px: 1024,
     cut: (x, y, z, r, g, b) => x < -.14 && y > 1.34 && z > .055 && (b > r * .97 || Math.hypot(x + .42, y - 1.36) > .085), force: (x, y, z) => y > 1.6 ? 'head' : 0 },
+  guard: { f: 'ancient-chinese-warrior', arms: [[[.22, 1.4, -.04], [.29, 1.13, -.06], [.31, .94, .06], [.3, .85, .08]], [[-.22, 1.4, -.04], [-.32, 1.17, -.03], [-.35, 1.13, .22], [-.355, 1.11, .32]]], legs: both([[.1, .93, -.02], [.14, .5, -.04], [.17, .12, -.07], [.19, .03, .06]]), side: (x, y, z) => y > 1.28 ? 0 : x > (y > 1 ? .205 : .262) && y > .78 || x < -.2 && y > 1.03 ? 2 : 1, neck: [0, 1.48, 0], hi: 7000, lo: 3000, px: 512,
+    cut: (x, y, z) => { const [e, t] = G1(x, y, z); return Math.abs(x + .355) < .07 && z > .2 && (y < 1.05 || y > 1.17) || Math.abs(x + .355) < .08 && z > .36 && y > 1.2 || e < .06 && (t < .36 || t > .52); }, force: (x, y, z) => y > 1.53 ? 'head' : 0 },
+  captain: { f: 'cyber-samurai-character', dx: .14, arms: both([[.26, 1.47, -.09], [.34, 1.24, -.11], [.39, .99, .01], [.41, .87, .02]]), legs: both([[.13, .93, 0], [.21, .5, -.03], [.26, .12, -.07], [.27, .03, .1]]), side: (x, y, z) => y > 1.36 ? 0 : Math.abs(x) > (y > 1.05 ? .235 : .33) && y > .82 && !(x > 0 && C1(x, y, z)[0] < .06) ? 2 : 1, neck: [0, 1.54, 0], hi: 9000, lo: 4000, px: 1024,
+    cut: (x, y, z) => x < -.4 && y < .84 && y > .4, force: (x, y, z) => y > 1.6 && Math.abs(x) < .2 ? 'head' : C1(x, y, z)[0] < .06 && C1(x, y, z)[1] > -.05 && y > .8 ? 'spine' : 0 },
+  were: { f: 'werewolf-creature', arms: both([[.33, 1.5, 0], [.5, 1.2, -.05], [.56, .9, .12], [.56, .74, .2]]), legs: both([[.14, .93, .1], [.26, .5, .25], [.31, .2, .05], [.31, .05, .28]]), side: (x, y) => y > 1.3 ? 0 : Math.abs(x) > .33 && y > .55 ? 2 : 1, neck: [0, 1.55, .3], th: .95, hi: 7000, lo: 3200, px: 512, force: (x, y, z) => z > .36 && y > 1.45 || y > 1.72 && z > .2 ? 'head' : z < -.1 && y < 1.02 && Math.abs(x) < .1 ? 'hips' : 0 },
 };
 /* statues that need no bones. h is the finished height, base cuts a pedestal, limb gives leaves and tails something to move by */
 const y1 = (x, y, z) => Math.max(0, y) * .12, THINGS = {
   wolf: { f: 'dire-wolf', h: 1.05, hi: 5000, lo: 2000, px: 512 },
+  hound: { f: 'hellhound-creature', h: 1.12, hi: 5000, lo: 2200, px: 512 }, reaper: { f: 'grim-reaper-character', h: 1.95, hi: 5000, lo: 2200, px: 512 }, lich: { f: 'lich-undead-sorcerer', h: 2.1, hi: 6000, lo: 2800, px: 512 },
   spider: { f: 'giant-spider-monster', h: 1.6, hi: 12000, lo: 7000, px: 1024 }, geisha: { f: 'japanese-geisha-character', h: 1.9, hi: 6000, lo: 3500, px: 512 },
   lantern: { f: 'red-paper-lantern', h: 1.5, hi: 3000, lo: 1400, px: 512 }, torii: { f: 'red-japanese-torii-gate', h: 6.4, hi: 5000, lo: 2400, px: 512 }, lamp: { f: 'stone-pagoda-lantern', h: 2.1, hi: 3500, lo: 1400, px: 512 },
   bamboo: { f: 'bamboo-grove-cluster', h: 8, hi: 7000, lo: 3000, px: 512, base: .03 }, pine: { f: 'snow-covered-pine-tree', h: 6.4, hi: 9000, lo: 5000, px: 512 },

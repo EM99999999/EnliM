@@ -83,10 +83,10 @@ export const EXTRA = {
   brazier: () => [[lump(.5, 1, .4), '#ff5a14', [.8, 0, 2.6], null, [0, .3, 0], , [1, .4, 1]], ...flame(7, .35, .3)],
 };
 export const DRESS = {
-  bamboo: { far: ['temple', 0, -40, 1.5], rim: ['bamboo', 'bamboo', 'maple', 'sakura', 'bamboo'], low: ['rock', 'bush', 'path', 'fence'], mid: ['bush', 'path', 'rock', 'path'], mark: 'torii', c: { rock: '#6f7566', cap: '#4f6a30', bush: '#3f6a34', bloom: '#e8d9c8' } },
+  bamboo: { far: ['temple', 0, -41, 1.5], rim: ['bamboo', 'bamboo', 'maple', 'sakura', 'bamboo'], low: ['rock', 'bush', 'path', 'fence'], mid: ['bush', 'path', 'rock', 'path'], mark: 'torii', c: { rock: '#6f7566', cap: '#4f6a30', bush: '#3f6a34', bloom: '#e8d9c8' } },
   temple: { far: ['temple', 0, -27, 1.5], rim: ['dead', 'lamp', 'dead', 'sakura'], low: ['grave', 'lamp', 'path'], mid: ['grave', 'rock', 'path', 'lamp'], mark: 'torii', c: { rock: '#5d6876', cap: '#4b6a58', bush: '#2f4a48', bloom: '#a9b8ff' } },
   snow: { far: ['castle', 14, -74, 1], rim: ['pine', 'pine', 'pine', 'dead', 'crag'], low: ['rock', 'lamp', 'rock'], mid: ['rock', 'rock', 'lamp'], mark: 'torii', c: { rock: '#66727f', cap: '#eef4fb', bush: '#5a6a5a', bloom: '#eef4fb' } },
-  castle: { far: ['castle', 0, -58, 1.35], rim: ['crag', 'flag', 'crag', 'dead'], low: ['brazier', 'lava', 'path'], mid: ['lava', 'brazier', 'flag', 'path'], mark: 'torii', c: { rock: '#4a3a38', cap: '#2a1f1e', bush: '#3a1f1a', bloom: '#ff6a1a' } },
+  castle: { far: ['castle', 0, -86, 1.9], rim: ['crag', 'flag', 'crag', 'dead'], low: ['brazier', 'lava', 'path'], mid: ['lava', 'brazier', 'flag', 'path'], mark: 'torii', c: { rock: '#4a3a38', cap: '#2a1f1e', bush: '#3a1f1a', bloom: '#ff6a1a' } },
 };
 export const GLOWS = { lamp: ['#ff9a3c', 1.35, 5], brazier: ['#ff5a14', .7, 7], pillar: ['#ff4a10', 4.4, 5] };
 
