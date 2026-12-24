@@ -4,7 +4,7 @@
   // The saves keep the name the game had at first, so nobody loses a club.
   const $ = id => document.getElementById(id), KEY = 'velvet-rope.save.v1', VISITS = 'velvet-rope.visits.v1', QUAL = 'velvet-rope.graphics', SEEN = 'velvet-rope.seen', TOUR = 'velvet-rope.tour';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const num = n => Math.floor(n).toLocaleString('en-US'), money = n => '$' + num(n), low = () => innerWidth >= 620 && innerHeight < 500, wideScreen = () => innerWidth >= 900 || low();
+  const num = n => Math.floor(n).toLocaleString('en-US'), money = n => '$' + num(n), low = () => Frame.w >= 620 && Frame.h < 500, wideScreen = () => Frame.w >= 900 || low();
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
   // Lengths of time: '45 min', '1 h 30 min', '2 d 4 h'. Countdowns: '12:30', then the same.
   const span = m => { m = Math.max(1, Math.ceil(m - .01)); const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), k = m % 60; return [d && d + ' d', h && h + ' h', !d && k && k + ' min'].filter(Boolean).join(' '); };
@@ -43,7 +43,7 @@
   function arts(el) { for (const i of el.querySelectorAll('img[data-art]:not([src])')) { const u = have[i.dataset.art]; if (u) i.src = u; else waiting = true; } }
   function drawNext() {
     if (!waiting) return; const l = [...document.querySelectorAll('img[data-art]:not([src])')]; waiting = l.length > 0;
-    const near = l.find(i => { const r = i.getBoundingClientRect(); return r.width && r.right > -40 && r.left < innerWidth + 160 && r.bottom > -40 && r.top < innerHeight + 200; }); if (!near) return; const k = near.dataset.art, u = thumbs[k]; for (const i of l) if (i.dataset.art === k) i.src = u;
+    const near = l.find(i => { const r = Frame.rect(i); return r.width && r.right > -40 && r.left < Frame.w + 160 && r.bottom > -40 && r.top < Frame.h + 200; }); if (!near) return; const k = near.dataset.art, u = thumbs[k]; for (const i of l) if (i.dataset.art === k) i.src = u;
   }
 
   // ---------- messages ----------
@@ -51,7 +51,7 @@
   function float(text, x, y) { if ($('float').children.length > 10) return; const [px, py] = view.project(x, y, 1.6), s = document.createElement('span'); s.textContent = text; s.style.left = px + 'px'; s.style.top = py + 'px'; $('float').append(s); setTimeout(() => s.remove(), 1100); }
   // Bank notes fly from where they lay to the cash counter.
   function fly(points) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; const to = $('cash').getBoundingClientRect();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; const to = Frame.rect($('cash'));
     points.slice(0, 8).forEach(([x, y], i) => { const m = new Image(); m.src = thumbs.cash; $('float').append(m); const a = `translate(${x - 22}px,${y - 22}px)`, b = `translate(${to.left}px,${to.top}px) scale(.6)`; m.animate([{ transform: a, opacity: 1 }, { transform: b, opacity: .9 }], { duration: 480 + i * 60, delay: i * 40, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'both' }).finished.then(() => m.remove(), () => m.remove()); });
   }
   function dialog(html) { const d = $('dlg'); d.innerHTML = html; arts(d); if (!d.open) d.showModal(); d.scrollTop = 0; d.focus({ preventScroll: true }); }
@@ -91,8 +91,8 @@
       else if (e.type === 'hype') { Sound.fx('win'); toast(`The crowd is ${HYPE[e.tier][0].toLowerCase()}. Tips x${HYPE[e.tier][2]}`); }
       else if (e.type === 'promo') { Sound.fx('win'); toast('Word is out. A crowd is on its way'); }
       else if (e.type === 'asked') { Sound.fx(e.fresh ? 'win' : 'cash'); toast(e.fresh ? `${GENRES[e.genre]} it is. The crowd loves it` : `Now playing ${GENRES[e.genre]}`, 'vinyl'); }
-      else if (e.type === 'rise') { Sound.rise(2); if (matchMedia('(max-width:619px)').matches) menu = ''; }
-      else if (e.type === 'drop') { Sound.boom(); fly(Array.from({ length: 7 }, (_, i) => [innerWidth / 2 + (i - 3) * 26, innerHeight * .5 + (i % 3) * 16])); toast(`The whole club is jumping: +${money(e.n)}, +${e.fame} popularity`, 'bass'); }
+      else if (e.type === 'rise') { Sound.rise(2); if (Frame.w < 620) menu = ''; }
+      else if (e.type === 'drop') { Sound.boom(); fly(Array.from({ length: 7 }, (_, i) => [Frame.w / 2 + (i - 3) * 26, Frame.h * .5 + (i % 3) * 16])); toast(`The whole club is jumping: +${money(e.n)}, +${e.fame} popularity`, 'bass'); }
       else if (e.type === 'goal') { Sound.fx('win'); toast(`Done! You earned ${money(e.n)}`); }
       else if (e.type === 'target') { Sound.fx('win'); toast(`Target done: ${TASKS[e.k].t(e.n)}`, 'today'); }
       else if (e.type === 'medal') { Sound.fx('win'); toast(`${STEPS[e.step - 1]} medal: ${FEATS.find(f => f.id === e.id).name}`, 'medal'); }
@@ -190,6 +190,7 @@
       <label>Skin</label>${sw(SKINS, (c, i) => dot('skin', i, c, 'Skin ' + (i + 1)))}<label>Hair</label>${sw(HAIRS, v => word('hs', v))}${sw(HAIRC, (c, i) => dot('hair', c, c, 'Hair colour ' + (i + 1)), 'hair')}<label>Outfit</label>${sw(FITS, v => word('fit', v))}${sw(COLORS, (c, i) => dot('top', c, c, 'Outfit colour ' + (i + 1)), 'top')}<label>Trousers</label>${sw(COLORS, (c, i) => dot('bot', c, c, 'Trouser colour ' + (i + 1)), 'bot')}<label>Accessory</label>${sw(ACCS, v => word('acc', v))}
       <h3>World tour</h3><div class="row pic">${pic('goal')}<div><h3>${s.cityInfo.name}</h3><small>${s.viral ? 'You went viral here' : `Go viral with a mega club and ${num(s.cityInfo.goal)} popularity`}</small><i><b style="width:${Math.min(100, s.fame / s.cityInfo.goal * 100)}%"></b></i></div><button data-act="open" data-v="world">Map</button></div>
       <h3>How to play</h3><div class="row pic">${pic('friends')}<div><h3>Take the tour</h3><small>Bar, tips, music, bass drops and more, in a minute</small></div><button data-act="tour">Show me</button></div>
+      <h3>Screen</h3><div class="sw">${[['auto', 'Automatic'], ['tall', 'Upright'], ['wide', 'Sideways']].map(([k, n]) => `<button data-act="screen" data-v="${k}" class="${Frame.mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <h3>Graphics</h3><div class="sw">${['Low', 'Medium', 'High'].map((n, i) => `<button data-act="gfx" data-v="${i}" class="${view.q === i ? 'on' : ''}">${n}</button>`).join('')}</div><div class="btns"><button class="alt" data-act="askreset">Start over</button></div>`;
     },
   };
@@ -347,7 +348,7 @@
     if (menu === 'dress' && !home.byUid(sel)) menu = ''; if (menu !== 'style') home.trial = null; if (menu === 'build' && cat === 'New' && !Object.values(ITEMS).some(isNew)) cat = 'Bars';
     const s = cur(), h = home, st = $('stage').classList, one = menu === 'piece' && !!home.byUid(sel) && !ghost && !visit; st.toggle('menu', !!menu && !strip() && menu !== 'piece'); st.toggle('shop', strip() || !!ghost || one); st.toggle('place', !!ghost && !wideScreen()); st.toggle('visit', !!visit);
     set('name', s.name); set('where', `${s.cityInfo.name}, ${s.guests.filter(g => g.state !== 'queue').length} of ${s.cap} guests`); set('lvl', h.level); $('me').style.setProperty('--p', h.xp / h.xpNeed * 100);
-    set('pop', num(s.fame)); set('lux', num(s.luxury)); s.lightColors.forEach((c, i) => document.documentElement.style.setProperty(i ? '--b' : '--a', c)); $('rate').firstChild.style.setProperty('--p', s.rating); $('rate').setAttribute('aria-label', (s.rating / 20).toFixed(1) + ' of 5 stars');
+    $('turn').setAttribute('aria-label', Frame.wide ? 'Turn to upright view' : 'Turn to sideways view'); set('pop', num(s.fame)); set('lux', num(s.luxury)); s.lightColors.forEach((c, i) => document.documentElement.style.setProperty(i ? '--b' : '--a', c)); $('rate').firstChild.style.setProperty('--p', s.rating); $('rate').setAttribute('aria-label', (s.rating / 20).toFixed(1) + ' of 5 stars');
     const tr = TRACKS[h.track], T = h.tier; set('trk', tr.name); set('gen', `${tr.genre}, crowd is ${HYPE[T][0].toLowerCase()}`); $('hypeb').style.width = pct(h.hype); set('mult', 'x' + h.mult); $('now').dataset.t = T; $('now').classList.toggle('on', h.has('dj'));
     const cd = h.cool.promo || 0, wait = cd > 0 && !(h.promoT > 0); set('promol', h.promoT > 0 ? 'Running' : 'Promote'); set('promot', h.promoT > 0 ? Math.ceil(h.promoT) + 's' : wait ? clock(cd * 1000) : money(h.promoCost)); $('promo').classList.toggle('run', h.promoT > 0); $('promo').classList.toggle('wait', wait); $('promo').setAttribute('aria-label', wait ? 'Promote your club. Watch an ad to do it right now' : `Promote your club for ${money(h.promoCost)}`);
     const ask = h.ask, askN = ask < 0 ? 0 : h.asks[ask]; $('ask').hidden = ask < 0; if (ask >= 0) { set('askt', `${askN} guests want ${GENRES[ask]}`); set('asks', h.boss('music') ? `${D.person(h.boss('music').id).name} will play it soon` : h.takes ? 'Your DJ will play it soon' : `Now playing ${tr.genre}`); }
@@ -382,7 +383,7 @@
   function layout() {
     const big = wideScreen(), top = $('top').offsetHeight - 14, side = !$('sheet').hidden ? 'sheet' : low() && !$('piece').hidden ? 'piece' : low() && !$('strip').hidden ? 'strip' : '', sheet = side === 'sheet', panel = side ? '' : ['strip', 'piece'].find(k => !$(k).hidden), base = panel ? $(panel).offsetHeight + (big ? 14 : 0) : visit ? $('visitbar').offsetHeight + 14 : sheet && !big ? $('sheet').offsetHeight : $('dock').offsetHeight + (big ? 14 : 0);
     const cards = big ? $('cards').offsetHeight : $('todo').offsetHeight, ui = $('ui').style; ui.setProperty('--top', top + 'px'); ui.setProperty('--base', base + 'px'); ui.setProperty('--cards', (cards ? cards + 16 : 10) + 'px');
-    Object.assign(view.want, { top: top + (cards && !big ? cards + 4 : 0), bottom: base + (big ? 6 : !menu && !visit ? Math.min(110, Math.max(14, innerHeight - base - top - cards - 270)) : 14), right: side && big ? $(side).offsetWidth : 0 });
+    Object.assign(view.want, { top: top + (cards && !big ? cards + 4 : 0), bottom: base + (big ? 6 : !menu && !visit ? Math.min(110, Math.max(14, Frame.h - base - top - cards - 270)) : 14), right: side && big ? $(side).offsetWidth : 0 });
   }
 
   // ---------- placing furniture ----------
@@ -390,8 +391,8 @@
   function spot() {
     const c = $('spot'); c.hidden = !ghost || !!visit; if (c.hidden) { fill(c, ''); return; }
     const old = ghost.swap && home.byUid(ghost.swap), cost = old ? home.swapCost(ghost.swap, ghost.id) : home.tag(ghost.id), head = old ? home.headStart(old.id, ghost.id) : 1; fill(c, `<p class="${ghost.why ? 'no' : ''}">${ghost.why ? esc(ghost.why) : old ? `Replaces your ${ITEMS[old.id].name}${head > 1 ? `<small>Starts at level ${head}</small>` : ''}${ITEMS[ghost.id].max ? '' : '<small>Drag it away to keep both</small>'}` : onWall(ghost.id) ? 'Drag it along the walls' : 'Drag to move'}</p><div><button class="alt" data-act="cancel">Cancel</button><button class="alt" data-act="rotate">${onWall(ghost.id) ? 'Other wall' : 'Turn'}</button><button data-act="put" ${ghost.why ? 'disabled' : `data-cost="${ghost.uid ? 0 : cost}"`}>${ghost.uid || !cost ? 'Place' : cost < 0 ? 'Get ' + money(-cost) : (old ? 'Swap ' : '') + money(cost)}</button></div>`);
-    const g = ghost, [w, d] = size(g), [px, py] = view.project(g.x + w / 2, g.y + d / 2), [, by] = view.project(g.x + w, g.y + d), W = c.offsetWidth, H = c.offsetHeight, want = view.want, lo = view.want.top + 4, hi = innerHeight - view.want.bottom - H + 6;
-    c.style.transform = `translate(${Math.max(8, Math.min(innerWidth - W - 8, px - W / 2))}px,${Math.max(lo, Math.min(hi, by + 14 > hi ? py - 90 - H : by + 14))}px)`;
+    const g = ghost, [w, d] = size(g), [px, py] = view.project(g.x + w / 2, g.y + d / 2), [, by] = view.project(g.x + w, g.y + d), W = c.offsetWidth, H = c.offsetHeight, want = view.want, lo = view.want.top + 4, hi = Frame.h - view.want.bottom - H + 6;
+    c.style.transform = `translate(${Math.max(8, Math.min(Frame.w - W - 8, px - W / 2))}px,${Math.max(lo, Math.min(hi, by + 14 > hi ? py - 90 - H : by + 14))}px)`;
   }
   function aim(x, y, r) {
     if (r !== undefined) ghost.r = r;
@@ -454,7 +455,7 @@
   function trip(i, arrive) { cancel(); menu = ''; const t = $('trip'), t0 = performance.now(); t.style.backgroundImage = `url(img/${PHOTO[i]}.jpg)`; t.querySelector('strong').textContent = CITIES[i].name; t.hidden = false; t.classList.remove('off'); const go = () => { if (behind) return setTimeout(go, 100); arrive(); owed = 0; view.zoom = 1; view.pan = [0, 0]; codeShown = ''; look(); shownCash = home.cash; save(true); render(true); const end = () => performance.now() - t0 < 1700 ? setTimeout(end, 100) : (t.classList.add('off'), setTimeout(() => { t.hidden = true; }, 600)); requestAnimationFrame(() => requestAnimationFrame(end)); }; setTimeout(go, 520); }
 
   // Money from a reward: it flies from the middle of the list to the counter
-  function paid(n) { Sound.fx('cash'); toast(`+${money(n)}`, 'cash'); const x = innerWidth / 2, y = innerHeight * .6; fly([[x - 30, y], [x + 10, y - 20], [x + 40, y + 10]]); save(); }
+  function paid(n) { Sound.fx('cash'); toast(`+${money(n)}`, 'cash'); const x = Frame.w / 2, y = Frame.h * .6; fly([[x - 30, y], [x + 10, y - 20], [x + 40, y + 10]]); save(); }
 
   const acts = {
     open(v) { if (v === 'friends' || v === 'world') { where = v === 'world' ? 'cities' : v; v = 'world'; } const room = v === 'expand'; if (room) v = 'up'; if (v === 'crew' || v === 'staff') teamTab = v === 'crew' ? v : 'boss'; if (v === 'crew') { v = 'staff'; menu = ''; } cancel(); target = 0; menu = menu === v || menu === 'who' && v === 'staff' ? '' : v; if (room) requestAnimationFrame(() => { const e = $('body').querySelector('.rooms'); e && e.scrollIntoView({ block: 'center' }); }); if (strip() && !CATS[menu].includes(cat)) cat = CATS[menu][0]; $('body').scrollTop = 0; }, shut() { if (menu === 'dress') { menu = 'piece'; return; } if (menu === 'who') { menu = 'staff'; return; } if (home.trial) toast('You kept your own look'); cancel(); target = 0; menu = ''; }, cat(v) { if (menu === 'dress') { tab = v; return; } cat = v; target = 0; if (ghost) cancel(); },
@@ -480,8 +481,8 @@
     goalgo() { const [a, v] = GOALS[home.goal].go; if (a === 'open') menu = ''; acts[a](v); },
     swapmode() { swapping = !swapping; }, swaptask(v) { if (home.swapTask(+v)) { swapping = false; save(); } }, swapad() { watch('target', 'Change a target', () => { home.daily.swap = false; swapping = true; }); },
     step() { const R = home.claimStep(); if (!R) return; if (R.cash) paid(R.cash); else if (R.hours) { Sound.fx('win'); toast(`Your builders are ${R.hours} h ahead`, 'builder'); } save(); }, gift() { giftBox(); }, opengift() { const R = home.openGift(); if (!R) return acts.close(); Sound.fx('win'); giftBox(R); save(); }, prize(v) { acts.close(); acts.shop('Prizes'); acts.pick(v); },
-    todo() { const [a, v] = todo.go; if (a === 'open') { menu = ''; } acts[a](v); }, claim() { const r = $('todo').getBoundingClientRect(), x = r.width ? r.right - 40 : innerWidth / 2, y = r.width ? r.top + 30 : innerHeight * .6; if (home.claimGoal()) fly([[x, y], [x - 20, y - 10], [x + 10, y + 10]]); save(); },
-    tips() { const b = $('tips').getBoundingClientRect(), pts = home.coins.map(c => view.project(c.x, c.y, .2)); if (home.tips) pts.unshift([b.left + 30, b.top + 26]); const n = home.collectAll(); if (n) { fly(pts); Sound.fx('cash'); } else toast('No tips yet. Happy guests leave cash'); },
+    todo() { const [a, v] = todo.go; if (a === 'open') { menu = ''; } acts[a](v); }, claim() { const r = Frame.rect($('todo')), x = r.width ? r.right - 40 : Frame.w / 2, y = r.width ? r.top + 30 : Frame.h * .6; if (home.claimGoal()) fly([[x, y], [x - 20, y - 10], [x + 10, y + 10]]); save(); },
+    tips() { const b = Frame.rect($('tips')), pts = home.coins.map(c => view.project(c.x, c.y, .2)); if (home.tips) pts.unshift([b.left + 30, b.top + 26]); const n = home.collectAll(); if (n) { fly(pts); Sound.fx('cash'); } else toast('No tips yet. Happy guests leave cash'); },
     welcome() { $('dlg').close(); gift = 0; if (home.tips >= 1) acts.tips(); done.splice(0).forEach(u => party(u.id)); save(); }, double() { watch('welcome', `Double it: +${money(gift)}`, () => { home.cash += gift; Sound.fx('cash'); acts.welcome(); }); },
     promo() {
       if (home.promoT > 0) return toast('Your promotion is running'); const wait = home.cool.promo > 0; if (!wait && home.cash >= home.promoCost) return home.promote();
@@ -504,7 +505,7 @@
     travel(v) { const c = home.archive[v]; if (c) trip((c.city | 0) % CITIES.length, () => { const R = home.travel(+v); if (R) toast(R.cash ? `${home.name} earned ${money(R.cash)} while you were away` : `Welcome back to ${home.cityInfo.name}`, R.cash ? 'cash' : undefined); }); }, close() { $('dlg').close(); },
     askreset() { dialog(`<h2>Start over?</h2><p>This erases ${esc(home.name)}, your cash, your medals, your prizes and all your clubs. It cannot be undone.</p><div class="btns"><button class="alt" data-act="reset">Erase everything</button><button data-act="close">Keep my club</button></div>`); },
     reset() { $('dlg').close(); home.load({}); cancel(); look(); codeShown = ''; menu = ''; save(); },
-    gfx(v) { view.auto = false; view.setQuality(+v); store.set(QUAL, +v); }, sound() { $('snd').setAttribute('aria-pressed', Sound.toggle()); }, zoom(v) { view.zoomBy(+v); },
+    gfx(v) { view.auto = false; view.setQuality(+v); store.set(QUAL, +v); }, turn() { const wide = Frame.turn(); toast(Frame.mode === 'auto' ? 'The screen follows your device' : wide ? 'Sideways view' : 'Upright view'); }, screen(v) { Frame.set(v); }, sound() { $('snd').setAttribute('aria-pressed', Sound.toggle()); }, zoom(v) { view.zoomBy(+v); },
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; acts[b.dataset.act](b.dataset.v, b.dataset.k); drain(home); render(true); });
   document.addEventListener('input', e => { const t = e.target; if (t.type === 'color') mixing = { v: t.value, k: t.dataset.k }; else if (t.id === 'says') mixing = { v: t.value, k: 'says' }; else if (t.id === 'cname') { home.name = t.value.trim() || 'My club'; set('name', home.name); } });
@@ -518,7 +519,7 @@
 
   // ---------- pointer: tap, drag an item, drag to pan, pinch or wheel to zoom ----------
   function pointers() {
-    const c = $('view'), P = new Map(); let moved = 0, gap = 0, hold = null; const at = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const c = $('view'), P = new Map(); let moved = 0, gap = 0, hold = null; const at = e => Frame.pt(e);
     c.addEventListener('pointerdown', e => {
       c.setPointerCapture(e.pointerId); const p = at(e); P.set(e.pointerId, p); if (P.size === 1) moved = 0; gap = 0; hold = null;
       if (ghost && onWall(ghost.id) && P.size === 1) { const t = view.wallAt(...p), k = t && t[2] === ghost.r && (ghost.r ? t[1] - ghost.y : t[0] - ghost.x); hold = t && t[2] === ghost.r && k >= -1 && k <= ITEMS[ghost.id].w ? [0, 0] : null; }
@@ -546,7 +547,7 @@
 
   // Timers float over the pieces that are being upgraded.
   const HIGH = { dance: .5, sofa: 1.15, table: 1.2, vip: 1.3, bar: 2, dj: 2.2 };
-  function marks() { home.works.forEach((u, i) => { const el = $('marks').children[i], o = home.items.find(k => k.id === u.id); if (!el) return; el.hidden = !o; if (!o) return; const [w, d] = size(o), [x, y] = view.project(o.x + w / 2, o.y + d / 2, HIGH[ITEMS[o.id].kind] || 1.8); el.style.transform = `translate(${Math.max(48, Math.min(innerWidth - 48, x))}px,${y}px) translate(-50%,-100%)`; }); }
+  function marks() { home.works.forEach((u, i) => { const el = $('marks').children[i], o = home.items.find(k => k.id === u.id); if (!el) return; el.hidden = !o; if (!o) return; const [w, d] = size(o), [x, y] = view.project(o.x + w / 2, o.y + d / 2, HIGH[ITEMS[o.id].kind] || 1.8); el.style.transform = `translate(${Math.max(48, Math.min(Frame.w - 48, x))}px,${y}px) translate(-50%,-100%)`; }); }
 
   // ---------- loop ----------
   function loop(now) {
@@ -581,6 +582,6 @@
     if (!(d && d.home) && !home.goal && !store.get(TOUR)) tourDue = true;
     if (saved && !(d && d.home) && store.get(SEEN)) owed = Math.max(0, Math.min(30 * 864e5, Date.now() - store.get(SEEN)));
   }
-  addEventListener('resize', () => home && view && render()); addEventListener('pagehide', () => home && view && save()); document.addEventListener('visibilitychange', () => { if (home && view && document.hidden) save(); });
+  Frame.onchange = () => { if (home && view) { view.resize(); render(true); } }; addEventListener('resize', () => home && view && render()); addEventListener('pagehide', () => home && view && save()); document.addEventListener('visibilitychange', () => { if (home && view && document.hidden) save(); });
   const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ home: home.toJSON() })); hot && hot.ready ? hot.ready(start) : start(hot && hot.data);
 }

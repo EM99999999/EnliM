@@ -42,7 +42,7 @@
       if (!this.active) return; const S = this.step, s = this.api.sim; if (this.waiting) { if (performance.now() > this.waiting) this.next(); return; }
       if (this.used) { this.used = false; this.waiting = performance.now() + (S.rest || .7) * 1000; this.el.classList.add('watch'); return; }
       if (this.can && !S.ready(s)) { if (this.first && S.prep) S.prep(s); } // the crowd changed its mind while the player was reading
-      const t = this.target = S.at ? S.at() : null, W = innerWidth, H = innerHeight, q = t && t.getBoundingClientRect(), r = q && q.width ? [q.left - 7, q.top - 7, q.right + 7, q.bottom + 7].map(Math.round) : null, C = this.card, w = C.offsetWidth, h = C.offsetHeight, key = [r, W, H, w, h].join(); if (key === this.place) return; this.place = key;
+      const t = this.target = S.at ? S.at() : null, W = Frame.w, H = Frame.h, q = t && Frame.rect(t), r = q && q.width ? [q.left - 7, q.top - 7, q.right + 7, q.bottom + 7].map(Math.round) : null, C = this.card, w = C.offsetWidth, h = C.offsetHeight, key = [r, W, H, w, h].join(); if (key === this.place) return; this.place = key;
       const box = (e, l, u, a, b) => { e.style.cssText = `left:${l}px;top:${u}px;width:${Math.max(0, a - l)}px;height:${Math.max(0, b - u)}px`; }, [A, B, X, Y] = this.shades, clamp = (v, a, b) => Math.max(a, Math.min(b, v)); this.ring.hidden = !r; this.block.hidden = !r || this.can; let x = (W - w) / 2, y = (H - h) / 2;
       if (!r) { box(A, 0, 0, W, H); for (const e of [B, X, Y]) box(e, 0, 0, 0, 0); }
       else {

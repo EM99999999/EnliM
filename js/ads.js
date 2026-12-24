@@ -27,7 +27,7 @@
       const tick = setInterval(() => { const t = (performance.now() - t0) / 1000; ring.style.setProperty('--p', Math.min(100, t / SECONDS * 100)); ring.firstChild.textContent = Math.max(0, Math.ceil(SECONDS - t)); if (t >= SECONDS) { full = true; clearInterval(tick); ring.hidden = true; win.disabled = false; win.focus(); } }, 100);
       const close = () => { clearInterval(tick); d.close(); d.remove(); done(full ? 'viewed' : 'dismissed'); };
       d.addEventListener('cancel', e => { e.preventDefault(); close(); }); d.querySelector('.x').onclick = win.onclick = e => { e.stopPropagation(); close(); };
-      document.body.append(d); d.showModal(); d.querySelector('.x').focus({ preventScroll: true });
+      document.getElementById('frame').append(d); d.showModal(); d.querySelector('.x').focus({ preventScroll: true });
     });
   }
 
