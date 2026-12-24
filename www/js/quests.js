@@ -46,7 +46,7 @@ export class Quests {
     for (const k of ['fires', 'men']) { if (this.done.has(k) || (k === 'men' && g.time < GOALS.men.from[this.n.men])) continue; const s = this.spotOf(k); if (!s) continue; const q = Math.hypot(s.x - p.x, s.z - p.z) - (k === this.goal ? 6 : 0); if (q < v) { v = q; best = k; } } return best;
   }
   finish(k, x, z) {
-    if (this.done.has(k)) return; const g = this.g; this.done.add(k); this.beat = 1.6; g.heal(g.p.max * .25); g.item('chest', x, z); for (let i = 0; i < 6; i++) g.item('coin', x + rnd(-1.4, 1.4), z + rnd(-1.4, 1.4), 4); sfx('evolve'); g.ui.say(this.text[k][1], 2); g.shake = Math.max(g.shake, .3);
+    if (this.done.has(k) || this.g.lesson) return; const g = this.g; this.done.add(k); this.beat = 1.6; g.heal(g.p.max * .25); g.item('chest', x, z); for (let i = 0; i < 6; i++) g.item('coin', x + rnd(-1.4, 1.4), z + rnd(-1.4, 1.4), 4); sfx('evolve'); g.ui.say(this.text[k][1], 2); g.shake = Math.max(g.shake, .3);
   }
   // she arrives weaker, the more you have done
   weaken(b) { const n = this.done.size; b.hp = b.max * (1 - CUT * n); this.rival = null; if (this.place) this.place.state = 'over'; if (n) this.word = `Weakened by ${Math.round(CUT * n * 100)}%`; }

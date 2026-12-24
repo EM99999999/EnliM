@@ -4,7 +4,7 @@ import { PRESETS, ratio } from './quality.js';
 export const BASE = {
   gfx: 'auto', res: 1, aa: 2, fps: 60, sun: 2, grass: 2, glow: 2, sparks: 2, air: 1, light: 1, colour: 1, meter: 0,
   view: 'high', far: 1, close: 1, shake: 1, slow: 1,
-  strike: 'me', hand: 'right', size: 1, stick: 'free', flick: 1, buzz: 1,
+  strike: 'me', skills: 'me', hold: 'auto', hand: 'right', size: 1, stick: 'free', flick: 1, buzz: 1,
   nums: 2, tips: 1, cards: 'me', arrows: 1, goals: 1,
   music: .8, fx: .8,
 };
@@ -35,6 +35,8 @@ export const OPTS = {
   ],
   ctl: [
     { k: 'strike', name: 'Strikes', of: [['me', 'I strike'], ['auto', 'By itself']], text: v => (v === 'me' ? 'Tap to strike. Every tap in time adds to your combo' : 'Your samurai strikes alone, with a little less force') },
+    { k: 'skills', name: 'Abilities', of: [['me', 'I use them'], ['auto', 'By themselves']], text: v => (v === 'me' ? 'You pick the moment for every ability' : 'Your samurai uses each one when enemies are close') },
+    { k: 'hold', name: 'How you hold the phone', of: [['auto', 'Follow the phone'], ['tall', 'Upright'], ['wide', 'Sideways']], touch: 1, text: v => ({ auto: 'Turns with your phone', tall: 'Always upright', wide: 'Always sideways, even when your phone is locked upright' })[v] },
     { k: 'hand', name: 'Buttons', of: [['right', 'On the right'], ['left', 'On the left']] },
     { k: 'size', name: 'Button size', from: .8, to: 1.3, by: .05, say: pc },
     { k: 'stick', name: 'Move stick', of: [['free', 'Under your thumb'], ['fixed', 'Fixed place']] },

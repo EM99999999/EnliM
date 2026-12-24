@@ -7,6 +7,8 @@ import { sfx, wake, sleep, setSound, setVolume } from './audio.js';
 import { BASE, TABS, OPTS, row, choose, sayOf } from './options.js';
 import * as D from './data.js';
 import { GOALS } from './quests.js';
+import { Lesson } from './lesson.js';
+import { pane, hold, at as spotAt } from './screen.js';
 import * as store from './store.js';
 import { loadSign, signs } from './ground.js';
 // how fast this screen turns by itself, measured while the game loads and nothing is drawn yet
@@ -44,11 +46,17 @@ const ui = {
   hud(g, force) {
     const p = g.p; if (force) { for (const k in last) delete last[k]; this.powers(g); $('skill').innerHTML = icon(g.who.skill.k) + '<span></span><kbd>Q</kbd>'; $('skill').ariaLabel = g.who.skill.name; $('tool').innerHTML = icon(g.tool) + '<span></span><kbd>Shift</kbd>'; $('slash').innerHTML = icon('slash') + '<span></span><kbd>Space</kbd>'; $('ult').hidden = true; $('boss').hidden = true; $('say').className = ''; tipT = 0; $('hud').classList.toggle('byhand', !!g.fight); if (g.fight) { $('guard').innerHTML = icon('guard') + '<kbd>F</kbd>'; $('dodge').innerHTML = icon('dodge') + '<kbd>Shift</kbd>'; $('tool').querySelector('kbd').textContent = 'E'; } }
     $('xp').firstChild.style.width = p.xp / p.need * 100 + '%'; put('kills', icon('skull') + g.kills); put('gold', icon('coin') + g.coins); const x = $('xp').lastChild; if (x.textContent !== 'Level ' + p.lv) x.textContent = 'Level ' + p.lv;
-    const t = g.hunt ? g.time : Math.max(0, D.RUN_SECONDS - g.time); put('clock', (g.boss && !g.hunt) || g.duel ? '' : `${t / 60 | 0}:${String(t % 60 | 0).padStart(2, '0')}`);
+    const t = g.hunt ? g.time : Math.max(0, D.RUN_SECONDS - g.time); put('clock', (g.boss && !g.hunt) || g.duel || g.lesson ? '' : `${t / 60 | 0}:${String(t % 60 | 0).padStart(2, '0')}`);
     cd('tool', p.toolT, D.TOOLS[g.tool].cd); cd('skill', g.shade && !g.shade.used ? 0 : p.skT, g.who.skill.cd); if (p.ult) { if ($('ult').hidden) { $('ult').hidden = false; $('ult').innerHTML = icon(p.ult.k) + '<span></span><kbd>R</kbd>'; $('ult').ariaLabel = p.ult.name; } cd('ult', p.rush ? 0 : p.ultT, p.ult.cd); } const f = p.focus / D.HERO.focus; $('slash').style.setProperty('--cd', (1 - f) * 100 + '%'); $('slash').classList.toggle('full', f >= 1); if (g.fight) { $('dodge').style.setProperty('--cd', Math.max(0, g.fight.cool / .95 * 100) + '%'); $('guard').classList.toggle('on', g.fight.up); } $('hud').classList.toggle('cine', !!g.fight?.cine);
-    const L = S.set.goals && g.state === 'play' && g.quests?.line; $('goal').hidden = !L; if (L) { put('goal', `<b>${L[0]}</b>${L[2] > 1 ? `<span>${L[1]}/${L[2]}</span>` : ''}`); $('goal').classList.toggle('beat', g.quests.beat > 0); } const b = g.boss || g.duel; if (b && b.hp > 0 && !(b.greet > 0) && g.state === 'play') { $('boss').hidden = false; $('boss').querySelector('u').style.width = b.hp / b.max * 100 + '%'; if ($('boss').firstChild.textContent !== b.d.name) $('boss').firstElementChild.textContent = b.d.name; } else $('boss').hidden = true;
+    this.teach(g); const L = !g.lesson && S.set.goals && g.state === 'play' && g.quests?.line; $('goal').hidden = !L; if (L) { put('goal', `<b>${L[0]}</b>${L[2] > 1 ? `<span>${L[1]}/${L[2]}</span>` : ''}`); $('goal').classList.toggle('beat', g.quests.beat > 0); } const b = g.boss || g.duel; if (b && b.hp > 0 && !(b.greet > 0) && g.state === 'play') { $('boss').hidden = false; $('boss').querySelector('u').style.width = b.hp / b.max * 100 + '%'; if ($('boss').firstChild.textContent !== b.d.name) $('boss').firstElementChild.textContent = b.d.name; } else $('boss').hidden = true;
     if (g.combo >= 12) { put('combo', g.combo + '<small>in a row</small>'); $('combo').style.opacity = 1; } else $('combo').style.opacity = 0; $('hud').style.opacity = g.state === 'intro' || g.state === 'win' || g.state === 'dead' ? 0 : 1;
-    const fresh = (S.used[g.who.id] || 0) < 2; const tip = g.state !== 'play' || !S.set.tips ? '' : g.quests?.tip(touch, S.knows) || g.fight?.tip(touch, S.knows) || (fresh && g.time > (g.fight ? 14 : 5) && !g.aiming && !g.duel && g.foes.length > 3 && !(p.skT > 0) ? [`${!touch ? 'Press Q' : g.fight ? `Tap ${$('skill').querySelector('svg')?.outerHTML || 'the gold button'}` : 'Tap the gold button'}: ${g.who.skill.name}`, 'skill'] : S.slashes > 2 || g.fight ? '' : g.aiming ? 'Let go when the ring turns white' : g.time < 4.5 ? (touch ? 'Drag anywhere to move. Your sword strikes by itself' : 'Move with WASD or by dragging. Your sword strikes by itself') : p.focus >= D.HERO.focus && g.foes.length > 5 ? (touch ? 'Hold the red button and slide to aim' : 'Hold Space, aim with the mouse, then let go') : ''); const [say, about] = Array.isArray(tip) ? tip : [tip]; put('tip', say); if (about !== this.about) { this.about = about; for (const b of ['slash', 'dodge', 'guard', 'skill']) $(b).classList.toggle('shine', b === about); }
+    const fresh = (S.used[g.who.id] || 0) < 2; const tip = g.lesson ? ['', g.state === 'play' && g.lesson.on && !g.lesson.off ? g.lesson.step1?.about : ''] : g.state !== 'play' || !S.set.tips ? '' : g.quests?.tip(touch, S.knows) || g.fight?.tip(touch, S.knows) || (fresh && g.time > (g.fight ? 14 : 5) && !g.aiming && !g.duel && g.foes.length > 3 && !(p.skT > 0) ? [`${!touch ? 'Press Q' : g.fight ? `Tap ${$('skill').querySelector('svg')?.outerHTML || 'the gold button'}` : 'Tap the gold button'}: ${g.who.skill.name}`, 'skill'] : S.slashes > 2 || g.fight ? '' : g.aiming ? 'Let go when the ring turns white' : g.time < 4.5 ? (touch ? 'Drag anywhere to move. Your sword strikes by itself' : 'Move with WASD or by dragging. Your sword strikes by itself') : p.focus >= D.HERO.focus && g.foes.length > 5 ? (touch ? 'Hold the red button and slide to aim' : 'Hold Space, aim with the mouse, then let go') : ''); const [say, about] = Array.isArray(tip) ? tip : [tip]; put('tip', say); if (about !== this.about) { this.about = about; for (const b of ['slash', 'dodge', 'guard', 'skill']) $(b).classList.toggle('shine', b === about); }
+  },
+  // the lesson: what to do now, how far you are, and only the buttons you know already
+  teach(g) {
+    const L = g.lesson, on = !!L && L.on; if (this.taught !== !!L) { this.taught = !!L; $('hud').classList.toggle('learn', !!L); for (const k of ['slash', 'dodge', 'guard', 'skill', 'tool']) $(k).hidden = false; } $('lesson').hidden = !on; if (!L) return;
+    for (const k of ['slash', 'dodge', 'guard', 'skill', 'tool']) $(k).hidden = !L.has.has(k); if (!on) return; const s = L.step1, [i, n] = L.line, c = L.count; $('lesson').classList.toggle('good', !!L.off);
+    put('lessont', `<small>Lesson ${i} of ${n}</small><b>${L.off ? 'Well done' : s.name}</b><p>${L.text(touch)}</p>${s.of > 1 ? `<span>${Array.from({ length: s.of }, (_, j) => `<u class="${j < c ? 'on' : ''}"></u>`).join('')}</span>` : ''}`); $('lessonx').hidden = L.off || L.t < 20;
   },
   powers(g) { $('pows').innerHTML = g.boosts.map(k => `<span style="color:${BOOSTS[k].col}">${icon(k)}</span>`).join('') + Object.entries(g.p.L).map(([k, l]) => { const e = Object.entries(D.EVOS).find(([id, e]) => e.base === k && g.p.evo[id]); return `<span class="${e ? 'evo' : ''}" style="color:${TINT[e ? e[0] : k]}">${icon(k)}<u style="width:${l * 4.5}px"></u></span>`; }).join(''); },
   say(t, k) { const e = $('say'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on' + (k === 1 ? ' red' : ''); },
@@ -72,6 +80,7 @@ const ui = {
     const t0 = performance.now(); $('modal').onclick = e => { if (e.target.id === 'ok' && performance.now() - t0 > 400) { sfx('buy'); shut(); } };
   },
   result(g) {
+    if (g.lesson) return home();
     const win = g.won, st = STAGES[g.si], df = g.df, t = g.time, far = win ? 1 : g.hunt ? (g.boss ? 1 - g.boss.hp / g.boss.max : 0) : Math.min(1, t / D.RUN_SECONDS), pays = D.earns(df, far), new1 = win && !g.hunt && !anyClear(g.si), base = g.coins * .5 + g.kills * .07 + t * .5 + (win ? 130 : 0), first = win && !g.hunt && !cleared(g.si, g.di), deeds = g.quests?.done.size || 0, goals = g.quests && !g.hunt ? Object.keys(GOALS).length : 0, got = Math.round(base * pays * st.pay * (g.hunt ? 1.3 : 1) * (1 + deeds * .1)), bonus = first ? Math.round(250 * df.coins * st.pay) : 0; let doubled = false;
     const score = (win ? 2 : 0) + (g.taken < g.p.max * .6 ? 1 : 0) + (g.perfects > 4 ? 1 : 0), rank = win ? ['', '', 'B', 'A', 'S'][score] : t > 200 ? 'C' : 'D';
     S.coins += got + bonus; S.kills += g.kills; bestKills = g.kills; S.runs++; if (win) { if (g.hunt) S.hunts++; else S.clear[g.si + '-' + g.di] = 1; if (g.sword.id === 'rusty' && g.charm === 'mirror') secret = true; }
@@ -93,6 +102,7 @@ const ui = {
 let eye = S.hero; // the samurai on show, which may still be locked
 const who = () => HEROES.find(h => h.id === (view === 'pick' || (view === 'shop' && aisle === 'hero') ? eye : S.hero)) || HEROES[0]; let view = 'main', aisle = 'hero', from = 'main'; const FIRST = needs(lookOf(who()), who()), CAST = [...new Set(FIRST[0])].concat('bamboo dead torii lamp temple chest'.split(' '), STAGES[0].models, STAGES[S.stage]?.models || []); let got = 0;
 await Promise.all([loadPaint(['floor', 'moss', 'slab', 'spray', 'shrub', 'bloom', 'cloud', 'yard', 'plants', 'leaves']), loadSign('fox'), loadSign(STAGES[S.stage]?.look.sign || 'fox'), loadPics([...new Set([...FIRST[1], 'slash', ...(STAGES[0].pics || []), ...(STAGES[S.stage]?.pics || [])])]), loadModels(CAST, () => { $('loadt').textContent = `Sharpening the blade, ${Math.round(++got / CAST.length * 100)}%`; })]);
+const phone = matchMedia('(pointer:coarse)').matches; hold(S.set.hold, phone);
 const G = new Game($('gl'), $('ov'), ui, S.set, S.auto); G.auto.pace(beats.slice(-60));
 // the other samurai arrive while you are in the menu
 const rest = Promise.all(HEROES.map(h => fetchLook(lookOf(h), undefined, h)));
@@ -116,13 +126,13 @@ function dress(id) {
   const L = worn(), key = Object.values(L).join(); if (inRoom() && !canWear(L, who()) && busy !== key) { busy = key; fetchLook(L, undefined, who()).then(() => { if (busy === key) busy = ''; if (inRoom()) render(); }, () => { busy = ''; toast('Could not load this. Check your connection'); }); }
   G.dress(sword(id), upOf(id), who(), L); const at = inRoom() ? slot : '', V = G.view; if (at !== aimed) { aimed = at; V.to = at === 'cape' ? 3.5 : at === 'helm' || at === 'mask' ? -.12 : .35; } G.hero.pop(at ? .55 : 0); V.zoom = at === 'helm' || at === 'mask' ? 1 : 0;
 }
-const fit = () => { const P = $('panel'); G.free = P.offsetTop / innerHeight; G.side = P.offsetLeft / innerWidth; }; // where the panel leaves room for the samurai
+const fit = () => { const P = $('panel'); G.free = P.offsetTop / pane.H; G.side = P.offsetLeft / pane.W; }; // where the panel leaves room for the samurai
 function render() { draft(); fit(); }
 function draft() {
   const st = STAGES[S.stage], P = $('panel'), daily = S.daily !== today(); if (!inRoom()) trying = {}; $('home').className = (view === 'pick' || view === 'shop' ? 'choosing' : '') + (inRoom() ? ' room' : ''); G.raise = !!$('home').className; G.room = inRoom(); $('lv').textContent = 'Level ' + S.lv; $('lvbar').style.width = S.xp / xpNeed() * 100 + '%'; $('coins').innerHTML = coin(S.coins); for (const k of use) if (!S.boosts[k]) use.delete(k); $('set').innerHTML = icon('gear'); dress(view === 'swords' || (view === 'shop' && aisle === 'sword') ? sel : S.sword);
   if (view === 'main') {
-    const op = stageOpen(S.stage), can = op && (!hunting || anyClear(S.stage)), d = level(S.diff);
-    P.innerHTML = `<div class="stage"><button data-go="prev" aria-label="Previous stage" ${S.stage ? '' : 'disabled'}>&lt;</button><div><h2>${st.name}</h2><p>${D.BOSSES[st.boss].name}, ${D.BOSSES[st.boss].title}</p></div><button data-go="next" aria-label="Next stage" ${S.stage < STAGES.length - 1 ? '' : 'disabled'}>&gt;</button></div>
+    const lesson = S.taught ? '' : `<button class="row slim learnrow" data-go="learn">${icon('goal')}<span><b>Learn to play</b></span><small>${prize}</small></button>`, op = stageOpen(S.stage), can = op && (!hunting || anyClear(S.stage)), d = level(S.diff);
+    P.innerHTML = `${lesson}<div class="stage"><button data-go="prev" aria-label="Previous stage" ${S.stage ? '' : 'disabled'}>&lt;</button><div><h2>${st.name}</h2><p>${D.BOSSES[st.boss].name}, ${D.BOSSES[st.boss].title}</p></div><button data-go="next" aria-label="Next stage" ${S.stage < STAGES.length - 1 ? '' : 'disabled'}>&gt;</button></div>
       <div class="tags"><b>x${st.pay} rewards</b><span>${st.big}</span><span>${st.bad}</span></div>
       ${op ? `<div class="seg" role="group" aria-label="Mode"><button data-mode="0" aria-pressed="${!hunting}">Story</button><button data-mode="1" aria-pressed="${hunting}">Boss hunt</button></div>
       <div class="seg lv" role="group" aria-label="Difficulty">${D.LEVELS.map(i => `<button data-diff="${i}" aria-pressed="${i === S.diff}">${DIFFS[i].name}<small>x${level(i).coins}</small></button>`).join('')}</div>
@@ -153,7 +163,7 @@ function draft() {
         ${[['edge', 'Edge', D.EDGES], ['grip', 'Handle', D.GRIPS]].map(([k, n, T]) => `<h3>${n}</h3>${Object.entries(T).map(([id, e]) => `<button class="row" data-mod="${k}:${id}" aria-pressed="${m[k] === id}"><span><b>${e.name}</b><small>${e.text}</small></span>${m[k] === id ? 'Fitted' : (m.has || []).includes(id) ? 'Fit' : coin(e.cost * R.mod)}</button>`).join('')}`).join('')}
         ${lv > 1 ? `<button data-go="melt">Reset to level 1, get ${Math.round(spent(lv, s) * .8).toLocaleString()} coins back</button>` : ''}` : `${s.cost ? unlock('sword', s) : ''}${s.get.t === 'coins' ? '' : `<div class="row">${icon('lock')}<span><b>${s.cost ? 'Or earn it free' : 'Secret'}</b><small>${need(s)}</small></span></div>`}`}
       <h3>All swords, ${S.own.length} of ${SWORDS.length}</h3><div class="grid">${SWORDS.map(x => `<button style="--r:${RANKS[now(x).rank].col}" class="sw ${S.own.includes(x.id) ? '' : 'lock'}" data-sw="${x.id}" aria-pressed="${x.id === sel}" aria-label="${x.name}">${blade(x, upOf(x.id))}<em>${S.own.includes(x.id) ? (S.fresh.includes(x.id) ? 'New' : upOf(x.id)) : ''}</em></button>`).join('')}</div>`; P.scrollTop = y;
-  } else if (view === 'set') { const y = P.scrollTop; P.innerHTML = `${settings('<button data-view="main">Back</button>')}<button class="row" data-go="tale"><span><b>Watch the opening again</b></span></button><p class="note">${S.runs} runs, ${S.kills.toLocaleString()} enemies cut down. Progress is saved on this device.</p>`; P.scrollTop = y;
+  } else if (view === 'set') { const y = P.scrollTop; P.innerHTML = `${settings('<button data-view="main">Back</button>')}<button class="row" data-go="learn">${icon('goal')}<span><b>${S.taught ? 'Play the lesson again' : 'Play the lesson'}</b><small>${S.taught ? 'You have had its reward' : prize}</small></span></button><button class="row" data-go="tale"><span><b>Watch the opening again</b></span></button><p class="note">${S.runs} runs, ${S.kills.toLocaleString()} enemies cut down. Progress is saved on this device.</p>`; P.scrollTop = y;
   } else if (view === 'mine') { const y = P.scrollTop; P.innerHTML = `<div class="top"><h2>Your own level</h2><button data-view="main">Back</button></div>${mixer()}`; P.scrollTop = y;
   } else { const T = view === 'charm' ? CHARMS : TOOLS; P.innerHTML = `<div class="top"><h2>${view === 'charm' ? 'Charm' : 'Tool'}</h2><button data-view="main">Back</button></div><p class="note">${view === 'charm' ? 'Works by itself during a fight' : 'Tap its button during a fight to use it'}</p>${Object.entries(T).map(([k, c]) => `<button class="row" ${hasItem(k) ? `data-item="${k}" aria-pressed="${S[view] === k}"` : 'data-shop="item"'}>${icon(k)}<span><b>${c.name}</b><small>${c.text}${c.cd ? `. Ready every ${c.cd} seconds` : ''}</small></span>${hasItem(k) ? '' : icon('lock') + 'Shop'}</button>`).join('')}`; }
 }
@@ -161,12 +171,12 @@ function draft() {
 let page = 'pic'; // which page of the settings is open
 // what the picture is made of right now, so that every slider starts from what is on the screen
 const shown = () => { const { res, aa, sun, grass, glow } = G.pic; return { res, aa, sun, grass, glow, fps: S.set.fps }; };
-const settings = keys => { const at = { ...S.set, ...shown() }; return `<div class="aisles pages"><div class="top"><h2>Settings</h2>${keys}</div><div class="seg" role="group" aria-label="Settings">${Object.entries(TABS).map(([k, [i, n]]) => `<button data-page="${k}" aria-pressed="${page === k}">${icon(i)}${n}</button>`).join('')}</div></div>${OPTS[page].map(o => row(o, at[o.k])).join('')}${page === 'snd' ? `<button class="row" data-go="sound"><span><b>All sound</b></span>${S.sound ? 'On' : 'Off'}</button>` : ''}<button class="row slim" data-go="reset"><span>Put this page back to how it was</span></button>`; };
+const settings = keys => { const at = { ...S.set, ...shown() }; return `<div class="aisles pages"><div class="top"><h2>Settings</h2>${keys}</div><div class="seg" role="group" aria-label="Settings">${Object.entries(TABS).map(([k, [i, n]]) => `<button data-page="${k}" aria-pressed="${page === k}">${icon(i)}${n}</button>`).join('')}</div></div>${OPTS[page].filter(o => !o.touch || phone).map(o => row(o, at[o.k])).join('')}${page === 'snd' ? `<button class="row" data-go="sound"><span><b>All sound</b></span>${S.sound ? 'On' : 'Off'}</button>` : ''}<button class="row slim" data-go="reset"><span>Put this page back to how it was</span></button>`; };
 // a level of your own: what it pays changes while you slide
 const mixer = () => `<div class="pays"><span>Rewards</span><b id="pays">x${level(D.OWN).coins}</b><small>Harder pays more, easier pays less. You get all of it when you win</small></div>
   <div class="opt wide"><b>Start from</b><div class="seg">${D.LEVELS.filter(i => i !== D.OWN).map(i => `<button data-like="${i}">${DIFFS[i].name}</button>`).join('')}</div></div>${Object.entries(D.MIX).map(([k, o]) => row({ ...o, k: 'mine.' + k, say: v => Math.round(v * 100) + '%' }, S.mine[k])).join('')}`;
 function took(k) { // puts a choice to use at once
-  G.tune(); if (G.pic !== G.drawn || (S.set.gfx !== 'auto' && OPTS.pic.some(o => o.k === k && (o.pic || k === 'gfx')))) G.resize(); if (k === 'music' || k === 'fx') setVolume(S.set.music, S.set.fx); layout(); if (modal && G.mode === 'run') G.draw(0, 0); save();
+  if (k === 'hold') turned();   G.tune(); if (G.pic !== G.drawn || (S.set.gfx !== 'auto' && OPTS.pic.some(o => o.k === k && (o.pic || k === 'gfx')))) G.resize(); if (k === 'music' || k === 'fx') setVolume(S.set.music, S.set.fx); layout(); if (modal && G.mode === 'run') G.draw(0, 0); save();
 }
 // sliders and buttons work the same wherever they stand. Returns true when the page has to be drawn again
 function pressed(d) {
@@ -182,6 +192,8 @@ function slid(e) {
 }
 for (const id of ['panel', 'modal']) for (const t of ['input', 'change']) $(id).addEventListener(t, slid);
 const buzz = p => { try { if (S.set.buzz) navigator.vibrate?.(p); } catch {} };
+// the picture has a new shape: the phone was turned, or the player wants it another way
+function turned(sure) { if (hold(S.set.hold, phone) || sure) { G.fov = 0; G.resize(); fit(); layout(); } }
 // where the thumbs find their buttons
 function layout() { const a = $('acts'), o = S.set; a.className = (o.hand === 'left' ? 'left ' : '') + (G.fight ? 'hand' : ''); a.style.setProperty('--k', o.size); if (o.stick === 'fixed' && G.mode === 'run') restStick(); else if (!stick) $('stick').hidden = true; }
 /* ---------- unlocking: coins, real money or ads ---------- */
@@ -260,7 +272,7 @@ function rollBox(c) { // decides what is inside and gives it to the player
     else coins(D.goldOf(c));
   } save(); return { gold, out };
 }
-async function openBox(id, way) {
+async function openBox(id, way) { // way 'gift': it was given to you
   const c = CHESTS.find(q => q.id === id);
   if (way === 'free') { if (S.daily === today()) return; S.daily = today(); } if (way === 'coins' && !pay(c.cost.coins)) return; if (way === 'usd' && !await store.buy('chest.' + id, c.name, c.cost.usd)) return;
   if (way === 'ad') { if (!await watch('chest.' + id)) return; S.seen[id] = adsOf(id) + 1; if (S.seen[id] < c.cost.ads) { save(); return render(); } S.seen[id] = 0; }
@@ -283,16 +295,51 @@ $('panel').onclick = e => {
     case 'prev': case 'next': S.stage += d.go === 'next' ? 1 : -1; visit(S.stage); break;
     case 'carry': S.sword = sel; break; case 'up': forge(sel); break;
     case 'melt': S.coins += Math.round(spent(upOf(sel), sword(sel)) * .8); S.up[sel] = 1; sfx('buy'); break;
-    case 'tale': return tale(D.PROLOGUE, () => {}); case 'pick': view = 'pick'; $('panel').scrollTop = 0; break; case 'fight': if (!has(who())) return; save(); return begin();
+    case 'learn': return learn(); case 'tale': return tale(D.PROLOGUE, () => {}); case 'pick': view = 'pick'; $('panel').scrollTop = 0; break; case 'fight': if (!has(who())) return; save(); return begin();
   } save(); render();
 };
 $('panel').addEventListener('toggle', e => { if (e.target.dataset?.odds) odds = e.target.open ? e.target.dataset.odds : odds === e.target.dataset.odds ? '' : odds; }, true);
 $('set').onclick = () => { sfx('ui'); view = view === 'set' ? 'main' : 'set'; $('panel').scrollTop = 0; render(); };
 async function begin() { if (!canWear(lookOf(who()), who())) { toast('Getting dressed'); try { await fetchLook(lookOf(who()), undefined, who()); } catch { return toast('Could not load these clothes. Check your connection'); } if (view !== 'pick') return; } if (!ready(S.stage)) { toast('Loading the map'); try { await pack(S.stage); } catch { return toast('Could not load this map. Check your connection'); } if (view !== 'pick') return; } const st = STAGES[S.stage], go = () => fight(hunting), id = st.id; if (hunting || S.told.includes(id)) return go(); const lines = S.told.length ? st.story : [...D.PROLOGUE.slice(0, 3), st.story[1]]; tale(lines, () => { S.told.push(id); save(); go(); }); }
 function fight(h) { $('home').hidden = true; $('hud').hidden = false; const m = S.mods[S.sword] || {}, boosts = [...use].filter(k => S.boosts[k] > 0); for (const k of boosts) S.boosts[k]--; use.clear(); save(); G.start({ boosts, stage: S.stage, diff: S.diff, hero: who(), look: lookOf(who()), sword: sword(S.sword), lv: upOf(S.sword), edge: m.edge, grip: m.grip, charm: S.charm, tool: S.tool, level: S.lv, hunt: h, own: S.mine }); layout(); }
+/* ---------- the lesson for new players ---------- */
+const GIFT = { coins: 1500, box: 'silver', boosts: ['fury', 'life'] }, prize = '1,500 coins, a silver chest and more';
+const WAYS = { hand: ['By hand', 'You strike and use every ability yourself. More to do, more force', 'hand', 'me', 'me'], mix: ['A bit of both', 'Your sword strikes by itself. You choose when to use abilities', 'sword', 'auto', 'me'], auto: ['By itself', 'You walk and dodge. Your samurai does the rest', 'swift', 'auto', 'auto'] };
+const ASK = {
+  hold: ['How do you want to hold your phone?', () => [['tall', 'Upright', 'With one or two hands', 'tall'], ['wide', 'Sideways', 'Like a console', 'wide'], ['auto', 'Follow the phone', 'Turn it whenever you like', 'turn']]],
+  hand: ['Where do you want the buttons?', () => [['right', 'On the right', 'You walk with your left thumb', 'hand'], ['left', 'On the left', 'You walk with your right thumb', 'hand']]],
+  view: ['How do you want to see the fight?', () => [['high', 'High', 'You see everything around you', 'high'], ['close', 'Close', 'Right behind your samurai, like a film', 'close'], ['top', 'From the top', 'Straight down, like a map', 'top']]],
+  style: ['How do you want to fight?', () => Object.entries(WAYS).map(([k, w]) => [k, w[0], w[1], w[2]])],
+};
+const PICT = { tall: 'M7 1h10a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm0 3v15h10V4z', wide: 'M1 7v10a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H3a2 2 0 0 0-2 2zm3 0h15v10H4z', turn: 'M12 3a9 9 0 0 1 8.900 7.700L23 10l-3 5-4-4 2.300-.200A6.500 6.500 0 0 0 6.500 8.500L4.600 6.700A9 9 0 0 1 12 3zM1 14l3-5 4 4-2.300.200a6.500 6.500 0 0 0 11.800 2.300l1.900 1.800A9 9 0 0 1 3.100 13.300z', high: 'M12 1l5 5h-3.500v6h-3V6H7zM2 15l10-3 10 3-10 7z', close: 'M12 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 23c0-7 2-11 6-11s6 4 6 11zM1 1h5v2H3v3H1zM18 1h5v5h-2V3h-3z', top: 'M2 2h20v20H2zm2 2v16h16V4zM12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z' };
+const drawing = k => PICT[k] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${PICT[k]}"/></svg>` : icon(k);
+// one page for each question. A choice is put to use at once, so you see it before you go on
+function ask(list, then) {
+  const L = list.filter(k => phone || !['hold', 'hand'].includes(k)); let i = 0, own = () => Object.keys(WAYS).find(k => WAYS[k][3] === S.set.strike && WAYS[k][4] === S.set.skills) || '';
+  if (G.lesson) ui.teach(G); const page1 = () => {
+    if (i >= L.length) { shut(); return then(); } const k = L[i], [q, of] = ASK[k], now = k === 'style' ? own() : S.set[k]; $('modal').classList.toggle('sheet', G.mode === 'run'); open(`<div class="page ask"><h2>${q}</h2>${of().map(([v, n, t, p]) => `<button class="row" data-v="${v}" aria-pressed="${v === now}">${drawing(p)}<span><b>${n}</b><small>${t}</small></span></button>`).join('')}<button class="go" id="on" ${now ? '' : 'disabled'}>Go on</button><p>You can change this at any time in the settings</p></div>`);
+    $('modal').onclick = e => { const b = e.target.closest('button'); if (!b) return; sfx('ui'); if (b.id === 'on') { i++; return page1(); } if (!b.dataset.v) return; if (k === 'style') { [, , , S.set.strike, S.set.skills] = WAYS[b.dataset.v]; took('strike'); } else { S.set[k] = b.dataset.v; took(k); } page1(); };
+  }; page1();
+}
+function welcome() {
+  open(`<div class="box ask"><h2>Welcome, samurai</h2><p>Learn to fight in three minutes and choose how you want to play.</p><div class="row">${icon('box')}<span><b>Reward for finishing</b><small>1,500 coins, a silver chest, Dragon Tea and a Second Life</small></span></div><button class="go" id="on">Start the lesson</button><button id="no">I know how to play</button></div>`);
+  $('modal').onclick = e => { const id = e.target.closest('button')?.id; if (!id) return; sfx('ui'); S.asked = 1; save(); shut(); if (id === 'on') learn(); else ask(['hold', 'hand', 'view', 'style'], () => { save(); render(); }); };
+}
+async function learn() {
+  S.asked = 1; save(); if (!ready(0)) { toast('Loading the lesson'); try { await pack(0); } catch { return toast('Could not load the lesson. Check your connection'); } } if (!canWear(lookOf(HEROES.find(h => h.id === S.hero)), HEROES.find(h => h.id === S.hero))) { try { await rest; } catch {} }
+  const h = HEROES.find(h => h.id === S.hero), m = S.mods[S.sword] || {}; $('home').hidden = true; $('hud').hidden = false; G.start({ lesson: 1, stage: 0, diff: 0, hero: h, look: lookOf(h), sword: sword(S.sword), lv: upOf(S.sword), edge: m.edge, grip: m.grip, charm: S.charm, tool: S.tool, level: S.lv, own: S.mine }); layout();
+  new Lesson(G, { ask, over: learned });
+}
+function learned() {
+  const F = G.fight, first = !S.taught; for (const [k, n] of Object.entries({ ...F.did, light: 1 })) S.knows[k] = Math.min(99, (S.knows[k] || 0) + n); S.knows.slash = Math.max(1, S.knows.slash || 0); S.used[S.hero] = (S.used[S.hero] || 0) + 1;
+  if (first) { S.taught = 1; S.coins += GIFT.coins; for (const k of GIFT.boosts) S.boosts[k] = (S.boosts[k] || 0) + 1; } save(); sfx('win');
+  const draw = () => { open(`<div class="box ask"><h2>You are ready</h2>${first ? `<div class="row">${icon('coin')}<span><b>1,500 coins</b><small>More than halfway to Hayate, the second samurai</small></span></div><div class="row"><img class="gift" src="models/box-silver.webp" alt=""><span><b>Silver chest</b><small>Open it in a moment</small></span></div><div class="row">${icon('fury')}<span><b>${BOOSTS.fury.name} and ${BOOSTS.life.name}</b><small>Two power-ups for your next fight</small></span></div>` : ''}<h3>How hard should your fights be?</h3><div class="seg lv" role="group" aria-label="Difficulty">${[D.DIFFS.findIndex(d => d.id === 'novice'), 0, 1].map(i => `<button data-d="${i}" aria-pressed="${S.diff === i}">${DIFFS[i].name}<small>x${DIFFS[i].coins} coins</small></button>`).join('')}</div><p>${DIFFS[S.diff].note}</p><button class="go" id="on">${first ? 'Open the chest' : 'Back to camp'}</button></div>`);
+    $('modal').onclick = e => { const b = e.target.closest('button'); if (!b) return; sfx('ui'); if (b.dataset.d) { S.diff = +b.dataset.d; save(); return draw(); } if (b.id === 'on') { shut(); home(); if (first) openBox(GIFT.box, 'gift'); } }; }; draw();
+}
+$('lessonx').onclick = () => { if (!modal) G.lesson?.skip(); };
 function pause() {
   if (modal || G.mode !== 'run' || G.state !== 'play') return; if (G.aiming) G.aiming = null; const p = G.p;
-  const main = () => { $('modal').classList.remove('sheet'); pause.again = null; open(`<div class="box"><h2 style="font-size:48px;text-align:center">Paused</h2><button class="go" id="res">Continue</button><div class="two"><button id="opts">${icon('gear')}Settings</button><button id="snd">Sound ${S.sound ? 'on' : 'off'}</button></div>${Object.entries(p.L).map(([k, l]) => `<div class="row"><i style="color:${TINT[k]}">${icon(k)}</i><span><b>${POWERS[k].name}, level ${l}</b><small>${POWERS[k].text(l)}</small></span></div>`).join('')}<button id="quit">Give up this run</button></div>`); $('modal').onclick = e => { const i = e.target.closest('button')?.id; if (i === 'res') shut(); if (i === 'opts') { sfx('ui'); $('modal').scrollTop = 0; opts(); } if (i === 'snd') { S.sound = !S.sound; setSound(S.sound); save(); $('snd').textContent = 'Sound ' + (S.sound ? 'on' : 'off'); } if (i === 'quit') { shut(); G.state = 'dead'; G.deadT = 1.4; } }; };
+  const main = () => { $('modal').classList.remove('sheet'); pause.again = null; open(`<div class="box"><h2 style="font-size:48px;text-align:center">Paused</h2><button class="go" id="res">Continue</button><div class="two"><button id="opts">${icon('gear')}Settings</button><button id="snd">Sound ${S.sound ? 'on' : 'off'}</button></div>${Object.entries(p.L).map(([k, l]) => `<div class="row"><i style="color:${TINT[k]}">${icon(k)}</i><span><b>${POWERS[k].name}, level ${l}</b><small>${POWERS[k].text(l)}</small></span></div>`).join('')}<button id="quit">${G.lesson ? 'Leave the lesson' : 'Give up this run'}</button></div>`); $('modal').onclick = e => { const i = e.target.closest('button')?.id; if (i === 'res') shut(); if (i === 'opts') { sfx('ui'); $('modal').scrollTop = 0; opts(); } if (i === 'snd') { S.sound = !S.sound; setSound(S.sound); save(); $('snd').textContent = 'Sound ' + (S.sound ? 'on' : 'off'); } if (i === 'quit') { shut(); if (G.lesson) return home(); G.state = 'dead'; G.deadT = 1.4; } }; };
   // the fight stays in sight above the settings, so you see at once what a choice does
   const opts = () => { const y = $('modal').firstElementChild?.scrollTop || 0; $('modal').classList.add('sheet'); pause.again = opts; open(`<div class="page">${settings('<div class="acts2"><button id="back">Back</button><button class="cream" id="res">Continue</button></div>')}</div>`); $('modal').firstElementChild.scrollTop = y; $('modal').onclick = e => { const b = e.target.closest('button'); if (!b) return; sfx('ui'); if (pressed(b.dataset)) return opts(); if (b.id === 'back') main(); if (b.id === 'res') shut(); }; }; main();
 }
@@ -301,23 +348,23 @@ $('pause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18
 /* ---------- input ---------- */
 let touch = matchMedia('(pointer:coarse)').matches, stick = null, keys = {}, mouse = null, spaceAim = false;
 const I = G.input;
-const seat = () => [S.set.hand === 'left' ? innerWidth - 96 : 96, innerHeight - 128], put2 = (x, y) => { const s = $('stick').style; s.left = x + 'px'; s.top = y + 'px'; };
+const seat = () => [S.set.hand === 'left' ? pane.W - 96 : 96, pane.H - 128], put2 = (x, y) => { const s = $('stick').style; s.left = x + 'px'; s.top = y + 'px'; };
 function restStick() { const [x, y] = seat(); put2(x, y); $('stick').hidden = false; $('stick').className = 'rest'; $('stick').firstChild.style.transform = ''; }
 function endStick() { stick = null; $('stick').hidden = true; if (S.set.stick === 'fixed' && touch && G.mode === 'run') restStick(); readKeys(); }
 let spin = null; // in the camp a finger turns the samurai around
 // where you fight by hand a second finger strikes with a tap and dodges with a flick, wherever it is
 let flick = null, wasd = false;
-const flicked = (f, e) => { const F = G.fight, x = e.clientX - f.x, y = e.clientY - f.y, d = Math.hypot(x, y), t = performance.now() - f.t; if (!F || modal || t > 280) return; if (d > 34 && S.set.flick) F.dodge(Math.atan2(x, y) + G.yaw); else if (d < 14 && t < 230 && (!f.first || (f.x > innerWidth * .45) === (S.set.hand !== 'left'))) F.tap(); };
-$('gl').onpointerdown = e => {
-  if (G.mode === 'home' && !modal) { spin = { id: e.pointerId, x: e.clientX }; G.view.held = true; try { $('gl').setPointerCapture(e.pointerId); } catch {} return; } if (G.mode !== 'run' || modal) return; const F = G.fight, f = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), first: !stick };
+const flicked = (f, e) => { const F = G.fight, q = spotAt(e), x = q.x - f.x, y = q.y - f.y, d = Math.hypot(x, y), t = performance.now() - f.t; if (!F || modal || t > 280) return; if (d > 34 && S.set.flick) F.dodge(Math.atan2(x, y) + G.yaw); else if (d < 14 && t < 230 && (!f.first || (f.x > pane.W * .45) === (S.set.hand !== 'left'))) F.tap(); };
+$('gl').onpointerdown = e => { const at = spotAt(e);
+  if (G.mode === 'home' && !modal) { spin = { id: e.pointerId, x: at.x }; G.view.held = true; try { $('gl').setPointerCapture(e.pointerId); } catch {} return; } if (G.mode !== 'run' || modal) return; const F = G.fight, f = { id: e.pointerId, x: at.x, y: at.y, t: performance.now(), first: !stick };
   if (F && e.pointerType === 'mouse' && (wasd || e.button === 2)) { if (e.button === 2) F.guard(true); else { F.press(); spaceAim = true; } return; } // with one hand on the keys the mouse is the sword
-  if (stick) { if ((F || G.eye.name === 'close') && !flick) { flick = f; try { $('gl').setPointerCapture(e.pointerId); } catch {} } return; } touch = e.pointerType !== 'mouse'; const own = S.set.stick === 'fixed' && touch, [x, y] = own ? seat() : [e.clientX, e.clientY]; stick = { id: e.pointerId, x, y, own, f }; try { $('gl').setPointerCapture(e.pointerId); } catch {} const s = $('stick'); s.hidden = false; s.className = ''; put2(x, y); s.firstChild.style.transform = ''; if (own) $('gl').onpointermove(e);
+  if (stick) { if ((F || G.eye.name === 'close') && !flick) { flick = f; try { $('gl').setPointerCapture(e.pointerId); } catch {} } return; } touch = e.pointerType !== 'mouse'; const own = S.set.stick === 'fixed' && touch, [x, y] = own ? seat() : [at.x, at.y]; stick = { id: e.pointerId, x, y, own, f }; try { $('gl').setPointerCapture(e.pointerId); } catch {} const s = $('stick'); s.hidden = false; s.className = ''; put2(x, y); s.firstChild.style.transform = ''; if (own) $('gl').onpointermove(e);
 };
-$('gl').onpointermove = e => { if (spin && e.pointerId === spin.id) { const V = G.view; V.to += (e.clientX - spin.x) * .011; V.a = V.to; spin.x = e.clientX; return; } if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY, t: performance.now() }; if (flick && e.pointerId === flick.id) { if (performance.now() - flick.t > 170) { if (flick.at !== undefined && !modal) G.eye.drag((flick.at - e.clientX) * .0065); flick.at = e.clientX; } return; } if (!stick || e.pointerId !== stick.id) return; let dx = e.clientX - stick.x, dy = e.clientY - stick.y; const d = Math.hypot(dx, dy), m = 46; if (d > m * 1.5 && !stick.own) { stick.x += dx * (1 - m * 1.5 / d); stick.y += dy * (1 - m * 1.5 / d); $('stick').style.left = stick.x + 'px'; $('stick').style.top = stick.y + 'px'; dx = e.clientX - stick.x; dy = e.clientY - stick.y; } const k = Math.min(1, m / (d || 1)); $('stick').firstChild.style.transform = `translate(${dx * k}px,${dy * k}px)`; const q = Math.hypot(dx, dy), on = q > 7 ? Math.min(1, q / 30) / q : 0; I.x = dx * on; I.z = dy * on; };
+$('gl').onpointermove = e => { const at = spotAt(e); if (spin && e.pointerId === spin.id) { const V = G.view; V.to += (at.x - spin.x) * .011; V.a = V.to; spin.x = at.x; return; } if (e.pointerType === 'mouse') mouse = { x: at.x, y: at.y, t: performance.now() }; if (flick && e.pointerId === flick.id) { if (performance.now() - flick.t > 170) { if (flick.at !== undefined && !modal) G.eye.drag((flick.at - at.x) * .0065); flick.at = at.x; } return; } if (!stick || e.pointerId !== stick.id) return; let dx = at.x - stick.x, dy = at.y - stick.y; const d = Math.hypot(dx, dy), m = 46; if (d > m * 1.5 && !stick.own) { stick.x += dx * (1 - m * 1.5 / d); stick.y += dy * (1 - m * 1.5 / d); $('stick').style.left = stick.x + 'px'; $('stick').style.top = stick.y + 'px'; dx = at.x - stick.x; dy = at.y - stick.y; } const k = Math.min(1, m / (d || 1)); $('stick').firstChild.style.transform = `translate(${dx * k}px,${dy * k}px)`; const q = Math.hypot(dx, dy), on = q > 7 ? Math.min(1, q / 30) / q : 0; I.x = dx * on; I.z = dy * on; };
 $('gl').onpointerup = $('gl').onpointercancel = e => { if (spin && e.pointerId === spin.id) { spin = null; G.view.held = false; } if (G.fight && e.pointerType === 'mouse') { if (e.button === 2) G.fight.guard(false); else if (spaceAim) letGo(); } if (flick && e.pointerId === flick.id) { if (e.type === 'pointerup') flicked(flick, e); flick = null; } if (stick && e.pointerId === stick.id) { if (e.type === 'pointerup' && touch) flicked(stick.f, e); endStick(); } };
 const sb = $('slash'); let sp = null;
-sb.onpointerdown = e => { e.preventDefault(); if (modal) return; if (G.fight) G.fight.press(); else if (!G.aim()) return; sp = { id: e.pointerId, x: e.clientX, y: e.clientY }; sb.setPointerCapture(e.pointerId); };
-sb.onpointermove = e => { if (sp && G.aiming) { const dx = e.clientX - sp.x, dy = e.clientY - sp.y; if (Math.hypot(dx, dy) > 16) G.aiming.dir = Math.atan2(dx, dy) + G.yaw; } };
+sb.onpointerdown = e => { const at = spotAt(e); e.preventDefault(); if (modal) return; if (G.fight) G.fight.press(); else if (!G.aim()) return; sp = { id: e.pointerId, x: at.x, y: at.y }; sb.setPointerCapture(e.pointerId); };
+sb.onpointermove = e => { if (sp && G.aiming) { const at = spotAt(e); const dx = at.x - sp.x, dy = at.y - sp.y; if (Math.hypot(dx, dy) > 16) G.aiming.dir = Math.atan2(dx, dy) + G.yaw; } };
 sb.onpointerup = sb.onpointercancel = () => { if (sp) { sp = null; G.fight?.release(); cut(); } };
 const letGo = () => { spaceAim = false; G.fight?.release(); cut(); }, gb = $('guard'); gb.onpointerdown = e => { e.preventDefault(); if (!modal) { gb.setPointerCapture(e.pointerId); G.fight?.guard(true); } }; gb.onpointerup = gb.onpointercancel = () => G.fight?.guard(false); $('dodge').onpointerdown = e => { e.preventDefault(); if (!modal) G.fight?.dodge(); };
 function cut() { if (G.aiming) { S.slashes++; G.slash(); buzz([10, 40, 60]); } }
@@ -332,7 +379,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = 0; if (!stick) readKeys(); if (e.code === 'Space' && spaceAim) letGo(); if (e.code === 'KeyF') G.fight?.guard(false); });
 addEventListener('blur', () => { keys = {}; flick = null; G.fight?.release(); G.fight?.guard(false); endStick(); });
 addEventListener('pointerdown', wake, true); addEventListener('pointerup', wake, true); addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleep(); pause(); } else wake(); }); addEventListener('resize', () => { G.fov = 0; G.resize(); fit(); layout(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleep(); pause(); } else wake(); }); addEventListener('resize', () => turned(true));
 
 /* ---------- go ---------- */
 setSound(S.sound); setVolume(S.set.music, S.set.fx); G.tune();
@@ -342,4 +389,4 @@ function loop(t) {
   t0 = t; if (spaceAim && G.aiming) { if (mouse && performance.now() - mouse.t < 4000) { const [x, y] = G.px(G.p.x, 1, G.p.z); G.aiming.dir = Math.atan2(mouse.x - x, mouse.y - y) + G.yaw; } else if (I.x || I.z) G.aiming.dir = Math.atan2(I.x, I.z) + G.yaw; } G.frame(Math.min(gap, .1), modal && G.mode === 'run', gap);
 }
 window.__g = { G, S, ui, D, home, fight, pick, pause, rest, travel: i => pack(i) };
-document.fonts.load('800 30px Mincho').catch(() => {}).then(() => requestAnimationFrame(() => { home(); requestAnimationFrame(t => { t0 = t; loop(t); $('load').className = 'off'; }); }));
+document.fonts.load('800 30px Mincho').catch(() => {}).then(() => requestAnimationFrame(() => { home(); if (!S.runs && !S.asked) welcome(); requestAnimationFrame(t => { t0 = t; loop(t); $('load').className = 'off'; }); }));

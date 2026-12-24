@@ -2,7 +2,7 @@
 
 A samurai survival game: strike, dodge, block and finish your enemies, do what the map asks of you, and beat the boss at the end. Runs in any modern browser on phone or desktop.
 
-The Fox Garden is the first map with the new fighting, the goals and the realistic look. On the other seven maps the sword still strikes by itself.
+New players start with a lesson: it teaches one thing at a time, asks how they want to play, and pays a reward once. It can be played again from the settings.
 
 Play locally: `npm start`, then open http://localhost:8080. There is no build step.
 
@@ -12,6 +12,8 @@ Play locally: `npm start`, then open http://localhost:8080. There is no build st
 | `www/js/game.js` | Combat rules, waves, boss behaviour, drawing |
 | `www/js/fight.js` | Fighting by hand: combos, dodge, block, parry, finishing moves, and the hints for them |
 | `www/js/quests.js` | Goals on a map: fires to light, friends to free, a duel, crates to break and fire bowls to throw |
+| `www/js/lesson.js` | The lesson for new players, step by step |
+| `www/js/screen.js` | Upright or sideways: turns the whole game when the phone will not |
 | `www/js/camera.js` | The three camera views, and the close camera for bosses and duels |
 | `www/js/quality.js` | How sharp and rich the picture is: presets, and Auto, which finds out what a phone can hold |
 | `www/js/options.js` | Every setting the player can change |
@@ -51,7 +53,7 @@ You choose the samurai and the sword before every fight. To add one, add an entr
 
 ## Fighting by hand
 
-A map with `hand: 1` in `data.js` uses it. The Fox Garden is the first.
+A map with `hand: 1` in `data.js` uses it, and all eight do. In the settings the player can hand over the strikes, the abilities, or both.
 
 | Button | Keyboard and mouse | What it does |
 |---|---|---|
