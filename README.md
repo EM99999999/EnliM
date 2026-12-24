@@ -10,7 +10,9 @@ A 3D nightclub management game for the browser. Open `index.html` to play; there
 | `js/sim.js` | Guest and staff state machines, ticket queue, half-second economy tick, upgrades, managers, time away, save and load |
 | `js/models.js`, `js/people.js` | 3D models of the furniture, and of the guests and staff |
 | `js/moves.js` | How people move: 13 dance moves, walking, sitting, talking, drinking, staff and DJ at work |
-| `js/city.js` | The five cities: streets, buildings, landmarks, weather, traffic |
+| `js/cars.js` | The cars: shapes for each kind (sedan, taxi, bus, tram...), paint, lights |
+| `js/street.js` | The ground, trees, street furniture, and traffic that obeys the lights |
+| `js/city.js` | The five cities: buildings, landmarks, weather, what stands on each street |
 | `js/world.js`, `img/` | The dots of the world map (Natural Earth, public domain) and one picture of each city, taken in the game |
 | `js/decor.js` | Models of the decoration: standing pieces, wall and ceiling pieces, rugs, games |
 | `js/more.js` | The second line of models: more bars, floors, DJ booths, lounges, sofas, tables, plants, restrooms, decoration and games |
@@ -49,7 +51,7 @@ Extras in `ITEMS`: `seats` (`[x, y, quarter turns]` for each seat), `solid` (til
 
 A club that went viral opens the door to one more city, and the player picks which. The new club starts from an empty room and $500. The old one stays owned, and "World" in the dock travels between them.
 
-- Each city in `CITIES` has its goal, prices, light, an advantage (`perk`) and its own streets in `js/city.js` (`PLACE`, `LAND`, `PROPS`).
+- Each city in `CITIES` has its goal, prices, light, an advantage (`perk`) and its own streets in `js/city.js` (`PLACE`, `LAND`, `PROPS`, `relief`). The cars of a city are listed in `PLACE`; a new kind of car is one line in `KIND` in `js/cars.js`.
 - Levels, managers, designs, medals, daily rewards and prize pieces belong to the player and count in every club. Cash, furniture, popularity and club level belong to the club.
 - A parked club earns 3 minutes of its normal income per hour, for 24 hours at most, into its own till (`parked` in `js/sim.js`).
 - Every new city gives 10% more on all sales and one more builder (`reach`). After the fifth city a second tour begins, with higher goals.
