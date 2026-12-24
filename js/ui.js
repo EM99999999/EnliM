@@ -1,6 +1,7 @@
 // Input, menus, saving and visiting. Connects Sim, View and Sound.
 {
   const { ITEMS, SIZES, TINTS, LIGHTS, STYLE, AIR, LOOKS, CLOTHS, METALS, JOBS, PEOPLE, TOP, ROLES, GENRES, TRACKS, STARS, CITIES, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, HYPE, GOALS, RANKS } = D, { TASKS, FEATS, GIFTS, WEEK, SHELF, STEPS, STEPPAY } = Daily;
+  // The saves keep the name the game had at first, so nobody loses a club.
   const $ = id => document.getElementById(id), KEY = 'velvet-rope.save.v1', VISITS = 'velvet-rope.visits.v1', QUAL = 'velvet-rope.graphics', SEEN = 'velvet-rope.seen';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const num = n => Math.floor(n).toLocaleString('en-US'), money = n => '$' + num(n), low = () => innerWidth >= 620 && innerHeight < 500, wideScreen = () => innerWidth >= 900 || low();

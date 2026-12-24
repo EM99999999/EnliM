@@ -1,4 +1,4 @@
-# Velvet Rope
+# Nightclub District
 
 A 3D nightclub management game for the browser. Open `index.html` to play; there is no build step.
 
@@ -113,7 +113,7 @@ Cash rewards are set in minutes of play (`worth` in `js/sim.js`), so they stay u
 | `ad/music.py` | The track and all the sounds, made from scratch |
 | `ad/titles.js`, `ad/finish.py` | Draw the words, then put pictures, words and sound together |
 
-The film was made with the game as it was in commit `cb1ab9e`. The camera and the cities have changed since, so check that commit out before rendering it again.
+The film was made with the game as it was in commit `cb1ab9e`. The game was called Velvet Rope then, and the signs in the film still say so. The camera and the cities have changed since, so check that commit out before rendering it again.
 
 Only in the film: the film's own landmarks, the jumping crowd, the confetti, sparks and falling cash, the carpet over the street and the brick wall at the end.
 
