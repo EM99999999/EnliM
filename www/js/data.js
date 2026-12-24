@@ -24,10 +24,12 @@ export const learns = df => 1 + Math.log(df.coins) / Math.log(6) * .9;
 
 // foes: [weight, seconds before that enemy starts to appear]. mult: enemy health. hit: how hard they strike (worked out from mult when left out). models: what this map needs on top of the basics, loaded when you go there
 export const STAGES = [
-  { id: 'bamboo', name: 'Fox Garden', big: 'Small map', bad: 'Weak enemies', col: '#8fbf4a', mult: 1, size: 38, pay: 1, boss: 'fox',
-    look: { sky: '#ffd9a0', sky2: '#6fa8b4', fog: '#a8c8a8', thick: .014, amb: '#5c7a68', light: '#ffe6b8', sunI: 3.5, hemi: ['#c4e0d4', '#3e5a2c', 1.15], rim: '#a8c49a', g1: '#0b2209', g2: '#41761f', stone: '#75695a', crack: '#000', paved: 0, wet: 0, glow: 0, grass: [2600, '#8fae7c', '#f2ffd8', .74], plants: [.3, .52, .72], shaft: .08, sun: '#ff5a3a', sunK: 1.1, hill: '#6a9a84', tint: '#fff0d4', lamp: 0, weather: 'leaf', wcol: '#ff9cc4',
-      floor: 'moss', sign: 'fox', court: '#8c7c66', inlay: '#e6cfa6', signR: 2.2, cut: '#8b8579', cap: '#5a7f34', pool: ['water', '#58c8e6', '#135a96', '#e6fbff'], fire: ['#1f6dff', '#a8dcff'], far: ['temple', 0, -41, 1.5] },
-    foes: { kit: [10, 0], redkit: [5, 30], wisp: [3, 60], greykit: [4, 80], bluekit: [3, 110], threetail: [1, 140] }, minion: 'kit', chief: ['threetail', 'A three-tailed fox hunts you'], uses: { shot: ['fire', 'spirit'] }, models: ['kit', 'nine', 'bridge'],
+  { id: 'bamboo', hand: 1, name: 'Fox Garden', big: 'Small map', bad: 'Weak enemies', col: '#8fbf4a', mult: 1, size: 38, pay: 1, boss: 'fox',
+    // an hour before dark: a low sun, dry grass, cool shadows
+    look: { sky: '#e39a70', sky2: '#3f5474', fog: '#ad8570', thick: .0135, amb: '#4e5866', env: .55, light: '#ffc07a', sunI: 4.6, sunDir: [-.74, .44, -.5], sunAt: [-.74, .2, -.9], sunR: .045, hemi: ['#93a9c6', '#4a4630', 1.25], rim: '#c08a58', g1: '#0e1208', g2: '#4b4a20', stone: '#6a6056', crack: '#000', paved: 0, wet: 0, glow: 0, grass: [3600, '#4a4520', '#d9b468', .86, .72, '#8c9450'], plants: [.05, .13, .2], shaft: .035, sun: '#ffd9a0', sunK: 7, hill: '#7a6a72', tint: '#ffe9cc', lamp: 0, weather: 'leaf', wcol: '#d98a94', petal: .55,
+      sat: .94, redAt: .46, lip: [.30, .008, .012], olive: .85, split: .6, ring: .35, tints: { blossom: '#ffc4c0', bamboo: '#cfc7a0', bambooleaf: ['#d2c596', [0, .6, .95, 1]], fronds: ['#d8cfa0', [-.5, .5, .8, 1]], broad: ['#c8c8a0', [-.3, .55, .85, 1]], shrubs: ['#c8c09a', [-.25, .6, .9, 1]], lily: ['#b8bf98', [-.2, .55, .8, 1]] }, vig: .72, grain: .03, fringe: .008, bloom: .2, exp: .92, above: .42, pop: .45, near: 1.5, flame: .7, flash: .3, warn: '#e0281e',
+      floor: 'moss', sign: 'fox', court: '#80705c', inlay: '#c9ad80', signR: 2.2, cut: '#7c766c', cap: '#4c5a30', pool: ['water', '#2a4446', '#0a181d', '#33474a'], fire: ['#2a55b8', '#a9cdf2'], far: ['temple', 0, -41, 1.5] },
+    foes: { kit: [10, 0], redkit: [5, 25], foxblade: [2, 40], wisp: [2.4, 60], greykit: [4, 80], bluekit: [2.4, 110], threetail: [1, 140] }, minion: 'kit', chief: ['threetail', 'A three-tailed fox hunts you'], uses: { shot: ['fire', 'spirit'] }, models: ['wfox', 'nine', 'bridge', 'suit', 'head', 'blades', 'foxmask', 'robe', 'kasa'], pics: ['suit2-c', 'suit2-m'],
     story: ['The road out of the ruins runs through a garden that should not be in bloom.', 'The foxes here serve one mistress. She has nine tails, and she wears your clan\'s seal around her neck.'],
     after: 'The first piece of the seal is yours. The fox laughed as she fell. "Ask your master who opened the gate."' },
   { id: 'temple', name: 'Spider Cave', big: 'Big map', bad: 'Strong enemies', col: '#a24cff', mult: 2.4, size: 46, pay: 2, cost: { coins: 3000, usd: 1.99, ads: 8 }, boss: 'spider',
@@ -84,6 +86,7 @@ export const FOES = {
   wisp:      { do: 'shoot', shot: 'fire', hp: 14, spd: 2.4, dmg: 9, r: .5, xp: 2, size: 1 },
   greykit:   { do: 'run', hp: 34, spd: 2.6, dmg: 12, r: .62, xp: 2, size: 1.22, kb: .6 },
   bluekit:   { do: 'bomb', cast: 'fire', hp: 20, spd: 4.3, dmg: 17, r: .52, xp: 2, size: .92 },
+  foxblade:  { do: 'blade', hp: 44, spd: 3.2, dmg: 14, r: .5, xp: 5, size: 1.12, kb: .6, row: 2, tough: 1, cap: 5 }, // cap: never more than this many at once
   threetail: { do: ['slam', 'leap'], cast: 'fire', hp: 95, spd: 2.4, dmg: 18, r: .95, xp: 7, size: 1.6, kb: .4 },
   // the spider's cave
   spiderling:  { do: 'weave', hp: 18, spd: 3.6, dmg: 7, r: .5, xp: 2, size: .95 },

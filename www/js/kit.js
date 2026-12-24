@@ -50,7 +50,7 @@ export class Flames {
           float o = smoothstep(.0,.06,d), m = smoothstep(.08,.26,d), c = smoothstep(.24,.50,d*(1.3-y*.8)); vec3 k = a*o*1.15; k = mix(k, mix(a,b,.55)*1.5, m); k = mix(k, mix(b,vec3(1.),.45)*1.9, c); float halo = exp(-max(0.,-d)*7.)*(1.-o)*smoothstep(0.,.18,y)*smoothstep(1.,.6,y)*smoothstep(1.,.7,abs(x)); k += a*halo*.35; float al = o*.86+halo*.10; gl_FragColor = vec4(k, al); }` })); this.m.frustumCulled = false; this.m.renderOrder = 4; scene.add(this.m); this.list = []; this.n = 0;
   }
   // list: [x, y, z, size, outer colour, inner colour]
-  near(f, sx, sz0, sz1) { let n = 0; for (const o of this.list) { if (n >= this.max) break; if (Math.abs(o[0] - f.x) > sx || o[2] - f.z < -sz0 || o[2] - f.z > sz1) continue; this.set(n++, ...o); } this.n = n; }
+  near(f, sx, sz0, sz1, eye, you) { let n = 0; for (const o of this.list) { if (n >= this.max) break; if (eye ? !eye.sees(o[0], o[2], 2) || eye.blocks(o[0] - you.x, o[2] - you.z, .7) : Math.abs(o[0] - f.x) > sx || o[2] - f.z < -sz0 || o[2] - f.z > sz1) continue; this.set(n++, ...o); } this.n = n; }
   set(i, x, y, z, s, a, b) { this.at.setXYZW(i, x, y, z, s); _c.set(a); this.c1.setXYZ(i, _c.r, _c.g, _c.b); _c.set(b); this.c2.setXYZ(i, _c.r, _c.g, _c.b); }
   // more flames that move, after the standing ones
   add(x, y, z, s, a, b) { if (this.n < this.max) this.set(this.n++, x, y, z, s, a, b); }

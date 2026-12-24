@@ -46,7 +46,7 @@ const glowTex = () => canvas(128, 128, g => { const q = g.createRadialGradient(6
 
 export class FX {
   constructor(scene) {
-    this.scene = scene; this.t = 0; this.camp = true; this.few = 1; this.air = true; garden(); yard();
+    this.scene = scene; this.t = 0; this.camp = true; this.few = 1; this.flashK = 1; this.air = true; garden(); yard();
     this.arcs = this.pool(36, () => new T.Mesh(arcGeo, arcMat())); this.lines = this.pool(26, () => new T.Mesh(flat, lineMat())); this.zones = this.pool(34, () => new T.Mesh(flat, zoneMat()));
     this.zones.forEach(m => m.renderOrder = 1); this.arcs.forEach(m => m.renderOrder = 5); this.lines.forEach(m => m.renderOrder = 6);
     const bolt = canvas(64, 512, (g, w, h) => { for (const [lw, c] of [[22, 'rgba(120,160,255,.16)'], [12, 'rgba(255,220,90,.55)'], [4, '#fff']]) { g.beginPath(); g.moveTo(32, 0); [9, -12, 14, -9, 12, -14, 6, 0].forEach((x, i) => g.lineTo(32 + x, (i + 1) * h / 8)); g.strokeStyle = c; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke(); } });
@@ -72,7 +72,7 @@ export class FX {
   }
   pool(n, f) { return Array.from({ length: n }, () => { const m = f(); m.visible = false; m.frustumCulled = false; m.userData = { t: 0, d: 1 }; this.scene.add(m); return m; }); }
   take(p) { return p.find(m => !m.visible) || p.reduce((a, b) => (a.userData.t / a.userData.d > b.userData.t / b.userData.d ? a : b)); }
-  light(x, y, z, col, k = 30) { this.flash.position.set(x, y, z); this.flash.color.set(col); this.fl = Math.max(this.fl, k); }
+  light(x, y, z, col, k = 30) { this.flash.position.set(x, y, z); this.flash.color.set(col); this.fl = Math.max(this.fl, k * this.flashK); }
   arc(x, z, ang, { arc = 2.4, r0 = .8, r1 = 3, col = '#fff', dir = 1, d = .24, y = 1, tilt = 0, vx = 0, vz = 0, delay = 0 } = {}) {
     const m = this.take(this.arcs), u = m.material.uniforms; m.visible = true; m.position.set(x, y, z); m.rotation.set(tilt, ang, tilt * .6, 'YXZ');
     u.uA.value = arc; u.uR.value.set(r0, r1); vivid(col, u.uC.value); u.uDir.value = dir; u.uP.value = 0; u.uS.value = Math.random() * 50; m.userData = { t: -delay, d, vx, vz }; if (!vx) this.light(x + Math.sin(ang) * r1 * .5, 1.6, z + Math.cos(ang) * r1 * .5, col, 26); return m;

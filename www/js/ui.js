@@ -1,6 +1,6 @@
 // Menus, saved progress, input and the in-battle display.
 import { Game } from './game.js';
-import { loadModels, loadPaint, loadPics, MODELS, PAINT } from './actors.js';
+import { loadModels, loadPaint, loadPics, MODELS, PAINT, PICS } from './actors.js';
 import { needs, canWear, fetchLook } from './hero.js';
 import { WEAR, SLOTS, weekly, wearOf } from './wardrobe.js';
 import { sfx, wake, sleep, setSound, setVolume } from './audio.js';
@@ -15,7 +15,7 @@ const coin = n => `<span class="coin">${icon('coin')}${Math.round(n).toLocaleStr
 
 /* ---------- saved progress ---------- */
 const KEY = 'last-blade-v1';
-let S = { coins: 0, lv: 1, xp: 0, kills: 0, own: ['rusty'], up: {}, mods: {}, sword: 'rusty', hero: 'ren', used: {}, charm: 'paper', tool: 'sandals', stage: 0, diff: 0, clear: {}, hunts: 0, told: [], sound: true, shake: true, slashes: 0, runs: 0, fresh: [], heroes: ['ren'], maps: null, seen: {}, daily: '', boxes: 0, items: [], boosts: {}, wear: {}, closet: [], set: null, auto: {}, mine: { hp: 1, dmg: 1, spd: 1, count: 1 } };
+let S = { coins: 0, lv: 1, xp: 0, kills: 0, own: ['rusty'], up: {}, mods: {}, sword: 'rusty', hero: 'ren', used: {}, charm: 'paper', tool: 'sandals', stage: 0, diff: 0, clear: {}, hunts: 0, told: [], sound: true, shake: true, slashes: 0, runs: 0, fresh: [], heroes: ['ren'], maps: null, seen: {}, daily: '', boxes: 0, items: [], boosts: {}, wear: {}, closet: [], set: null, auto: {}, knows: {}, mine: { hp: 1, dmg: 1, spd: 1, count: 1 } };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 S.set = { ...BASE, ...(S.set || (S.shake ? {} : { shake: 0 })) }; // choices from before there was a settings page are kept
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -41,13 +41,13 @@ const put = (id, v) => { if (last[id] !== v) { last[id] = v; $(id).innerHTML = v
 const cd = (b, left, all, key) => { const pc = left > 0 ? left / all * 100 : 0, el = $(b); el.style.setProperty('--cd', pc + '%'); el.classList.toggle('full', pc <= 0); const t = left > 0 ? Math.ceil(left) : ''; if (last[b] !== t) { last[b] = t; el.querySelector('span').textContent = t; } };
 const ui = {
   hud(g, force) {
-    const p = g.p; if (force) { for (const k in last) delete last[k]; this.powers(g); $('skill').innerHTML = icon(g.who.skill.k) + '<span></span><kbd>Q</kbd>'; $('skill').ariaLabel = g.who.skill.name; $('tool').innerHTML = icon(g.tool) + '<span></span><kbd>Shift</kbd>'; $('slash').innerHTML = icon('slash') + '<span></span><kbd>Space</kbd>'; $('ult').hidden = true; $('boss').hidden = true; $('say').className = ''; tipT = 0; }
+    const p = g.p; if (force) { for (const k in last) delete last[k]; this.powers(g); $('skill').innerHTML = icon(g.who.skill.k) + '<span></span><kbd>Q</kbd>'; $('skill').ariaLabel = g.who.skill.name; $('tool').innerHTML = icon(g.tool) + '<span></span><kbd>Shift</kbd>'; $('slash').innerHTML = icon('slash') + '<span></span><kbd>Space</kbd>'; $('ult').hidden = true; $('boss').hidden = true; $('say').className = ''; tipT = 0; $('hud').classList.toggle('byhand', !!g.fight); if (g.fight) { $('guard').innerHTML = icon('guard') + '<kbd>F</kbd>'; $('dodge').innerHTML = icon('dodge') + '<kbd>Shift</kbd>'; $('tool').querySelector('kbd').textContent = 'E'; } }
     $('xp').firstChild.style.width = p.xp / p.need * 100 + '%'; put('kills', icon('skull') + g.kills); put('gold', icon('coin') + g.coins); const x = $('xp').lastChild; if (x.textContent !== 'Level ' + p.lv) x.textContent = 'Level ' + p.lv;
     const t = g.hunt ? g.time : Math.max(0, D.RUN_SECONDS - g.time); put('clock', g.boss && !g.hunt ? '' : `${t / 60 | 0}:${String(t % 60 | 0).padStart(2, '0')}`);
-    cd('tool', p.toolT, D.TOOLS[g.tool].cd); cd('skill', g.shade && !g.shade.used ? 0 : p.skT, g.who.skill.cd); if (p.ult) { if ($('ult').hidden) { $('ult').hidden = false; $('ult').innerHTML = icon(p.ult.k) + '<span></span><kbd>R</kbd>'; $('ult').ariaLabel = p.ult.name; } cd('ult', p.rush ? 0 : p.ultT, p.ult.cd); } const f = p.focus / D.HERO.focus; $('slash').style.setProperty('--cd', (1 - f) * 100 + '%'); $('slash').classList.toggle('full', f >= 1);
+    cd('tool', p.toolT, D.TOOLS[g.tool].cd); cd('skill', g.shade && !g.shade.used ? 0 : p.skT, g.who.skill.cd); if (p.ult) { if ($('ult').hidden) { $('ult').hidden = false; $('ult').innerHTML = icon(p.ult.k) + '<span></span><kbd>R</kbd>'; $('ult').ariaLabel = p.ult.name; } cd('ult', p.rush ? 0 : p.ultT, p.ult.cd); } const f = p.focus / D.HERO.focus; $('slash').style.setProperty('--cd', (1 - f) * 100 + '%'); $('slash').classList.toggle('full', f >= 1); if (g.fight) { $('dodge').style.setProperty('--cd', Math.max(0, g.fight.cool / .95 * 100) + '%'); $('guard').classList.toggle('on', g.fight.up); } $('hud').classList.toggle('cine', !!g.fight?.cine);
     const b = g.boss; if (b && b.hp > 0 && g.state === 'play') { $('boss').hidden = false; $('boss').querySelector('u').style.width = b.hp / b.max * 100 + '%'; if ($('boss').firstChild.textContent !== b.d.name) $('boss').firstElementChild.textContent = b.d.name; } else $('boss').hidden = true;
     if (g.combo >= 12) { put('combo', g.combo + '<small>in a row</small>'); $('combo').style.opacity = 1; } else $('combo').style.opacity = 0; $('hud').style.opacity = g.state === 'intro' || g.state === 'win' || g.state === 'dead' ? 0 : 1;
-    const fresh = (S.used[g.who.id] || 0) < 2; const tip = g.state !== 'play' ? '' : fresh && g.time > 5 && !g.aiming && g.foes.length > 3 && !(p.skT > 0) ? `${touch ? 'Tap the gold button' : 'Press Q'}: ${g.who.skill.name}` : S.slashes > 2 ? '' : g.aiming ? 'Let go when the ring turns white' : g.time < 4.5 ? (touch ? 'Drag anywhere to move. Your sword strikes by itself' : 'Move with WASD or by dragging. Your sword strikes by itself') : p.focus >= D.HERO.focus && g.foes.length > 5 ? (touch ? 'Hold the red button and slide to aim' : 'Hold Space, aim with the mouse, then let go') : ''; put('tip', tip);
+    const fresh = (S.used[g.who.id] || 0) < 2; const tip = g.state !== 'play' || !S.set.tips ? '' : g.fight?.tip(touch, S.knows) || (fresh && g.time > 5 && !g.aiming && g.foes.length > 3 && !(p.skT > 0) ? `${touch ? 'Tap the gold button' : 'Press Q'}: ${g.who.skill.name}` : S.slashes > 2 || g.fight ? '' : g.aiming ? 'Let go when the ring turns white' : g.time < 4.5 ? (touch ? 'Drag anywhere to move. Your sword strikes by itself' : 'Move with WASD or by dragging. Your sword strikes by itself') : p.focus >= D.HERO.focus && g.foes.length > 5 ? (touch ? 'Hold the red button and slide to aim' : 'Hold Space, aim with the mouse, then let go') : ''); put('tip', tip);
   },
   powers(g) { $('pows').innerHTML = g.boosts.map(k => `<span style="color:${BOOSTS[k].col}">${icon(k)}</span>`).join('') + Object.entries(g.p.L).map(([k, l]) => { const e = Object.entries(D.EVOS).find(([id, e]) => e.base === k && g.p.evo[id]); return `<span class="${e ? 'evo' : ''}" style="color:${TINT[e ? e[0] : k]}">${icon(k)}<u style="width:${l * 4.5}px"></u></span>`; }).join(''); },
   say(t, k) { const e = $('say'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on' + (k === 1 ? ' red' : ''); },
@@ -55,7 +55,8 @@ const ui = {
   act(t) { const e = $('boss').lastElementChild; e.textContent = t || ''; e.animate([{ opacity: 0, transform: 'scale(1.35)' }, { opacity: 1, transform: 'none', offset: .1 }, { opacity: 1, offset: .75 }, { opacity: 0 }], 2300); },
   // brush strokes of ink close over the screen and open again
   wipe() { const e = $('ink'); e.hidden = false; [...e.children].forEach((c, i) => c.animate([{ transform: 'scaleX(0)', transformOrigin: '0 50%' }, { transform: 'scaleX(1)', transformOrigin: '0 50%', offset: .36, easing: 'step-end' }, { transform: 'scaleX(1)', transformOrigin: '100% 50%', offset: .55 }, { transform: 'scaleX(0)', transformOrigin: '100% 50%' }], { duration: 1050, delay: i * 26, fill: 'both', easing: 'cubic-bezier(.5,.05,.4,1)' })); clearTimeout(this.inkT); this.inkT = setTimeout(() => e.hidden = true, 1500); },
-  hurt() { buzz(35); $('red').animate([{ opacity: .7 }, { opacity: 0 }], 380); },
+  buzz(p) { buzz(p); },
+  hurt() { buzz(35); $('red').animate([{ opacity: G.fight ? .3 : .7 }, { opacity: 0 }], 380); },
   bossIntro(d, on) { $('cine').hidden = !on; $('cine').querySelector('b').textContent = d.name; $('cine').querySelector('span').textContent = d.title; },
   levelUp(g) {
     sfx('level'); if (S.set.cards === 'auto') { const c = g.choices()[0]; g.take(c); return toast(c.name + (c.lv > 1 ? `, level ${c.lv}` : '')); } let list = g.choices(); const draw = () => {
@@ -71,6 +72,7 @@ const ui = {
     const win = g.won, st = STAGES[g.si], df = g.df, t = g.time, far = win ? 1 : g.hunt ? (g.boss ? 1 - g.boss.hp / g.boss.max : 0) : Math.min(1, t / D.RUN_SECONDS), pays = D.earns(df, far), new1 = win && !g.hunt && !anyClear(g.si), base = g.coins * .5 + g.kills * .07 + t * .5 + (win ? 130 : 0), first = win && !g.hunt && !cleared(g.si, g.di), got = Math.round(base * pays * st.pay * (g.hunt ? 1.3 : 1)), bonus = first ? Math.round(250 * df.coins * st.pay) : 0; let doubled = false;
     const score = (win ? 2 : 0) + (g.taken < g.p.max * .6 ? 1 : 0) + (g.perfects > 4 ? 1 : 0), rank = win ? ['', '', 'B', 'A', 'S'][score] : t > 200 ? 'C' : 'D';
     S.coins += got + bonus; S.kills += g.kills; bestKills = g.kills; S.runs++; if (win) { if (g.hunt) S.hunts++; else S.clear[g.si + '-' + g.di] = 1; if (g.sword.id === 'rusty' && g.charm === 'mirror') secret = true; }
+    if (g.fight) for (const [k, n] of Object.entries(g.fight.did)) S.knows[k] = Math.min(99, (S.knows[k] || 0) + n); S.knows.slash = Math.min(99, (S.knows.slash || 0) + g.perfects);
     let xp = Math.round((g.kills * .05 + t * .35 + (win ? 90 : 0)) * D.learns({ coins: Math.max(.25, pays) })), was = S.lv; S.xp += xp; while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; } const news = unlocks(); if (new1 && g.si < STAGES.length - 1) { S.stage = g.si + 1; pack(S.stage).catch(() => {}); } save();
     const items = [...Object.entries(CHARMS), ...Object.entries(TOOLS)].filter(([k, c]) => c.lv > was && c.lv <= S.lv && !S.items.includes(k)), left = g.boss && !win ? Math.ceil(g.boss.hp / g.boss.max * 100) : 0;
     if (win) sfx('win'); const show = () => { open(`<div class="box"><h2 style="text-align:center;font-size:44px">${win ? (g.hunt ? 'The hunt is over' : g.si > 3 ? 'The way is clear' : 'Seal recovered') : 'You have fallen'}</h2><div class="rank">${rank}</div><p style="text-align:center">${win ? `${g.boss.d.name} is defeated. ${st.name}, ${df.name}.` : left ? `${g.boss.d.name} had only ${left}% health left.` : `You lasted ${t / 60 | 0}:${String(t % 60 | 0).padStart(2, '0')}. The boss arrives at ${D.RUN_SECONDS / 60 | 0}:${String(D.RUN_SECONDS % 60).padStart(2, '0')}.`}</p>
@@ -85,20 +87,20 @@ const ui = {
 };
 let eye = S.hero; // the samurai on show, which may still be locked
 const who = () => HEROES.find(h => h.id === (view === 'pick' || (view === 'shop' && aisle === 'hero') ? eye : S.hero)) || HEROES[0]; let view = 'main', aisle = 'hero', from = 'main'; const FIRST = needs(lookOf(who())), CAST = [...new Set(FIRST[0])].concat('bamboo dead torii lamp temple chest'.split(' '), STAGES[0].models, STAGES[S.stage]?.models || []); let got = 0;
-await Promise.all([loadPaint(['floor', 'moss', 'slab', 'spray', 'shrub', 'bloom', 'cloud', 'yard', 'plants', 'leaves']), loadSign('fox'), loadSign(STAGES[S.stage]?.look.sign || 'fox'), loadPics([...FIRST[1], 'slash']), loadModels(CAST, () => { $('loadt').textContent = `Sharpening the blade, ${Math.round(++got / CAST.length * 100)}%`; })]);
+await Promise.all([loadPaint(['floor', 'moss', 'slab', 'spray', 'shrub', 'bloom', 'cloud', 'yard', 'plants', 'leaves']), loadSign('fox'), loadSign(STAGES[S.stage]?.look.sign || 'fox'), loadPics([...new Set([...FIRST[1], 'slash', ...(STAGES[0].pics || []), ...(STAGES[S.stage]?.pics || [])])]), loadModels(CAST, () => { $('loadt').textContent = `Sharpening the blade, ${Math.round(++got / CAST.length * 100)}%`; })]);
 const G = new Game($('gl'), $('ov'), ui, S.set, S.auto); G.auto.pace(beats.slice(-60));
 // the other samurai arrive while you are in the menu
 const rest = Promise.all(HEROES.map(h => fetchLook(lookOf(h))));
 function open(html) { modal = true; $('modal').hidden = false; $('modal').innerHTML = html; $('modal').scrollTop = 0; endStick(); }
 function shut() { modal = false; $('modal').classList.remove('ink', 'sheet'); pause.again = null; $('modal').hidden = true; $('modal').onclick = null; $('modal').innerHTML = ''; }
-let toastT; const toast = t => { $('toast').textContent = t; $('toast').className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => $('toast').className = '', 2200); };
+let toastT; const toast = t => { $('toast').textContent = t; $('toast').className = G.mode === 'run' && G.fight ? 'on run' : 'on'; clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2200); };
 function tale(lines, then) { $('modal').classList.add('ink'); open(`<div class="tale">${lines.map((l, i) => `<p style="--i:${i}">${l}</p>`).join('')}</div><button id="skip">Continue</button>`); $('modal').onclick = e => { if (e.target.id === 'skip') { sfx('ui'); shut(); then(); } }; }
 
 /* ---------- camp ---------- */
 let tab = 'skill', hunting = false, sel = S.sword; const use = new Set(); // power-ups picked for the next fight
 const blade = (s, lv = 1) => `<img class="bl" src="models/sword-${s.id === 'rusty' && lv >= D.SWORD_MAX ? 'awake' : s.id}.webp" alt="">`;
 // a map is loaded the first time you look at it
-const packs = i => STAGES[i].models || [], ready = i => signs[STAGES[i].look.sign] && PAINT[STAGES[i].look.floor] && packs(i).every(n => MODELS[n]), pack = i => Promise.all([loadModels(packs(i)), loadSign(STAGES[i].look.sign), PAINT[STAGES[i].look.floor] || loadPaint([STAGES[i].look.floor])]);
+const packs = i => STAGES[i].models || [], ready = i => signs[STAGES[i].look.sign] && PAINT[STAGES[i].look.floor] && packs(i).every(n => MODELS[n]) && (STAGES[i].pics || []).every(n => PICS[n]), pack = i => Promise.all([loadModels(packs(i)), loadPics(STAGES[i].pics || []), loadSign(STAGES[i].look.sign), PAINT[STAGES[i].look.floor] || loadPaint([STAGES[i].look.floor])]);
 function visit(i) { if (ready(i)) return G.look(i); toast(`On the road to ${STAGES[i].name}`); pack(i).then(() => { if (S.stage === i && G.mode === 'home') G.look(i); }).catch(() => toast('Could not load this map. Check your connection')); }
 function home() { const at = ready(S.stage) ? S.stage : Math.max(0, STAGES.indexOf(G.stage)); G.home(at); if (at !== S.stage) visit(S.stage); $('hud').hidden = true; $('cine').hidden = true; $('home').hidden = false; view = 'main'; eye = S.hero; sel = S.sword; render(); }
 const pick = h => { hunting = !!h; home(); view = 'pick'; render(); };
@@ -176,7 +178,7 @@ function slid(e) {
 for (const id of ['panel', 'modal']) for (const t of ['input', 'change']) $(id).addEventListener(t, slid);
 const buzz = p => { try { if (S.set.buzz) navigator.vibrate?.(p); } catch {} };
 // where the thumbs find their buttons
-function layout() { const a = $('acts'), o = S.set; a.className = o.hand === 'left' ? 'left' : ''; a.style.setProperty('--k', o.size); if (o.stick === 'fixed' && G.mode === 'run') restStick(); else if (!stick) $('stick').hidden = true; }
+function layout() { const a = $('acts'), o = S.set; a.className = (o.hand === 'left' ? 'left ' : '') + (G.fight ? 'hand' : ''); a.style.setProperty('--k', o.size); if (o.stick === 'fixed' && G.mode === 'run') restStick(); else if (!stick) $('stick').hidden = true; }
 /* ---------- unlocking: coins, real money or ads ---------- */
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 const nextDay = () => { const d = new Date(), m = Math.ceil((new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d) / 6e4); return m > 59 ? `${m / 60 | 0} h ${m % 60} min` : `${m} min`; };
@@ -298,13 +300,21 @@ const seat = () => [S.set.hand === 'left' ? innerWidth - 96 : 96, innerHeight - 
 function restStick() { const [x, y] = seat(); put2(x, y); $('stick').hidden = false; $('stick').className = 'rest'; $('stick').firstChild.style.transform = ''; }
 function endStick() { stick = null; $('stick').hidden = true; if (S.set.stick === 'fixed' && touch && G.mode === 'run') restStick(); readKeys(); }
 let spin = null; // in the camp a finger turns the samurai around
-$('gl').onpointerdown = e => { if (G.mode === 'home' && !modal) { spin = { id: e.pointerId, x: e.clientX }; G.view.held = true; try { $('gl').setPointerCapture(e.pointerId); } catch {} return; } if (G.mode !== 'run' || modal || stick) return; touch = e.pointerType !== 'mouse'; const own = S.set.stick === 'fixed' && touch, [x, y] = own ? seat() : [e.clientX, e.clientY]; stick = { id: e.pointerId, x, y, own }; try { $('gl').setPointerCapture(e.pointerId); } catch {} const s = $('stick'); s.hidden = false; s.className = ''; put2(x, y); s.firstChild.style.transform = ''; if (own) $('gl').onpointermove(e); };
-$('gl').onpointermove = e => { if (spin && e.pointerId === spin.id) { const V = G.view; V.to += (e.clientX - spin.x) * .011; V.a = V.to; spin.x = e.clientX; return; } if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY, t: performance.now() }; if (!stick || e.pointerId !== stick.id) return; let dx = e.clientX - stick.x, dy = e.clientY - stick.y; const d = Math.hypot(dx, dy), m = 46; if (d > m * 1.5 && !stick.own) { stick.x += dx * (1 - m * 1.5 / d); stick.y += dy * (1 - m * 1.5 / d); $('stick').style.left = stick.x + 'px'; $('stick').style.top = stick.y + 'px'; dx = e.clientX - stick.x; dy = e.clientY - stick.y; } const k = Math.min(1, m / (d || 1)); $('stick').firstChild.style.transform = `translate(${dx * k}px,${dy * k}px)`; const q = Math.hypot(dx, dy), on = q > 7 ? Math.min(1, q / 30) / q : 0; I.x = dx * on; I.z = dy * on; };
-$('gl').onpointerup = $('gl').onpointercancel = e => { if (spin && e.pointerId === spin.id) { spin = null; G.view.held = false; } if (stick && e.pointerId === stick.id) endStick(); };
+// where you fight by hand a second finger strikes with a tap and dodges with a flick, wherever it is
+let flick = null, wasd = false;
+const flicked = (f, e) => { const F = G.fight, x = e.clientX - f.x, y = e.clientY - f.y, d = Math.hypot(x, y), t = performance.now() - f.t; if (!F || modal || t > 280) return; if (d > 34 && S.set.flick) F.dodge(Math.atan2(x, y) + G.yaw); else if (d < 14 && t < 230 && (!f.first || (f.x > innerWidth * .45) === (S.set.hand !== 'left'))) F.tap(); };
+$('gl').onpointerdown = e => {
+  if (G.mode === 'home' && !modal) { spin = { id: e.pointerId, x: e.clientX }; G.view.held = true; try { $('gl').setPointerCapture(e.pointerId); } catch {} return; } if (G.mode !== 'run' || modal) return; const F = G.fight, f = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), first: !stick };
+  if (F && e.pointerType === 'mouse' && (wasd || e.button === 2)) { if (e.button === 2) F.guard(true); else { F.press(); spaceAim = true; } return; } // with one hand on the keys the mouse is the sword
+  if (stick) { if ((F || G.eye.name === 'close') && !flick) { flick = f; try { $('gl').setPointerCapture(e.pointerId); } catch {} } return; } touch = e.pointerType !== 'mouse'; const own = S.set.stick === 'fixed' && touch, [x, y] = own ? seat() : [e.clientX, e.clientY]; stick = { id: e.pointerId, x, y, own, f }; try { $('gl').setPointerCapture(e.pointerId); } catch {} const s = $('stick'); s.hidden = false; s.className = ''; put2(x, y); s.firstChild.style.transform = ''; if (own) $('gl').onpointermove(e);
+};
+$('gl').onpointermove = e => { if (spin && e.pointerId === spin.id) { const V = G.view; V.to += (e.clientX - spin.x) * .011; V.a = V.to; spin.x = e.clientX; return; } if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY, t: performance.now() }; if (flick && e.pointerId === flick.id) { if (performance.now() - flick.t > 170) { if (flick.at !== undefined && !modal) G.eye.drag((flick.at - e.clientX) * .0065); flick.at = e.clientX; } return; } if (!stick || e.pointerId !== stick.id) return; let dx = e.clientX - stick.x, dy = e.clientY - stick.y; const d = Math.hypot(dx, dy), m = 46; if (d > m * 1.5 && !stick.own) { stick.x += dx * (1 - m * 1.5 / d); stick.y += dy * (1 - m * 1.5 / d); $('stick').style.left = stick.x + 'px'; $('stick').style.top = stick.y + 'px'; dx = e.clientX - stick.x; dy = e.clientY - stick.y; } const k = Math.min(1, m / (d || 1)); $('stick').firstChild.style.transform = `translate(${dx * k}px,${dy * k}px)`; const q = Math.hypot(dx, dy), on = q > 7 ? Math.min(1, q / 30) / q : 0; I.x = dx * on; I.z = dy * on; };
+$('gl').onpointerup = $('gl').onpointercancel = e => { if (spin && e.pointerId === spin.id) { spin = null; G.view.held = false; } if (G.fight && e.pointerType === 'mouse') { if (e.button === 2) G.fight.guard(false); else if (spaceAim) letGo(); } if (flick && e.pointerId === flick.id) { if (e.type === 'pointerup') flicked(flick, e); flick = null; } if (stick && e.pointerId === stick.id) { if (e.type === 'pointerup' && touch) flicked(stick.f, e); endStick(); } };
 const sb = $('slash'); let sp = null;
-sb.onpointerdown = e => { e.preventDefault(); if (modal || !G.aim()) return; sp = { id: e.pointerId, x: e.clientX, y: e.clientY }; sb.setPointerCapture(e.pointerId); };
-sb.onpointermove = e => { if (sp && G.aiming) { const dx = e.clientX - sp.x, dy = e.clientY - sp.y; if (Math.hypot(dx, dy) > 16) G.aiming.dir = Math.atan2(dx, dy); } };
-sb.onpointerup = sb.onpointercancel = () => { if (sp) { sp = null; cut(); } };
+sb.onpointerdown = e => { e.preventDefault(); if (modal) return; if (G.fight) G.fight.press(); else if (!G.aim()) return; sp = { id: e.pointerId, x: e.clientX, y: e.clientY }; sb.setPointerCapture(e.pointerId); };
+sb.onpointermove = e => { if (sp && G.aiming) { const dx = e.clientX - sp.x, dy = e.clientY - sp.y; if (Math.hypot(dx, dy) > 16) G.aiming.dir = Math.atan2(dx, dy) + G.yaw; } };
+sb.onpointerup = sb.onpointercancel = () => { if (sp) { sp = null; G.fight?.release(); cut(); } };
+const letGo = () => { spaceAim = false; G.fight?.release(); cut(); }, gb = $('guard'); gb.onpointerdown = e => { e.preventDefault(); if (!modal) { gb.setPointerCapture(e.pointerId); G.fight?.guard(true); } }; gb.onpointerup = gb.onpointercancel = () => G.fight?.guard(false); $('dodge').onpointerdown = e => { e.preventDefault(); if (!modal) G.fight?.dodge(); };
 function cut() { if (G.aiming) { S.slashes++; G.slash(); buzz([10, 40, 60]); } }
 $('tool').onpointerdown = e => { e.preventDefault(); if (!modal) G.useTool(); }; $('skill').onpointerdown = e => { e.preventDefault(); skill(); };
 function skill() { if (!modal && G.useSkill()) S.used[S.hero] = (S.used[S.hero] || 0) + 1; } $('ult').onpointerdown = e => { e.preventDefault(); if (!modal) G.useUlt(); };
@@ -312,10 +322,10 @@ function readKeys() { const k = c => keys[c] ? 1 : 0; I.x = k('KeyD') + k('Arrow
 addEventListener('keydown', e => {
   wake(); if (e.repeat) { if (G.mode === 'run' && !modal) e.preventDefault(); return; } keys[e.code] = 1;
   if (modal) { const c = $('modal').querySelectorAll('[data-i]')[+e.key - 1]; if (c) c.click(); if (e.code === 'Escape') $('res')?.click(); if (e.code === 'Enter' && document.activeElement === document.body) $('modal').querySelector('.go,#skip')?.click(); return; } if (G.mode !== 'run') return;
-  if (!stick) readKeys(); if (e.code === 'Space') { e.preventDefault(); touch = false; spaceAim = G.aim(); } if (e.key === 'Shift' || e.code === 'KeyE') G.useTool(); if (e.code === 'KeyQ') skill(); if (e.code === 'KeyR') G.useUlt(); if (e.code === 'Escape' || e.code === 'KeyP') pause(); if (e.code.startsWith('Arrow')) e.preventDefault();
+  if (!stick) readKeys(); if (/^(Key[WASD]|Arrow)/.test(e.code)) { wasd = true; touch = false; } const F = G.fight; if (e.code === 'Space') { e.preventDefault(); touch = false; if (F) { F.press(); spaceAim = true; } else spaceAim = G.aim(); } if (F && e.key === 'Shift') F.dodge(); if (F && e.code === 'KeyF') F.guard(true); if ((!F && e.key === 'Shift') || e.code === 'KeyE') G.useTool(); if (e.code === 'KeyQ') skill(); if (e.code === 'KeyR') G.useUlt(); if (e.code === 'Escape' || e.code === 'KeyP') pause(); if (e.code.startsWith('Arrow')) e.preventDefault();
 });
-addEventListener('keyup', e => { keys[e.code] = 0; if (!stick) readKeys(); if (e.code === 'Space' && spaceAim) { spaceAim = false; cut(); } });
-addEventListener('blur', () => { keys = {}; endStick(); });
+addEventListener('keyup', e => { keys[e.code] = 0; if (!stick) readKeys(); if (e.code === 'Space' && spaceAim) letGo(); if (e.code === 'KeyF') G.fight?.guard(false); });
+addEventListener('blur', () => { keys = {}; flick = null; G.fight?.release(); G.fight?.guard(false); endStick(); });
 addEventListener('pointerdown', wake, true); addEventListener('pointerup', wake, true); addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleep(); pause(); } else wake(); }); addEventListener('resize', () => { G.fov = 0; G.resize(); fit(); layout(); });
 
@@ -324,7 +334,7 @@ setSound(S.sound); setVolume(S.set.music, S.set.fx); G.tune();
 let t0 = 0;
 function loop(t) {
   requestAnimationFrame(loop); if (window.__stop) { t0 = t; return; } const beat = G.auto.beat, want = S.set.fps ? 1 / S.set.fps : 0, n = Math.max(1, Math.floor(want / beat + .25)), gap = (t - t0) / 1000; if (n > 1 && gap < (n - .4) * beat) return; // on a faster screen, waits for its turn
-  t0 = t; if (spaceAim && G.aiming) { if (mouse && performance.now() - mouse.t < 4000) { const [x, y] = G.px(G.p.x, 1, G.p.z); G.aiming.dir = Math.atan2(mouse.x - x, mouse.y - y); } else if (I.x || I.z) G.aiming.dir = Math.atan2(I.x, I.z); } G.frame(Math.min(gap, .1), modal && G.mode === 'run', gap);
+  t0 = t; if (spaceAim && G.aiming) { if (mouse && performance.now() - mouse.t < 4000) { const [x, y] = G.px(G.p.x, 1, G.p.z); G.aiming.dir = Math.atan2(mouse.x - x, mouse.y - y) + G.yaw; } else if (I.x || I.z) G.aiming.dir = Math.atan2(I.x, I.z) + G.yaw; } G.frame(Math.min(gap, .1), modal && G.mode === 'run', gap);
 }
 window.__g = { G, S, ui, D, home, fight, pick, pause, rest, travel: i => pack(i) };
 document.fonts.load('800 30px Mincho').catch(() => {}).then(() => requestAnimationFrame(() => { home(); requestAnimationFrame(t => { t0 = t; loop(t); $('load').className = 'off'; }); }));

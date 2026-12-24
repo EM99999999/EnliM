@@ -8,6 +8,8 @@ export const EXTRA = {
   lamp: () => [0, 1, 2, 3].map(i => [G.box(.2, .2, .012), '#ffb052', [.6, 0, 3.4], null, [Math.sin(i * 1.571 + .0) * .235, 1.33, Math.cos(i * 1.571) * .235], [0, i * 1.571, 0]]),
 };
 export const DROP = {
+  // where the light is low, what the fallen leave behind is a small spark, warm or cold
+  spark: () => [[G.ball(.05, 8, 6), '#ffae3a', [.5, 0, .85], null, [0, .32, 0], , [1, 1.35, 1]]], ember: () => [[G.ball(.08, 8, 6), '#5f9cff', [.5, 0, .9], null, [0, .36, 0], , [1, 1.35, 1]]],
   gem: () => oct(.17, '#25e0a0'), big: () => oct(.3, '#b45cff'), coin: () => [[G.tube(.24, .24, .06, 18), '#f0b63c', [.25, .9, .25], null, [0, .42, 0], [1.571, 0, 0]], [G.box(.12, .12, .075), '#7a4a10', GOLDM, null, [0, .42, 0]], [G.ring(.22, .025, 6.2832, 18), '#ffd76a', [.25, .9, .3], null, [0, .42, 0]]],
   food: () => [['#f6a5b8', .35], ['#fbf3e4', .68], ['#a5d07a', 1.01]].map(([c, y]) => [G.ball(.2), c, [.35, 0, .12], null, [0, y, 0]]).concat([[G.tube(.025, .025, 1.45, 6), '#a9783f', WOOD, null, [0, .6, 0]]]),
   chest: () => [[G.box(1.15, .52, .78), '#7a1420', LACQ, null, [0, .32, 0]], [G.tube(.39, .39, 1.15, 20), '#96202c', LACQ, null, [0, .6, 0], [0, 0, 1.571]], ...[-.45, 0, .45].flatMap(x => [[G.box(.09, .55, .82), GOLD, GOLDM, null, [x, .32, 0]], [G.ring(.4, .035, 3.1416, 14), GOLD, GOLDM, null, [x, .6, 0], [0, 1.571, 0]]]), [G.box(1.18, .06, .82), GOLD, GOLDM, null, [0, .59, 0]], [G.box(.24, .26, .08), GOLD, GOLDM, null, [0, .56, .42]], [G.ball(.06), '#ff4a50', [.3, 0, 3], null, [0, .56, .47]]],

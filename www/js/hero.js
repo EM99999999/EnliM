@@ -33,6 +33,8 @@ function fitted(name, hi, key, move, top = 9) {
     fits.set(k, f = { at: { ...M.at, position: new T.BufferAttribute(p, 3), normal: new T.BufferAttribute(n, 4, true) }, ix: new T.BufferAttribute(new Uint16Array(out), 1) }); }
   const g = new T.BufferGeometry(); for (const a in f.at) g.setAttribute(a, f.at[a]); g.setIndex(f.ix); return g;
 }
+// a head that never shows a face: a dark hood, a mask, and a straw hat pulled down over it
+export const faceless = (mask, x = {}, hat) => [{ name: 'head', geo: fitted('head', false, 'hood', hood), tone: [0, .1, .13, 1] }, { name: mask, geo: fitted(mask, false, hat ? 'kasa' : 'bare', FULL[mask][hat ? 1 : 0], hat ? 1.8 : 9), ...x }, ...(hat ? [{ name: 'kasa', ...hat }] : [])];
 /* ---------- fox ears and tails ---------- */
 export const BITS = {
   ears: (a = '#f4f1f6', b = '#e86a8c') => mir(s => [[G.cone(.05, .16, 5), a, FURRY, 'head', [.078 * s, 1.905, .0], [-.12, 0, -.28 * s], [1, 1, .5]], [G.cone(.028, .1, 4), b, FURRY, 'head', [.078 * s, 1.895, .022], [-.12, 0, -.28 * s], [1, 1, .3]]]),
@@ -134,6 +136,22 @@ class Cape {
 }
 const _row = new Float32Array(CH * FW * 3), _v = new T.Vector3(), _spot = new T.Vector3(), _up = new T.Vector3(0, 1, 0), _qy = new T.Quaternion();
 
+/* ---------- the light a fast blade leaves in the air. It follows the real edge from one moment to the next ---------- */
+const EDGE = 44;
+class Edge {
+  constructor(group, bone) {
+    this.bone = bone; this.a = [...Array(EDGE)].map(() => ({ p: new T.Vector3(), q: new T.Vector3(), t: 9, w: 0 })); const g = this.g = new T.BufferGeometry(), I = []; for (const [k, n] of [['position', 3], ['dat', 3]]) g.setAttribute(k, new T.BufferAttribute(new Float32Array(EDGE * 2 * n), n).setUsage(T.DynamicDrawUsage)); for (let i = 0; i < EDGE - 1; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(I);
+    this.m = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { uC: { value: new T.Color('#fff') }, uK: { value: 1 } },
+      vertexShader: `attribute vec3 dat; varying vec3 vD; void main(){ vD = dat; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }`,
+      fragmentShader: `varying vec3 vD; uniform vec3 uC; uniform float uK; void main(){ float a = vD.y*pow(max(0., 1.-vD.x), 1.6), e = smoothstep(.12, 1., vD.z), rim = pow(vD.z, 7.); a *= (e*.5 + rim*.8)*(.74 + .26*sin(vD.z*57. + sin(vD.z*19.)*2.4)); if (a < .004) discard; vec3 c = mix(uC, vec3(1.), .55 + rim*.4); gl_FragColor = vec4(c*a*1.5*uK, a*.4); }` });
+    this.mesh = new T.Mesh(g, this.m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; group.add(this.mesh); this.last = null; this.on = 0;
+  }
+  // a new moment of the edge. w: how bright, 0 breaks the strip
+  add(p, q, w) { this.rise = w > 0 ? Math.min(1, (this.rise || 0) + .16) : 0; const o = this.a.pop(); o.p.copy(p); o.q.copy(q); o.t = 0; o.w = w * this.rise; this.a.unshift(o); this.on = .3; }
+  step(dt, life) { if ((this.on -= dt) < 0) { this.mesh.visible = false; return; } this.mesh.visible = true; const P = this.g.attributes.position, D = this.g.attributes.dat; this.a.forEach((o, i) => { o.t += dt; const k = Math.min(1, o.t / life); P.setXYZ(i * 2, o.p.x, o.p.y, o.p.z); P.setXYZ(i * 2 + 1, o.q.x, o.q.y, o.q.z); D.setXYZ(i * 2, k, o.w, 0); D.setXYZ(i * 2 + 1, k, o.w, 1); }); P.needsUpdate = D.needsUpdate = true; }
+  dispose() { this.mesh.removeFromParent(); this.g.dispose(); this.m.dispose(); }
+}
+
 /* ---------- what a look needs before it can be worn ---------- */
 const BASE = ['suit', 'head', 'blades'];
 export function needs(look) { const m = [...BASE], p = ['spark', 'ribbon'], add = x => { m.push(...(x?.models || [])); p.push(...(x?.pics || [])); }; for (const slot in WEAR) add(wearOf(slot, look?.[slot])); return [m, p]; }
@@ -167,20 +185,29 @@ export class Hero {
   // how much they stand out from the ground, 0 to 1
   pop(k) { this.popK = k; for (const m of this.cast?.all || []) (m.material.userData.pop ||= { value: 0 }).value = k; }
   attack(side) { this.sw = 0; this.mv = MOVES[this.style][side > 0 ? 0 : 1]; }
-  // speed: 0 to 1. pose: '', 'aim', 'home', 'pray', 'dash' or 'dead'; k is how far through it
+  // speed: 0 to 1. pose: '', 'aim', 'home', 'pray', 'dash' or 'dead'; k is how far through it.
+  // or [clip, how far through it, legs of the clip instead of running ones, a name for this one time, light behind the blade: 1 white, 2 bright]
   animate(dt, speed, pose = '', k = 0) {
     if (this.dirty) this.build(); if (!this.cast) return; this.t += dt; this.sw += dt; this.run += (speed - this.run) * Math.min(1, dt * 12); this.ph += dt * (.6 + speed * .95); const two = this.style === 'twin', r = this.run, idle = at(two ? 'guard2' : 'guard', this.t / 2.6), run = at(two ? 'sprint2' : 'sprint', this.ph), p = this.sw / (this.style === 'nodachi' ? .46 : .36), C = this.cast; let a = idle, b = run, up = r, low = r;
-    if (pose === 'aim') b = at('iai', this.t * .8); else if (pose === 'pray') b = at('block', this.t); else if (pose === 'dead') b = at('die', k); else if (pose === 'dash') b = at('draw', k); else if (pose === 'whirl') { a = run; b = at('cutB', .72); } else if (pose === 'sky') b = at('leap2', this.t * 1.3); else if (pose === 'slam') b = at('slam', k); else if (pose === 'home' && p >= 1) { a = idle; up = low = 0; }
+    const own = Array.isArray(pose) ? pose : null; if (own) { b = at(own[0], own[1]); a = r > .5 ? run : idle; } else if (pose === 'aim') b = at('iai', this.t * .8); else if (pose === 'pray') b = at('block', this.t); else if (pose === 'dead') b = at('die', k); else if (pose === 'dash') b = at('draw', k); else if (pose === 'whirl') { a = run; b = at('cutB', .72); } else if (pose === 'sky') b = at('leap2', this.t * 1.3); else if (pose === 'slam') b = at('slam', k); else if (pose === 'home' && p >= 1) { a = idle; up = low = 0; }
     else if (p < 1) { const [c, s, e] = this.mv; a = r > .5 ? run : idle; b = at(c, s + (e - s) * ease(p)); up = Math.min(1, (1 - p) * 4, .25 + p * 9); low = up * (1 - r); }
-    if (pose === 'whirl') { up = 1; low = 0; } else if (pose && !(pose === 'home')) { up = low = 1; }
+    if (own) { up = 1; low = own[2]; } else if (pose === 'whirl') { up = 1; low = 0; } else if (pose && !(pose === 'home')) { up = low = 1; }
     // a short blend whenever the pose changes, so nothing snaps
-    const now = pose || (p < 1 ? 'cut' : 'go'); if (now !== this.was) { if (this.was && !(now === 'cut' || this.was === 'dead')) { this.from = this.top; this.fade = 1; } this.was = now; } if (this.fade > 0) { this.fade -= dt * 11; if (this.fade > 0 && up > .5 === low > .5) { a = this.from; if (up < .5) b = up < .01 ? idle : b; up = low = 1 - this.fade; } }
-    this.top = up > .5 ? b : a; this.row = a; this.mix = [a, b, up, low]; C.begin(); C.add(0, 0, 0, 0, 1, a, b, up, low, this.fx.y, this.fx.z, this.fx.w); C.end(); if (this.spark) for (const m of this.spark) m.color.copy(this.aura).multiplyScalar(.6 + .4 * Math.sin(this.t * 31) * Math.sin(this.t * 17 + 1) + (Math.random() < .12 ? .5 : 0)); this.ribbon(dt, this.fresh); this.fresh = false;
+    const now = own ? own[3] : pose || (p < 1 ? 'cut' : 'go'); if (now !== this.was) { if (this.was && !(now === 'cut' || this.was === 'dead')) { this.from = this.top; this.fade = 1; this.swift = own ? 15 : this.hand ? 6.5 : 11; } this.was = now; this.hand = own; } if (this.fade > 0) { this.fade -= dt * this.swift; if (this.fade > 0 && up > .5 !== low > .5) { if (own) up = Math.min(up, 1 - this.fade); } else if (this.fade > 0) { a = this.from; if (up < .5) b = up < .01 ? idle : b; up = low = 1 - this.fade; } }
+    this.top = up > .5 ? b : a; this.row = a; this.mix = [a, b, up, low]; C.begin(); C.add(0, 0, 0, 0, 1, a, b, up, low, this.fx.y, this.fx.z, this.fx.w); C.end(); if (this.spark) for (const m of this.spark) m.color.copy(this.aura).multiplyScalar(.6 + .4 * Math.sin(this.t * 31) * Math.sin(this.t * 17 + 1) + (Math.random() < .12 ? .5 : 0)); this.trail(dt, own); this.ribbon(dt, this.fresh); this.fresh = false;
+  }
+  // samples the blade several times between two pictures, so even the fastest cut leaves a smooth curve
+  trail(dt, own) {
+    const E = this.edges; if (!own?.[4]) { if (E) for (const e of E) { e.last = null; e.step(dt, .15); } return; } if (!E || this.edgeOf !== this.style) { E?.forEach(e => e.dispose()); this.edges = (this.style === 'twin' ? [12, 7] : [12]).map(b => new Edge(this.scarf, b)); this.edgeOf = this.style; return; }
+    const o = this.root, sc = o.scale.x, r1 = at(own[0], own[1]), size = SIZE[this.style], L = (MODELS.blades.info[this.art[0]].len) * size + (PUSH[this.style] || 0);
+    for (const e of E) { const r0 = e.last?.n === own[3] ? e.last.r : r1, n = Math.min(12, Math.ceil(Math.abs(r1 - r0) * 2)); if (!e.last || e.last.n !== own[3]) e.gap = 1; for (let i = 1; i <= n; i++) { const r = r0 + (r1 - r0) * i / n, f = Math.floor(r); jointAt(e.bone, f, Math.min(f + 1, Math.ceil(r)), r - f, _spot, _qe); _spot.multiplyScalar(sc).applyQuaternion(o.quaternion).add(o.position); _qe.premultiply(o.quaternion); _ea.set(0, .02, L * .34).multiplyScalar(sc).applyQuaternion(_qe).add(_spot); _eb.set(0, .05, L * .99).multiplyScalar(sc).applyQuaternion(_qe).add(_spot); const v = _eb.distanceTo(e.tip ||= _eb.clone()) / Math.max(.001, dt / n); e.tip.copy(_eb); e.add(_ea, _eb, e.gap ? 0 : clamp((v - 7) / 12, 0, 1)); e.gap = 0; }
+      e.last = { n: own[3], r: r1 }; e.m.uniforms.uK.value = own[4] > 1 ? 1.7 : 1; e.m.uniforms.uC.value.set(own[4] > 1 ? '#cfe6ff' : this.col); e.step(dt, own[4] > 1 ? .24 : .16); }
   }
   // the joints in the world, then everything that hangs from them
   ribbon(dt, reset) {
     if (!this.strips.length) return; const o = this.root, y = o.rotation.y, sc = o.scale.x, [a, b, up, low] = this.mix.length > 3 ? this.mix : [0, 0, 0, 0], q0 = _qy.copy(o.quaternion); for (const i of [0, 1, 2, 12, 14, 15, 18, 19]) { const j = this.J[i]; jointAt(i, a, b, i === 0 || i > 13 ? low : up, j[0], j[1]); j[0].multiplyScalar(sc).applyQuaternion(q0).add(o.position); j[1].premultiply(q0); }
     for (const s of this.strips) if (s instanceof Cape) s.step(dt, this.J, y, sc, reset); else { const j = this.J[s.bone]; s.step(dt, _spot.copy(s.spot).applyQuaternion(j[1]).multiplyScalar(sc).add(j[0]), y, sc, reset); }
   }
-  dispose() { this.gone = true; this.cast?.dispose(); for (const s of this.strips) s.dispose(); }
+  dispose() { this.gone = true; this.cast?.dispose(); for (const s of [...this.strips, ...(this.edges || [])]) s.dispose(); }
 }
+const _qe = new T.Quaternion(), _ea = new T.Vector3(), _eb = new T.Vector3();
