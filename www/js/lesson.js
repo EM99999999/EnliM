@@ -23,13 +23,13 @@ export const STEPS = [
 
 export class Lesson {
   // to: what the page around the game does. ask(list, then), over()
-  constructor(g, to) { this.g = g; this.to = to; this.i = -1; this.n = 0; this.t = 0; this.rest = 0; this.has = new Set(); this.steps = STEPS; g.lesson = this; g.eye.calm = 0; g.p.focus = 0; this.next(); }
+  constructor(g, to, steps = STEPS) { this.g = g; this.to = to; this.i = -1; this.n = 0; this.t = 0; this.rest = 0; this.has = new Set(); this.steps = steps; g.lesson = this; g.eye.calm = 0; g.p.focus = 0; this.next(); }
   get step1() { return this.steps[this.i]; }
   // all the practice that is left, given what the player has chosen
   get line() { const all = this.steps.filter(s => !s.if || s.if(this.g.set)); return [all.indexOf(this.step1) + 1, all.length]; }
   next() {
     const g = this.g; this.spot = null; do this.i++; while (this.step1?.if && !this.step1.if(g.set)); const s = this.step1; this.on = 0; if (!s) return this.to.over(); if (!['guard', 'end', 'last'].includes(s.id)) this.clear(); g.aiming = null;
-    const go = () => { for (const k of s.has || []) this.has.add(k); this.t = 0; this.rest = 0; this.off = 0; g.p.hp = g.p.max; s.start(this); this.on = 1; }; this.on = 0; s.ask ? this.to.ask(s.ask, go) : go();
+    const go = () => { if (!s.start) return this.next(); for (const k of s.has || []) this.has.add(k); this.t = 0; this.rest = 0; this.off = 0; g.p.hp = g.p.max; s.start(this); this.on = 1; }; this.on = 0; s.ask ? this.to.ask(s.ask, go) : go();
   }
   step(dt) {
     const g = this.g, p = g.p, s = this.step1; if (!this.on || !s) return; this.t += dt; p.hp = Math.max(p.hp, p.max * .35); if (!this.off && !['slash', 'last'].includes(s.id)) p.focus = 0; if (!this.sparks) g.items = g.items.filter(i => i.k !== 'gem' && i.k !== 'big');

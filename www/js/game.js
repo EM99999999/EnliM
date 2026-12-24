@@ -72,7 +72,7 @@ export class Game {
 
   /* ---------- home ---------- */
   home(i) { this.end(); this.mode = 'home'; this.fx.camp = true; this.look(i); this.hero.setTier(1); this.hero.fx.set(0, 0, 0, 0); this.hero.root.visible = this.hero.scarf.visible = true; this.hero.root.position.set(0, 0, 0); this.hero.root.rotation.set(0, .35, 0); this.hero.ribbon(.016, true); this.moodV = 0; this.fx.mood(0); setMusic('home'); this.camP.set(1.5, 1, 11); this.camL.set(0, 1, 0); this.snap = 1; }
-  end() { this.lesson = null; this.quests?.hide(); this.quests = null; this.fight = null; this.duel = null; this.yaw = this.jolt = 0; this.eye.reset(); this.lensOf(this.H > this.W ? 46 : 40); if (this.armyC) for (const c of [this.flagC, this.armyC]) c.begin(), c.end(); if (this.boss) { this.boss.body.dispose(); this.boss = null; } this.sp?.clear(); this.ring = null; if (this.fx.world) this.fx.world.uni.uB.value.w = 0; for (const a of this.allies || []) this.scene.remove(a.rig.root, a.rig.scarf), a.rig.dispose(); this.allies = []; this.foes = []; this.corpses = []; this.orbs = []; if (this.shade) this.shade.rig.root.visible = this.shade.rig.scarf.visible = false; this.shade = null; this.stars = []; this.items = []; this.zones = []; this.twists = []; this.later = []; this.dragon = null; this.flag = null; this.army = null; this.meteors = []; this.nums = []; this.fx.clear(); this.state = ''; this.aiming = null; }
+  end() { this.demo?.stop(); this.lesson = null; this.cover = [0, 0]; this.peek = 0; this.quests?.hide(); this.quests = null; this.fight = null; this.duel = null; this.yaw = this.jolt = 0; this.eye.reset(); this.lensOf(this.H > this.W ? 46 : 40); if (this.armyC) for (const c of [this.flagC, this.armyC]) c.begin(), c.end(); if (this.boss) { this.boss.body.dispose(); this.boss = null; } this.sp?.clear(); this.ring = null; if (this.fx.world) this.fx.world.uni.uB.value.w = 0; for (const a of this.allies || []) this.scene.remove(a.rig.root, a.rig.scarf), a.rig.dispose(); this.allies = []; this.foes = []; this.corpses = []; this.orbs = []; if (this.shade) this.shade.rig.root.visible = this.shade.rig.scarf.visible = false; this.shade = null; this.stars = []; this.items = []; this.zones = []; this.twists = []; this.later = []; this.dragon = null; this.flag = null; this.army = null; this.meteors = []; this.nums = []; this.fx.clear(); this.state = ''; this.aiming = null; }
 
   /* ---------- start a run ---------- */
   start({ lesson, stage, diff, hero = D.HEROES[0], look, sword, lv, edge, grip, charm, tool, level, hunt, boosts = [], own }) {
@@ -255,7 +255,7 @@ export class Game {
   popMark(e) { const m = e.mark, B = this.dmgBase(); e.mark = null; this.fx.line(e.x - 1.6, e.z - 1.6, .785, 4.5, .6, { col: '#b48cff', d: .35 }); this.fx.line(e.x + 1.6, e.z - 1.6, -.785, 4.5, .6, { col: '#b48cff', d: .35 }); this.fx.burst(e.x, 1, e.z, 12, '#8a5cf0', 8, .3); sfx('cut'); this.shake = Math.max(this.shake, .4); if (!e.dead) this.hurtFoe(e, B * 9 + Math.min(m.sum, B * 40), { src: 'mark', col: '#d0b4ff' }); for (const o of this.foes) if (o !== e && !o.dead && !o.mark && Math.hypot(o.x - e.x, o.z - e.z) < 2.8) this.later.push([.05, () => this.hurtFoe(o, B * 4, { src: 'mark', col: '#d0b4ff', kb: 5, a: Math.atan2(o.x - e.x, o.z - e.z) })]); }
   // the samurai uses the abilities alone, for whoever has chosen that
   byItself(dt) {
-    if ((this.selfT = (this.selfT || 0) - dt) > 0) return; this.selfT = .35; const p = this.p, L = this.lesson; if (this.state !== 'play' || this.aiming || p.pend || this.fight?.ending || (L && !L.has.has('skill'))) return;
+    if ((this.selfT = (this.selfT || 0) - dt) > 0) return; this.selfT = .35; const p = this.p, L = this.lesson; if (this.state !== 'play' || this.aiming || p.pend || this.fight?.ending || (L && !this.demo && !L.has.has('skill')) || (this.demo && this.demo.kind !== 'style')) return;
     const n = this.near(p.x, p.z, 9, 6.5).length, big = this.near(p.x, p.z, 4, 9).some(e => e.boss || e.elite || e.k === 'rival'), much = n >= 5 || big; if (p.rush) return this.useUlt(); if (p.skT <= 0 && (n >= 3 || big) && this.useSkill()) return;
     if (L) return; if (p.ult && p.ultT <= 0 && much) return this.useUlt(); if (p.toolT <= 0 && this.tool !== 'sandals' && (much || p.hp < p.max * .4)) return this.useTool();
     if (this.set.strike === 'auto' && much && p.focus >= D.HERO.focus && !(p.spin > 0) && !this.fight?.act && this.aim()) this.aiming.self = 1; // with both by itself, so is the perfect slash
@@ -373,7 +373,7 @@ export class Game {
     if (!(p.hold > 0) && !(p.dashT > 0)) W.push(p, .42); if (this.ring) { const G = this.ring, q = Math.hypot(p.x - G.x, p.z - G.z), m = G.R - .7; if (q > m) { p.x = G.x + (p.x - G.x) * m / q; p.z = G.z + (p.z - G.z) * m / q; } }
     const R = Math.hypot(p.x, p.z); if (R > D.ARENA) { p.x *= D.ARENA / R; p.z *= D.ARENA / R; } p.vx = dt ? (p.x - ox) / dt : 0; p.vz = dt ? (p.z - oz) / dt : 0; p.run = Math.min(1, il) * (F1 ? F1.walk() : 1); if (il > .1 && !(p.faceT > 0)) p.f += turn(p.f, Math.atan2(ix, iz)) * Math.min(1, dt * 14 * (F1 ? F1.own : 1));
     p.atkT -= dt * this.quick(); if (!F1 && p.atkT <= 0 && p.bell <= 0 && p.hold <= 0) p.atkT = this.attack() ? this.st.every : .05;
-    if (p.spin > 0) { p.f += dt * 17; p.faceT = .1; } this.abilities(dt); this.powers(dt); if (this.set.skills === 'auto') this.byItself(dt); if (this.lesson) this.lesson.step(dt); else this.director(dt); if (this.state !== 'play') return;
+    if (p.spin > 0) { p.f += dt * 17; p.faceT = .1; } this.abilities(dt); this.powers(dt); if (this.set.skills === 'auto') this.byItself(dt); if (this.demo) this.demo.step(dt); else if (this.lesson) this.lesson.step(dt); else this.director(dt); if (this.state !== 'play') return;
     // enemies
     const F = this.foes;
     for (let i = 0; i < F.length; i++) {
@@ -407,10 +407,13 @@ export class Game {
       this.shake = Math.max(0, this.shake - real * 2.6); if (!(this.stop > 0)) this.moodV = Math.max(this.aiming ? Math.min(.85, this.moodV + real * 5) : 0, this.moodV - real * 2.4); this.fx.mood(this.moodV);
     }
     // a new size empties the picture, so it comes before drawing
-    const A = this.auto; if (paused) A.idle(gap); else { this.rate += (1 / Math.max(.004, gap) - this.rate) * .06; if (this.set.gfx === 'auto') { A.use(this.mode); A.drew(gap, this.set.fps ? 1 / this.set.fps : 0); } if (this.pic !== this.drawn) this.resize(); this.draw(run ? dt : real, real); }
+    const A = this.auto; if (paused) { A.idle(gap); if (run && this.peek > 0) { this.peek -= real; this.draw(0, real); } } else { this.rate += (1 / Math.max(.004, gap) - this.rate) * .06; if (this.set.gfx === 'auto') { A.use(this.mode); A.drew(gap, this.set.fps ? 1 / this.set.fps : 0); } if (this.pic !== this.drawn) this.resize(); this.draw(run ? dt : real, real); }
     if (run) this.ui.hud(this);
   }
+  // a page covers a part of the picture: what matters moves to the middle of the rest. cover: how far, in points
+  slide(real) { const v = this.off ||= [0, 0], to = this.mode === 'run' ? this.cover : [0, 0], k = 1 - Math.exp(-real * 7); for (const i of [0, 1]) { v[i] += (to[i] - v[i]) * k; if (Math.abs(v[i] - to[i]) < .5) v[i] = to[i]; } if (v[0] || v[1]) this.cam.setViewOffset(this.W, this.H, v[0], v[1], this.W, this.H); else if (this.cam.view?.enabled) this.cam.clearViewOffset(); }
   draw(dt, real) {
+    this.slide(real);
     const H = this.hero, c = this.cam, tall = this.H > this.W, run = this.mode === 'run', sh = [], tgt = this.v3;
     this.fx.world.moving = []; for (const k in this.foeC) this.foeC[k].begin(); this.boss?.body.K.begin(); for (const k in this.drop) this.drop[k].begin(); for (const k of ['starC', 'fireC', 'twistC', 'galeC', 'orbC', 'dragC', 'dragH', 'meteorC']) this[k].begin();
     if (!run) {

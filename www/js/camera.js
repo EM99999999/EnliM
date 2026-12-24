@@ -43,7 +43,7 @@ export class Eye {
   sees(x, z, r = 2, far = 60) { const P = this.g.camP, dx = x - P.x, dz = z - P.z, a = -(dx * this.s + dz * this.c); return a > -r - 1 && a < far && Math.abs(dx * this.c - dz * this.s) < r + 1.5 + Math.max(0, a) * this.half; }
   // does something stand between the camera and you? dx, dz: seen from you. w: how wide it is. mid: how much of the picture around you it must leave free, 0 to 1
   blocks(dx, dz, w = .5, deep = .5, mid = 0) { const a = dx * this.s + dz * this.c; return a > deep && a < this.back + w + 1.5 && Math.abs(dx * this.c - dz * this.s) < w + .25 + a * .06 + (mid && a > 1.5 ? mid * this.half * Math.max(0, this.back - a) : 0); }
-  get half() { return Math.tan(this.fov * Math.PI / 360) * this.g.W / this.g.H * 1.06; }
+  get half() { return Math.tan(this.fov * Math.PI / 360) * this.g.W / this.g.H * (1.06 + 2 * Math.abs(this.g.off?.[0] || 0) / this.g.W); }
   // a place seen from the player, turned the way the picture is turned: [to the right, down]
   flatOf(dx, dz) { const y = this.g.yaw, s = Math.sin(y), c = Math.cos(y); return [dx * c - dz * s, dx * s + dz * c]; }
 }

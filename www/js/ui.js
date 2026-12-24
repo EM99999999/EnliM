@@ -8,6 +8,7 @@ import { BASE, TABS, OPTS, row, choose, sayOf } from './options.js';
 import * as D from './data.js';
 import { GOALS } from './quests.js';
 import { Lesson } from './lesson.js';
+import { Demo } from './demo.js';
 import { pane, hold, at as spotAt } from './screen.js';
 import * as store from './store.js';
 import { loadSign, signs } from './ground.js';
@@ -55,7 +56,7 @@ const ui = {
   // the lesson: what to do now, how far you are, and only the buttons you know already
   teach(g) {
     const L = g.lesson, on = !!L && L.on; if (this.taught !== !!L) { this.taught = !!L; $('hud').classList.toggle('learn', !!L); for (const k of ['slash', 'dodge', 'guard', 'skill', 'tool']) $(k).hidden = false; } $('lesson').hidden = !on; if (!L) return;
-    for (const k of ['slash', 'dodge', 'guard', 'skill', 'tool']) $(k).hidden = !L.has.has(k); if (!on) return; const s = L.step1, [i, n] = L.line, c = L.count; $('lesson').classList.toggle('good', !!L.off);
+    for (const k of ['slash', 'dodge', 'guard', 'skill', 'tool']) $(k).hidden = !(G.demo || L).has.has(k); if (!on) return; const s = L.step1, [i, n] = L.line, c = L.count; $('lesson').classList.toggle('good', !!L.off);
     put('lessont', `<small>Lesson ${i} of ${n}</small><b>${L.off ? 'Well done' : s.name}</b><p>${L.text(touch)}</p>${s.of > 1 ? `<span>${Array.from({ length: s.of }, (_, j) => `<u class="${j < c ? 'on' : ''}"></u>`).join('')}</span>` : ''}`); $('lessonx').hidden = L.off || L.t < 20;
   },
   powers(g) { $('pows').innerHTML = g.boosts.map(k => `<span style="color:${BOOSTS[k].col}">${icon(k)}</span>`).join('') + Object.entries(g.p.L).map(([k, l]) => { const e = Object.entries(D.EVOS).find(([id, e]) => e.base === k && g.p.evo[id]); return `<span class="${e ? 'evo' : ''}" style="color:${TINT[e ? e[0] : k]}">${icon(k)}<u style="width:${l * 4.5}px"></u></span>`; }).join(''); },
@@ -107,7 +108,9 @@ const G = new Game($('gl'), $('ov'), ui, S.set, S.auto); G.auto.pace(beats.slice
 // the other samurai arrive while you are in the menu
 const rest = Promise.all(HEROES.map(h => fetchLook(lookOf(h), undefined, h)));
 function open(html) { modal = true; $('modal').hidden = false; $('modal').innerHTML = html; $('modal').scrollTop = 0; endStick(); }
-function shut() { modal = false; $('modal').classList.remove('ink', 'sheet'); pause.again = null; $('modal').hidden = true; $('modal').onclick = null; $('modal').innerHTML = ''; }
+// how much of the picture the open page leaves free
+function aside() { const e = $('modal').querySelector('.page'), on = e && $('modal').classList.contains('sheet') && G.mode === 'run', side = on && $('modal').classList.contains('side'); G.cover = !on ? [0, 0] : side ? [(S.set.hand === 'left' ? 1 : -1) * e.offsetWidth / 2, 0] : [0, e.offsetHeight * .46]; G.peek = 1.4; return on ? [e.offsetWidth, e.offsetHeight] : [0, 0]; }
+function shut() { modal = false; G.cover = [0, 0]; $('modal').classList.remove('ink', 'sheet', 'side', 'flip'); pause.again = null; $('modal').hidden = true; $('modal').onclick = null; $('modal').innerHTML = ''; }
 let toastT; const toast = t => { $('toast').textContent = t; $('toast').className = G.mode === 'run' && G.fight ? 'on run' : 'on'; clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2200); };
 function tale(lines, then) { $('modal').classList.add('ink'); open(`<div class="tale">${lines.map((l, i) => `<p style="--i:${i}">${l}</p>`).join('')}</div><button id="skip">Continue</button>`); $('modal').onclick = e => { if (e.target.id === 'skip') { sfx('ui'); shut(); then(); } }; }
 
@@ -193,7 +196,7 @@ function slid(e) {
 for (const id of ['panel', 'modal']) for (const t of ['input', 'change']) $(id).addEventListener(t, slid);
 const buzz = p => { try { if (S.set.buzz) navigator.vibrate?.(p); } catch {} };
 // the picture has a new shape: the phone was turned, or the player wants it another way
-function turned(sure) { if (hold(S.set.hold, phone) || sure) { G.fov = 0; G.resize(); fit(); layout(); } }
+function turned(sure) { if (hold(S.set.hold, phone) || sure) { G.fov = 0; G.resize(); fit(); layout(); if (modal && G.demo) pages?.(); } }
 // where the thumbs find their buttons
 function layout() { const a = $('acts'), o = S.set; a.className = (o.hand === 'left' ? 'left ' : '') + (G.fight ? 'hand' : ''); a.style.setProperty('--k', o.size); if (o.stick === 'fixed' && G.mode === 'run') restStick(); else if (!stick) $('stick').hidden = true; }
 /* ---------- unlocking: coins, real money or ads ---------- */
@@ -314,21 +317,27 @@ const ASK = {
 const PICT = { tall: 'M7 1h10a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm0 3v15h10V4z', wide: 'M1 7v10a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H3a2 2 0 0 0-2 2zm3 0h15v10H4z', turn: 'M12 3a9 9 0 0 1 8.900 7.700L23 10l-3 5-4-4 2.300-.200A6.500 6.500 0 0 0 6.500 8.500L4.600 6.700A9 9 0 0 1 12 3zM1 14l3-5 4 4-2.300.200a6.500 6.500 0 0 0 11.800 2.300l1.900 1.800A9 9 0 0 1 3.100 13.300z', high: 'M12 1l5 5h-3.500v6h-3V6H7zM2 15l10-3 10 3-10 7z', close: 'M12 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 23c0-7 2-11 6-11s6 4 6 11zM1 1h5v2H3v3H1zM18 1h5v5h-2V3h-3z', top: 'M2 2h20v20H2zm2 2v16h16V4zM12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z' };
 const drawing = k => PICT[k] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${PICT[k]}"/></svg>` : icon(k);
 // one page for each question. A choice is put to use at once, so you see it before you go on
+let pages = null; // puts the open page in its place again after the phone was turned
 function ask(list, then) {
   const L = list.filter(k => phone || !['hold', 'hand'].includes(k)); let i = 0, own = () => Object.keys(WAYS).find(k => WAYS[k][3] === S.set.strike && WAYS[k][4] === S.set.skills) || '';
-  if (G.lesson) ui.teach(G); const page1 = () => {
-    if (i >= L.length) { shut(); return then(); } const k = L[i], [q, of] = ASK[k], now = k === 'style' ? own() : S.set[k]; $('modal').classList.toggle('sheet', G.mode === 'run'); open(`<div class="page ask"><h2>${q}</h2>${of().map(([v, n, t, p]) => `<button class="row" data-v="${v}" aria-pressed="${v === now}">${drawing(p)}<span><b>${n}</b><small>${t}</small></span></button>`).join('')}<button class="go" id="on" ${now ? '' : 'disabled'}>Go on</button><p>You can change this at any time in the settings</p></div>`);
+  const live = G.mode === 'run'; let demo = null;
+  // the buttons and the stick stand in the part of the picture that stays free
+  const stage = () => { const m = $('modal').classList, wide = pane.W > pane.H, left = S.set.hand === 'left'; m.toggle('sheet', live); m.toggle('side', live && wide); m.toggle('flip', live && wide && left); if (!live) return; const [, h] = aside(), a = $('acts').style, up = wide ? 0 : h, room = pane.H - up; $('hud').classList.add('show'); a.setProperty('--k', Math.min(S.set.size, room / 300, 1.1)); a.setProperty('--up', up + 'px'); const s = $('stick'); s.hidden = !phone || !['hold', 'hand', 'style'].includes(L[i]); s.className = ''; const w = wide ? $('modal').firstElementChild.offsetWidth : 0; put2(left ? pane.W - w - 76 : w + 76, room - 84); };
+  const page1 = () => {
+    if (i >= L.length) { demo?.stop(); $('hud').classList.remove('show'); $('acts').style.removeProperty('--up'); shut(); layout(); return then(); } const k = L[i], [q, of] = ASK[k], now = k === 'style' ? own() : S.set[k]; open(`<div class="page ask"><h2>${q}</h2>${of().map(([v, n, t, p]) => `<button class="row" data-v="${v}" aria-pressed="${v === now}">${drawing(p)}<span><b>${n}</b><small>${t}</small></span></button>`).join('')}<button class="go" id="on" ${now ? '' : 'disabled'}>Go on</button><p>You can change this at any time in the settings</p></div>`);
+    if (live) { if (demo?.kind !== k) { demo?.stop(); demo = new Demo(G, k, phone); } else demo.fresh(); ui.teach(G); } stage(); pages = stage;
     $('modal').onclick = e => { const b = e.target.closest('button'); if (!b) return; sfx('ui'); if (b.id === 'on') { i++; return page1(); } if (!b.dataset.v) return; if (k === 'style') { [, , , S.set.strike, S.set.skills] = WAYS[b.dataset.v]; took('strike'); } else { S.set[k] = b.dataset.v; took(k); } page1(); };
   }; page1();
 }
 function welcome() {
   open(`<div class="box ask"><h2>Welcome, samurai</h2><p>Learn to fight in three minutes and choose how you want to play.</p><div class="row">${icon('box')}<span><b>Reward for finishing</b><small>1,500 coins, a silver chest, Dragon Tea and a Second Life</small></span></div><button class="go" id="on">Start the lesson</button><button id="no">I know how to play</button></div>`);
-  $('modal').onclick = e => { const id = e.target.closest('button')?.id; if (!id) return; sfx('ui'); S.asked = 1; save(); shut(); if (id === 'on') learn(); else ask(['hold', 'hand', 'view', 'style'], () => { save(); render(); }); };
+  $('modal').onclick = e => { const id = e.target.closest('button')?.id; if (!id) return; sfx('ui'); S.asked = 1; save(); shut(); if (id === 'on') learn(); else learn([{ ask: ['hold', 'hand', 'view', 'style'] }]); };
 }
-async function learn() {
+// steps: only these pages, for whoever knows how to fight already
+async function learn(steps) {
   S.asked = 1; save(); if (!ready(0)) { toast('Loading the lesson'); try { await pack(0); } catch { return toast('Could not load the lesson. Check your connection'); } } if (!canWear(lookOf(HEROES.find(h => h.id === S.hero)), HEROES.find(h => h.id === S.hero))) { try { await rest; } catch {} }
   const h = HEROES.find(h => h.id === S.hero), m = S.mods[S.sword] || {}; $('home').hidden = true; $('hud').hidden = false; G.start({ lesson: 1, stage: 0, diff: 0, hero: h, look: lookOf(h), sword: sword(S.sword), lv: upOf(S.sword), edge: m.edge, grip: m.grip, charm: S.charm, tool: S.tool, level: S.lv, own: S.mine }); layout();
-  new Lesson(G, { ask, over: learned });
+  new Lesson(G, { ask, over: steps ? () => { save(); home(); } : learned }, steps);
 }
 function learned() {
   const F = G.fight, first = !S.taught; for (const [k, n] of Object.entries({ ...F.did, light: 1 })) S.knows[k] = Math.min(99, (S.knows[k] || 0) + n); S.knows.slash = Math.max(1, S.knows.slash || 0); S.used[S.hero] = (S.used[S.hero] || 0) + 1;
@@ -341,7 +350,7 @@ function pause() {
   if (modal || G.mode !== 'run' || G.state !== 'play') return; if (G.aiming) G.aiming = null; const p = G.p;
   const main = () => { $('modal').classList.remove('sheet'); pause.again = null; open(`<div class="box"><h2 style="font-size:48px;text-align:center">Paused</h2><button class="go" id="res">Continue</button><div class="two"><button id="opts">${icon('gear')}Settings</button><button id="snd">Sound ${S.sound ? 'on' : 'off'}</button></div>${Object.entries(p.L).map(([k, l]) => `<div class="row"><i style="color:${TINT[k]}">${icon(k)}</i><span><b>${POWERS[k].name}, level ${l}</b><small>${POWERS[k].text(l)}</small></span></div>`).join('')}<button id="quit">${G.lesson ? 'Leave the lesson' : 'Give up this run'}</button></div>`); $('modal').onclick = e => { const i = e.target.closest('button')?.id; if (i === 'res') shut(); if (i === 'opts') { sfx('ui'); $('modal').scrollTop = 0; opts(); } if (i === 'snd') { S.sound = !S.sound; setSound(S.sound); save(); $('snd').textContent = 'Sound ' + (S.sound ? 'on' : 'off'); } if (i === 'quit') { shut(); if (G.lesson) return home(); G.state = 'dead'; G.deadT = 1.4; } }; };
   // the fight stays in sight above the settings, so you see at once what a choice does
-  const opts = () => { const y = $('modal').firstElementChild?.scrollTop || 0; $('modal').classList.add('sheet'); pause.again = opts; open(`<div class="page">${settings('<div class="acts2"><button id="back">Back</button><button class="cream" id="res">Continue</button></div>')}</div>`); $('modal').firstElementChild.scrollTop = y; $('modal').onclick = e => { const b = e.target.closest('button'); if (!b) return; sfx('ui'); if (pressed(b.dataset)) return opts(); if (b.id === 'back') main(); if (b.id === 'res') shut(); }; }; main();
+  const opts = () => { const y = $('modal').firstElementChild?.scrollTop || 0; $('modal').classList.add('sheet'); pause.again = opts; open(`<div class="page">${settings('<div class="acts2"><button id="back">Back</button><button class="cream" id="res">Continue</button></div>')}</div>`); $('modal').firstElementChild.scrollTop = y; aside(); $('modal').onclick = e => { const b = e.target.closest('button'); if (!b) return; sfx('ui'); if (pressed(b.dataset)) return opts(); if (b.id === 'back') main(); if (b.id === 'res') shut(); }; }; main();
 }
 $('pause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18h-5z" fill="currentColor"/></svg>'; $('pause').onclick = pause;
 
@@ -386,7 +395,7 @@ setSound(S.sound); setVolume(S.set.music, S.set.fx); G.tune();
 let t0 = 0;
 function loop(t) {
   requestAnimationFrame(loop); if (window.__stop) { t0 = t; return; } const beat = G.auto.beat, want = S.set.fps ? 1 / S.set.fps : 0, n = Math.max(1, Math.floor(want / beat + .25)), gap = (t - t0) / 1000; if (n > 1 && gap < (n - .4) * beat) return; // on a faster screen, waits for its turn
-  t0 = t; if (spaceAim && G.aiming) { if (mouse && performance.now() - mouse.t < 4000) { const [x, y] = G.px(G.p.x, 1, G.p.z); G.aiming.dir = Math.atan2(mouse.x - x, mouse.y - y) + G.yaw; } else if (I.x || I.z) G.aiming.dir = Math.atan2(I.x, I.z) + G.yaw; } G.frame(Math.min(gap, .1), modal && G.mode === 'run', gap);
+  t0 = t; if (spaceAim && G.aiming) { if (mouse && performance.now() - mouse.t < 4000) { const [x, y] = G.px(G.p.x, 1, G.p.z); G.aiming.dir = Math.atan2(mouse.x - x, mouse.y - y) + G.yaw; } else if (I.x || I.z) G.aiming.dir = Math.atan2(I.x, I.z) + G.yaw; } G.frame(Math.min(gap, .1), modal && G.mode === 'run' && !G.demo, gap);
 }
 window.__g = { G, S, ui, D, home, fight, pick, pause, rest, travel: i => pack(i) };
 document.fonts.load('800 30px Mincho').catch(() => {}).then(() => requestAnimationFrame(() => { home(); if (!S.runs && !S.asked) welcome(); requestAnimationFrame(t => { t0 = t; loop(t); $('load').className = 'off'; }); }));

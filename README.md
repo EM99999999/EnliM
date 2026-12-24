@@ -13,6 +13,7 @@ Play locally: `npm start`, then open http://localhost:8080. There is no build st
 | `www/js/fight.js` | Fighting by hand: combos, dodge, block, parry, finishing moves, and the hints for them |
 | `www/js/quests.js` | Goals on a map: fires to light, friends to free, a duel, crates to break and fire bowls to throw |
 | `www/js/lesson.js` | The lesson for new players, step by step |
+| `www/js/demo.js` | Shows each choice live behind the page while a new player picks: camera, buttons, by hand or by itself |
 | `www/js/screen.js` | Upright or sideways: turns the whole game when the phone will not |
 | `www/js/camera.js` | The three camera views, and the close camera for bosses and duels |
 | `www/js/quality.js` | How sharp and rich the picture is: presets, and Auto, which finds out what a phone can hold |
