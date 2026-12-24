@@ -26,7 +26,7 @@ class Shape {
   }
   // cloth: hangs from the bar, free at the other three sides
   cloth([X, Y, w, h], x, y, cw, ch, nx = 5, ny = 12) { const o = this.P.length / 3; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) this.at(x + i / nx * cw, y - j / ny * ch, 0, [0, 0, 1], X + 1 + i / nx * (w - 2), Y + 1 + j / ny * (h - 2)); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = o + j * (nx + 1) + i, b = a + nx + 1; this.I.push(a, b, a + 1, a + 1, b, b + 1); } }
-  save(name) { const ix = new T.BufferAttribute(new Uint16Array(this.I), 1); MODELS[name] = { at: { position: new T.Float32BufferAttribute(this.P, 3), normal: new T.Float32BufferAttribute(this.N, 3), uv: new T.Float32BufferAttribute(this.U, 2) }, hi: ix, lo: ix, c: PAINT.yard, leafy: true }; }
+  save(name, c = PAINT.yard, leafy = true) { const ix = new T.BufferAttribute(new Uint16Array(this.I), 1); MODELS[name] = { at: { position: new T.Float32BufferAttribute(this.P, 3), normal: new T.Float32BufferAttribute(this.N, 3), uv: new T.Float32BufferAttribute(this.U, 2) }, hi: ix, lo: ix, c, leafy }; }
 }
 export function yard() {
   if (MODELS.crate) return; let g;
@@ -34,9 +34,29 @@ export function yard() {
   const L = [624, 2, 196, 406]; g = new Shape(); g.turn(L, 100, .0026, [[8, 0], [16, 16], [34, 30], [52, 33], [64, 36], [66, 52], [80, 60], [92, 54], [96, 78], [112, 88], [140, 93], [200, 95], [270, 95], [320, 93], [346, 86], [366, 72], [376, 56], [378, 46], [398, 45], [402, 0]]); g.save('lampion');
   const C = [824, 2, 236, 406]; g = new Shape(); g.band(C, 119, .0038, 4, 14, 6, 12); g.band(C, 119, .0038, 14, 48, 12, 103, true); g.band(C, 119, .0038, 48, 58, 103, 96, true); g.band(C, 119, .0038, 58, 118, 74, 70); g.band(C, 119, .0038, 118, 134, 86, 84, true); g.band(C, 119, .0038, 134, 288, 70, 70); g.band(C, 119, .0038, 288, 314, 88, 84, true); g.band(C, 119, .0038, 314, 402, 72, 98); g.save('cabin');
   const K = [1066, 2, 240, 240]; g = new Shape(); g.band(K, 120, .004, 1, 239, 117, 117); const r = 117 * .004, y = 239 * .004; g.quad([[-r, y, r, K[0] + 4, K[1] + 236], [r, y, r, K[0] + 236, K[1] + 236], [r, y, -r, K[0] + 236, K[1] + 4], [-r, y, -r, K[0] + 4, K[1] + 4]], [0, 1, 0]); g.save('crate');
+  // a post to tie somebody to, a splinter of wood, and a straw barrel of rice wine
+  g = new Shape(); g.pole([0, 0, 0], [0, 1.72, 0], .1, .085, 9); g.pole([-.34, 1.42, -.02], [.34, 1.38, -.02], .05, .045); g.save('stake');
+  g = new Shape(); g.pole([-.26, 0, 0], [.26, 0, .01], .034, .026, 4); g.save('plank');
+  barrel();
+}
+// wrapped in straw and tied with rope, with a crest brushed on the front
+function barrel() {
+  const cv = document.createElement('canvas'); cv.width = 768; cv.height = 512; const c = cv.getContext('2d'), rn = i => Math.abs(Math.sin(i * 91.7) * 43758.5) % 1, H1 = 384;
+  c.fillStyle = '#8d7343'; c.fillRect(0, 0, 768, 512); for (let i = 0; i < 2600; i++) { const x = rn(i) * 768, y = rn(i + 5e3) * H1, L = 20 + rn(i + 9e3) * 46, q = rn(i + 2e4); c.strokeStyle = q < .4 ? 'rgba(52,36,15,.42)' : q < .75 ? 'rgba(196,166,106,.30)' : 'rgba(104,80,42,.5)'; c.lineWidth = 1 + q * 1.4; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (rn(i + 7) - .5) * 5, y + L); c.stroke(); }
+  for (let y = 30; y < H1; y += 27) { c.fillStyle = 'rgba(52,36,16,.32)'; c.fillRect(0, y, 768, 3); }
+  // the crest, twice around: a red disc with a white fox eye, and strokes of ink beside it
+  for (const X of [192, 576]) { c.fillStyle = '#8f1c18'; c.beginPath(); c.arc(X, 196, 82, 0, 7); c.fill(); c.strokeStyle = '#1b1310'; c.lineWidth = 9; c.beginPath(); c.arc(X, 196, 92, .3, 5.9); c.stroke(); c.fillStyle = '#e6dcc4'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(X + 10 * s, 214); c.quadraticCurveTo(X + 26 * s, 172, X + 58 * s, 164); c.quadraticCurveTo(X + 52 * s, 200, X + 10 * s, 214); c.fill(); c.beginPath(); c.moveTo(X + 22 * s, 150); c.lineTo(X + 44 * s, 128); c.lineTo(X + 38 * s, 154); c.fill(); } c.beginPath(); c.moveTo(X - 7, 232); c.lineTo(X + 7, 232); c.lineTo(X, 246); c.fill(); for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(169,143,94,${rn(i + X) * .7})`; c.fillRect(X - 95 + rn(i * 3 + X) * 190, 100 + rn(i * 7 + X) * 190, 1.6, 4 + rn(i) * 12); } }
+  const rope = (y, h) => { c.fillStyle = '#6d5530'; c.fillRect(0, y, 768, h); for (let x = -h; x < 780; x += h * .55) { c.strokeStyle = '#c4a870'; c.lineWidth = h * .24; c.beginPath(); c.moveTo(x, y + h - 1); c.quadraticCurveTo(x + h * .35, y + h * .5, x + h * .62, y + 1); c.stroke(); } c.fillStyle = 'rgba(30,20,8,.55)'; c.fillRect(0, y - 2, 768, 3); c.fillRect(0, y + h - 1, 768, 4); }; rope(2, 20); rope(64, 14); rope(306, 14); rope(360, 22);
+  // the lid
+  c.fillStyle = '#7d6440'; c.fillRect(0, H1 + 4, 128, 124); for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#8a7048' : '#6f5836'; c.fillRect(i * 21.5, H1 + 4, 20, 124); c.fillStyle = '#2a1d0e'; c.fillRect(i * 21.5 + 19.5, H1 + 4, 2, 124); }
+  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 4;
+  const g = new Shape(), N = 20, R = [[0, .40], [.04, .425], [.3, .45], [.62, .45], [.88, .425], [.92, .40]]; R.forEach(([y, r], i) => { const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)], up = -(b[1] - a[1]) / (b[0] - a[0]), k = Math.hypot(1, up); for (let j = 0; j <= N; j++) { const w = j / N * 6.2832; g.P.push(Math.sin(w) * r, y, Math.cos(w) * r); g.N.push(Math.sin(w) / k, up / k, Math.cos(w) / k); g.U.push(j / N, 1 - (1 - y / .92) * .75); } });
+  for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j, b = a + N + 1; g.I.push(a, a + 1, b, b, a + 1, b + 1); }
+  const o = g.P.length / 3; g.P.push(0, .895, 0); g.N.push(0, 1, 0); g.U.push(.083, .12); for (let j = 0; j <= N; j++) { const w = j / N * 6.2832; g.P.push(Math.sin(w) * .4, .9, Math.cos(w) * .4); g.N.push(0, 1, 0); g.U.push(.083 + Math.sin(w) * .078, .12 + Math.cos(w) * .11); if (j < N) g.I.push(o, o + 1 + j, o + 2 + j); }
+  g.save('barrel', t, false);
 }
 // how each one is drawn: see skinOf
 const wave = { gait: [.17, 0, 0, 5], tone: [0, 1, 1, 1] };
-export const YARD = { banner1: ['banner1', wave], banner2: ['banner2', { ...wave, tone: [0, 1, .82, 1] }], banner3: ['banner3', { ...wave, tone: [0, 1.05, 1.25, 1] }], lampion: ['lampion', { glow: [1.5, .62, .16, .05], tone: [0, 1, .95, .6] }], cabin: ['cabin', { glow: [2.1, .95, .25, .22], tone: [0, 1, 1.15, .4] }], crate: ['crate', { tone: [0, 1, 1.15, 1] }] };
+export const YARD = { banner1: ['banner1', wave], banner2: ['banner2', { ...wave, tone: [0, 1, .82, 1] }], banner3: ['banner3', { ...wave, tone: [0, 1.05, 1.25, 1] }], lampion: ['lampion', { glow: [1.5, .62, .16, .05], tone: [0, 1, .95, .6] }], cabin: ['cabin', { glow: [2.1, .95, .25, .22], tone: [0, 1, 1.15, .4] }], crate: ['crate', { tone: [0, 1, 1.15, 1] }], stake: ['stake', { tone: [0, .8, .8, 1] }], plank: ['plank', { tone: [0, .9, 1.1, 1] }], barrel: ['barrel', { tone: [0, .95, 1, 1], rough: 1 }] };
 // the camp behind the samurai in the menu: [thing, x, z, size, turn]
 export const CAMP = [['banner1', -2.45, -2.7, .74, .12], ['banner3', 1.2, -3, .74, -.1], ['banner2', -4.3, -3.6, .86, .16], ['lampion', -1.72, -1.35, .8, .3], ['cabin', 1.95, -1.5, .78, -.3], ['crate', -3.05, -1.5, .8, .35], ['lampion', -3.05, -1.5, .55, -.15, .765], ['banner1', 3.3, -3.8, .86, -.2], ['crate', 3.1, -1.9, .8, -.4]];

@@ -5,7 +5,7 @@ export const BASE = {
   gfx: 'auto', res: 1, aa: 2, fps: 60, sun: 2, grass: 2, glow: 2, sparks: 2, air: 1, light: 1, colour: 1, meter: 0,
   view: 'high', far: 1, close: 1, shake: 1, slow: 1,
   strike: 'me', hand: 'right', size: 1, stick: 'free', flick: 1, buzz: 1,
-  nums: 2, tips: 1, cards: 'me', arrows: 1,
+  nums: 2, tips: 1, cards: 'me', arrows: 1, goals: 1,
   music: .8, fx: .8,
 };
 const pc = v => Math.round(v * 100) + '%', yes = [[1, 'On'], [0, 'Off']];
@@ -44,6 +44,7 @@ export const OPTS = {
   hud: [
     { k: 'nums', name: 'Damage numbers', of: [[0, 'Off'], [1, 'Big hits'], [2, 'All']] },
     { k: 'arrows', name: 'Arrows to what is off screen', of: yes },
+    { k: 'goals', name: 'Goals and the way to them', of: yes, text: () => 'In the Fox Garden for now, the other maps follow' },
     { k: 'tips', name: 'Tips', of: yes },
     { k: 'cards', name: 'New powers at level up', of: [['me', 'I choose'], ['auto', 'Choose for me']] },
   ],

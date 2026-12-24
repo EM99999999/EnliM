@@ -76,7 +76,7 @@ export class Fight {
   cut(auto) {
     const g = this.g, p = g.p; if (this.gap <= 0) this.i = 0; const m = this.set[this.i % this.set.length], R = g.reach(), e = this.aim(R + (auto ? .3 : m[7])); if (auto && !e) return false;
     if (this.beat && !auto) { this.flow = Math.min(5, this.flow + 1); this.flowT = 2.6; if (this.flow > 1) sfx('beat', this.flow); } this.beat = 0;
-    const [sx, sz] = g.stick(), s = Math.hypot(sx, sz), a = e ? Math.atan2(e.x - p.x, e.z - p.z) : s > .15 ? Math.atan2(sx, sz) : p.f, far = e ? Math.hypot(e.x - p.x, e.z - p.z) - e.r : 0;
+    const [sx, sz] = g.stick(), s = Math.hypot(sx, sz), o = e || auto ? null : g.quests?.things.find(o => o.whole && Math.hypot(o.x - p.x, o.z - p.z) < R + .4 && (s < .15 || Math.abs(turn(Math.atan2(sx, sz), Math.atan2(o.x - p.x, o.z - p.z))) < .9)), a = e || o ? Math.atan2((e || o).x - p.x, (e || o).z - p.z) : s > .15 ? Math.atan2(sx, sz) : p.f, far = e ? Math.hypot(e.x - p.x, e.z - p.z) - e.r : 0;
     const go = e ? clamp(far - Math.min(R * .42, 1.5), 0, auto ? .7 : m[7]) : s > .15 ? .9 : .35, rate = g.quick(), T = m[3] / Math.min(1.6, rate);
     this.act = { k: 'cut', m, t: 0, T, a, go, went: 0, auto, power: Math.max(1, rate / 1.6), sharp: this.sharp > 0, n: ++this.n, e }; this.buf = 0; this.gap = T + .55; p.faceT = T; this.did.cut++; return true;
   }
@@ -171,7 +171,7 @@ export class Fight {
   /* ---------- drawn over the picture ---------- */
   overlay(c, real) {
     const g = this.g, p = g.p, S = Math.min(1.5, g.sizeAt(p.x, p.z) / 30); // how big things are on the screen just now
-    if (this.flow > 0 && !this.ending) { const [x, y] = g.px(p.x, 3.05, p.z); for (let i = 0; i < 5; i++) { const q = x + (i - 2) * 10, r = i < this.flow ? 3.6 : 2.6; c.beginPath(); c.moveTo(q, y + 13 - r); c.lineTo(q + r, y + 13); c.lineTo(q, y + 13 + r); c.lineTo(q - r, y + 13); c.closePath(); c.lineWidth = 2; c.strokeStyle = 'rgba(12,8,10,.7)'; c.stroke(); c.fillStyle = i < this.flow ? '#ffe2a0' : 'rgba(246,238,221,.3)'; c.fill(); } }
+    if (this.flow > 0 && !this.ending) { const [x, y] = g.px(p.x, g.barY, p.z); for (let i = 0; i < 5; i++) { const q = x + (i - 2) * 10, r = i < this.flow ? 3.6 : 2.6; c.beginPath(); c.moveTo(q, y + 13 - r); c.lineTo(q + r, y + 13); c.lineTo(q, y + 13 + r); c.lineTo(q - r, y + 13); c.closePath(); c.lineWidth = 2; c.strokeStyle = 'rgba(12,8,10,.7)'; c.stroke(); c.fillStyle = i < this.flow ? '#ffe2a0' : 'rgba(246,238,221,.3)'; c.fill(); } }
     for (const e of g.foes) { // a glint shows who strikes next
       if (!e.blow || !(e.tell > 0)) continue; const k = 1 - e.tell / e.tellD, [x, y, z] = g.px(e.x, (e.boss ? 3 : 1.5) * (e.size || 1) + .2, e.z); if (z > 1 || x < 0 || x > g.W || y < 0 || y > g.H) { this.edge(c, e, k); continue; } const r = (k < .25 ? k * 4 : 1 - (k - .25) * .5) * 17 * S * (e.tough ? 1.35 : 1), w = r * .13; c.save(); c.translate(x, y); c.rotate(k * 1.2); c.fillStyle = 'rgba(255,190,90,.9)'; for (const [q, u] of [[r * 1.12, w * 1.7], [r, w]]) { c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, d = i % 2 ? u : q; i ? c.lineTo(Math.cos(a) * d, Math.sin(a) * d) : c.moveTo(d, 0); } c.closePath(); c.fill(); c.fillStyle = '#fff'; } c.restore(); }
     for (const e of g.targets()) { if (e.dead || e.hp <= 0) continue;
@@ -184,11 +184,12 @@ export class Fight {
     c.beginPath(); c.moveTo(r * .55, 0); c.quadraticCurveTo(-r * .1, -r * .35, -r * .35, -r); c.quadraticCurveTo(r * .05, 0, -r * .35, r); c.quadraticCurveTo(-r * .1, r * .35, r * .55, 0); c.lineWidth = 4; c.strokeStyle = 'rgba(12,8,10,.7)'; c.stroke(); c.fillStyle = k > .55 ? '#ff5a48' : '#fff'; c.fill(); c.restore();
   }
   // what a new player should know right now
+  // a hint for somebody new: the words, and the button they are about
   tip(touch, knows) {
-    const g = this.g, D0 = this.did, k = (a, b) => touch ? a : b; if (this.ending) return ''; if (g.targets().some(e => e.open > 0 && (e.elite || e.boss || e.tough)) && (knows.end || 0) < 3) return k('Strike now to finish it', 'Strike now to finish it');
-    if (g.time < 4) return k('Drag on the left to move', 'Move with WASD'); if ((knows.cut || 0) + D0.cut < 9) return g.set.strike === 'auto' ? 'Your sword strikes by itself' : k('Tap the red button to strike', 'Click or press Space to strike');
-    if ((knows.dodge || 0) + D0.dodge < 3 && g.time > 14) return k('A white glint means a blow is coming. Tap the runner to dodge it', 'A white glint means a blow is coming. Press Shift to dodge it'); if ((knows.parry || 0) + D0.parry < 2 && g.time > 26) return k('Tap the shield just before a blow lands to throw it back', 'Press F or right click just before a blow lands to throw it back');
-    if (touch && g.eye.name === 'close' && !g.rival && g.time > 38 && (knows.turn || 0) + D0.turn < 1) return 'Drag a second finger to look around';
+    const g = this.g, D0 = this.did, k = (a, b) => touch ? a : b, I = n => D.icon(n); if (this.ending) return ''; if (g.targets().some(e => e.open > 0 && (e.elite || e.boss || e.tough)) && (knows.end || 0) < 3) return ['Strike now to finish it', 'slash'];
+    if (g.time < 4) return k(`Drag on the ${g.set.hand === 'left' ? 'right' : 'left'} to move`, 'Move with WASD'); if ((knows.cut || 0) + D0.cut < 9) return g.set.strike === 'auto' ? 'Your sword strikes by itself' : [k('Tap the red button to strike', 'Click or press Space to strike'), 'slash'];
+    if ((knows.dodge || 0) + D0.dodge < 3 && g.time > 14) return [k(`A white glint means a blow is coming. Tap ${I('dodge')} to dodge it`, 'A white glint means a blow is coming. Press Shift to dodge it'), 'dodge']; if ((knows.parry || 0) + D0.parry < 2 && g.time > 26) return [k(`Tap ${I('guard')} just before a blow lands to throw it back`, 'Press F or right click just before a blow lands to throw it back'), 'guard'];
+    if (touch && g.eye.name === 'close' && !g.eye.rival() && g.time > 38 && (knows.turn || 0) + D0.turn < 1) return 'Drag a second finger to look around';
     return g.p.focus >= D.HERO.focus && (knows.slash || 0) < 3 && g.foes.length > 5 ? k('Hold the red button, slide to aim, let go when the ring is white', 'Hold Space, aim with the mouse, let go when the ring is white') : '';
   }
 }

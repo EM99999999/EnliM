@@ -25,7 +25,7 @@ export class Eye {
       if (!C) { x = p.x; z = p.z; back = 5.6 + k; yaw = a + .5 + k * .6; up = 1.5 + k * .5; look = 1.5; v = 4; }
     } else if (name === 'close') {
       low = 1; const m = Math.hypot(p.vx, p.vz), busy = g.near(p.x, p.z, 9, 8).length > 6 ? 1 : 0; yaw = this.yaw; fov = tall ? 60 : 47; v = this.since < 1 ? 3.6 : 9; back = (tall ? 7 : 6) * far + busy * .9; up = (tall ? 3.9 : 3) * far + busy * .8; ahead = tall ? 4.4 : 4; look = tall ? 1.05 : 1.3;
-      if (foe) { const q = Math.hypot(foe.x - p.x, foe.z - p.z), a = Math.atan2(foe.x - p.x, foe.z - p.z) + Math.PI; if (q > .8 && !(this.held > 0)) yaw = this.yaw + turn(this.yaw, a); vy = this.since < 1 ? 3 : 2.6; const w = clamp((q - 3) / 9, 0, 1), T1 = foe.boss ? 1 : 0; back += w * 1.6 + T1 * .5; up += w * 1.1 + T1 * .3; ahead = clamp(q * .5, 1.6, 6); look = 1.15 + T1 * .35; }
+      if (foe) { const q = Math.hypot(foe.x - p.x, foe.z - p.z), side = foe.boss ? .8 : 1.25, a = Math.atan2(foe.x - p.x, foe.z - p.z) + Math.PI + clamp(side / Math.max(1, q), .08, .46); if (q > .8 && !(this.held > 0)) yaw = this.yaw + turn(this.yaw, a); x += Math.cos(this.yaw) * side * .42; z -= Math.sin(this.yaw) * side * .42; vy = this.since < 1 ? 3 : 2.6; const w = clamp((q - 3) / 9, 0, 1), T1 = foe.boss ? 1 : 0; back += w * 1.6 + T1 * .5; up += w * 1.1 + T1 * .3; ahead = clamp(q * .5, 1.6, 6); look = 1.15 + T1 * .35; }
       else if (!(this.held > 0)) { const F = g.fight, e = F?.act?.k === 'cut' && F.act.e; if (m > 1.2 && !e) yaw = this.yaw + Math.sin(turn(this.yaw, Math.atan2(p.vx, p.vz) + Math.PI)) * .55; else if (e) yaw = this.yaw + turn(this.yaw, Math.atan2(e.x - p.x, e.z - p.z) + Math.PI) * .3; vy = 2.2; }
       if (g.aiming) { up += 2.6; back += 1.6; ahead += 1.4; }
     } else {

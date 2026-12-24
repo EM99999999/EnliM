@@ -1,6 +1,6 @@
 // The enemies: what each one is made of, how it moves and what it does. Their numbers are in data.js.
 import * as T from 'three';
-import { Cast, Crowd, at, jointAt, withDetail, weapon, MODELS, PICS, G, mir, BONE as BONES } from './actors.js';
+import { Cast, Crowd, at, jointAt, withDetail, weapon, MODELS, PICS, G, loft, mir, BONE as BONES } from './actors.js';
 import { bladeOf, faceless } from './hero.js';
 import { sfx } from './audio.js';
 import { foxfire, eyes } from './spells.js';
@@ -39,6 +39,12 @@ export const LOOKS = {
   foxblade: { m: [{ cast: () => ronin([0, .55, .82, 1], '#ccd0dc', { tone: [0, 1.1, 1.1, 1] }, { tone: [0, .8, .82, 1] }, bladeOf(6), '#e9eef2') }], duel: 1, move: 'duel', max: 12 },
   threetail: { m: [['wfox', { ...trot, tone: [0, .08, 3.6, 1], tint: '#f3ece0', lit: 1.4, hi: true }], tail(2, [0, .70, -.36], .95, { tone: [0, .1, .95, 1], tint: '#efe6da', lit: .1 })], move: 'hop', max: 24, fan: .62 },
 };
+// people of your own clan: white robes and red hats, with a sword and while their hands are tied
+const clan = armed => [{ name: 'suit', map: PICS['suit2-c'], orm: PICS['suit2-m'], keep: true, tone: [0, .1, 4.4, 1], tint: '#f4eadd' }, { name: 'robe', tone: [0, .08, 7.6, 1], tint: '#f6eee2', cut: true }, { name: 'head' }, { name: 'kasa', tone: [0, .92, .95, 1], tint: '#e2301f' }, ...(armed ? [{ name: 'blades', geo: bladeOf(2), tone: [0, 1, 1.1, 1], edge: '#e9eef2', lit: 0 }] : [])];
+// the one who waits in the stone ring: black clothes, a red mask, and a white mane that falls down his back
+const mane = () => { const L = [], lock = (w, out, low, r, lift, col) => { const s = Math.sin(w), c = -Math.cos(w), p = (d, y) => [s * d, y, c * d * 1.05 - .005], j = Math.random() * .03; L.push([loft([[p(.03, 1.875 + lift * .5), r * .5, r * .5, 'head'], [p(.075, 1.9 + lift), r, r, 'head'], [p(out * .8 + j, 1.815 + lift * .6), r * 1.15, r, 'head'], [p(out + j, 1.68), r * 1.1, r * .8, 'head'], [p(out * 1.06 + j, 1.54), r, r * .7, 'head', 'chest', .45], [p(out + .02, (1.54 + low) / 2), r * .8, r * .6, 'head', 'chest', .8], [p(out + .035 + j, low), r * .12, r * .1, 'chest']], { seg: 6 }), col, [.5, 0, 0], 'head']); };
+  for (let i = 0; i < 17; i++) { const w = (i / 16 - .5) * 3.9, b = Math.cos(w * .62); lock(w, .155, 1.44 - .36 * b + Math.random() * .1, .034, .0, i % 3 ? '#efe9de' : '#d4cabb'); } for (let i = 0; i < 11; i++) { const w = (i / 10 - .5) * 3.3; lock(w, .19, 1.52 - .26 * Math.cos(w * .6) + Math.random() * .12, .028, .035, i % 2 ? '#fbf7ee' : '#e4dccf'); } return L; };
+Object.assign(LOOKS, { clan: { m: [{ cast: () => clan(true) }], duel: 1, move: 'duel', max: 4 }, tied: { m: [{ cast: () => clan(false) }], move: 'duel', max: 4 }, rival: { m: [{ cast: () => ronin([0, .5, 1.25, 1], '#b4a6ac', { tone: [0, .9, .8, 1], tint: '#ff2a1a' }, null, bladeOf(5, { size: 1.32 }), '#ffd08a'), hold: mane }], duel: 1, move: 'duel', max: 2 } });
 /* ---------- spiders ---------- */
 const legs = (x, k = 9) => ({ gait: [x, 0, k, 2] }), HOT = '#ff2a14', EYE = [.4, 0, 5], BONE = [.42, 0, .06];
 // the queen's head: a dark horned mask with burning eyes, and the orb she carries
@@ -204,7 +210,7 @@ export class Kind {
   // somebody with a sword, who moves like you do
   duel(g, e, s, gone, x, y, z) {
     const t = e.tell > 0 ? 1 - e.tell / e.tellD : 0, M = MOVES[(e.step1 || 0) % MOVES.length], go = Math.min(1, e.pace || 0), run = at('sprint', e.ph * .13), stand = at('guard', g.time / 2.6 + e.ph0); let a = go > .5 ? run : stand, b = stand, up = 0, low = 0;
-    if (e.open > 0) { b = at('flinch', .42 + .1 * Math.sin(g.time * 5)); up = low = 1; } else if (e.stun > 0 || e.hitT > 0) { b = at('flinch', .5 - Math.min(.45, e.hitT || .2)); up = low = 1; } else if (e.wardT > 0) { b = at('ward', g.time); up = 1; low = 1 - go; } else if (t) { b = at(M[0], M[1] * Math.min(1, t * 1.5) ** .7); up = Math.min(1, t * 6); low = up; } else if (e.sw > 0) { b = at(M[0], M[1] + (1 - M[1]) * (1 - e.sw / .42) ** .8); up = low = Math.min(1, e.sw * 9); } else { a = stand; b = run; up = low = go; }
+    if (e.greet > 0) { a = b = at('greet', Math.min(.999, 1 - e.greet / 1.75)); up = low = 1; } else if (e.leap) { b = at('draw', Math.min(.99, .1 + e.leap.k * .8)); up = low = 1; } else if (e.open > 0) { b = at('flinch', .42 + .1 * Math.sin(g.time * 5)); up = low = 1; } else if (e.rest > .12) { b = at('brace', .3 + .12 * Math.sin(g.time * 7)); up = low = Math.min(1, e.rest * 4); } else if (t && e.iai) { b = at('iai', g.time / 1.2); up = low = Math.min(1, t * 7); } else if (e.stun > 0 || e.hitT > 0) { b = at('flinch', .5 - Math.min(.45, e.hitT || .2)); up = low = 1; } else if (e.wardT > 0) { b = at('ward', g.time); up = 1; low = 1 - go; } else if (t) { b = at(M[0], M[1] * Math.min(1, t * 1.5) ** .7); up = Math.min(1, t * 6); low = up; } else if (e.sw > 0) { b = at(M[0], M[1] + (1 - M[1]) * (1 - e.sw / .42) ** .8); up = low = Math.min(1, e.sw * 9); } else { a = stand; b = run; up = low = go; }
     this.put(g, x, y, z, e.f, s, 0, Math.max(g.fight?.ending ? 0 : Math.min(.03, e.fl * .03), t > .55 ? .04 : 0), 0, gone, 0, 0, a, b, up, low);
   }
   // thrown through the air or knocked over, then it lies still for a while
@@ -241,6 +247,14 @@ export const HABITS = {
     if (q < far + .7 && e.cd <= 0 && (e.tough || turn(g, 'biteAt', g.gap()))) { e.step1 = Math.random() * (e.tough ? 4 : 3) | 0; e.more = d.row ? 1 + (Math.random() * d.row | 0) : 0; tell(e, (e.step1 === 3 ? .8 : .62) / Math.min(1.25, g.df.spd), .42); e.blow = 1; return 0; }
     const go = q > far + .3 ? 1 : q < far - .7 ? -.6 : 0; if (q < far + 2) { e.turn = 1.2 * e.side; if (Math.random() < .004) e.side = -e.side; } e.pace = go > 0 ? (q > 6 ? 1 : .45) : .25; return go || .3;
   },
+  // the one in the stone ring: he keeps his distance, answers every blow he catches, strikes in rows, and now and then crosses the whole ring in one stroke
+  rival: (g, e, q) => {
+    e.step1 ??= 0; e.pace = 0; const F = g.fight, hot = e.two2 ? 1 : 0, rate = Math.min(1.35, g.df.spd) * (1 + hot * .16); if (e.greet > 0 || F.ending) return 0; if (e.rest > 0) return q < 2 ? -.35 : 0;
+    if (e.more > 0 && e.cd <= 0) { e.more--; e.step1 = e.more ? e.step1 + 1 : Math.random() < .5 ? 3 : 2; tell(e, (e.step1 % 4 === 3 ? .6 : .36) / rate, .42); e.blow = 1; return 0; } if (e.sw > 0) return 0;
+    if (e.dashT <= 0 && e.cd <= 0 && q > 3 && q < 9) { e.iai = 1; e.dashT = rnd(6, 9) - hot * 2; tell(e, .95 / rate, 2); e.aim = e.f; g.zone({ x: e.x, z: e.z, ang: e.f, len: q + 3.4, w: 1.5, dl: .95 / rate, own: e, d: 0, mute: 1, col: g.stage.look.warn }); sfx('aim'); return 0; }
+    if (q < 3.5 && e.cd <= 0) { e.step1 = Math.random() * 3 | 0; e.more = 1 + (Math.random() * (2 + hot) | 0); tell(e, .56 / rate, .42); e.blow = 1; return 0; }
+    const far = 2.9; if (Math.random() < .006) e.side = -e.side; e.turn = 1.25 * e.side; const go = e.cd > .5 ? (q > far + 1.4 ? .8 : q < far ? -.7 : .32) : 1; if (go === 1) e.turn = .25 * e.side; e.pace = go === 1 && q > 5 ? 1 : .3; return go;
+  },
   run: () => 1,
   weave: (g, e) => { e.turn = Math.sin(g.time * 3 + e.ph0) * .75; return 1; },
   bat: (g, e) => { e.turn = Math.sin(g.time * 4.6 + e.ph0) * 1.15 + Math.sin(g.time * 1.7 + e.ph0 * 3) * .5; return .8 + .5 * Math.sin(g.time * 2.3 + e.ph0); },
@@ -255,15 +269,16 @@ export const HABITS = {
 };
 // one enemy, one slice of time. Returns true when it is gone
 export function think(g, e, dt) {
-  const p = g.p, d = D.FOES[e.k], dx = p.x - e.x, dz = p.z - e.z, q = Math.hypot(dx, dz) || 1, habit = Array.isArray(d.do) ? d.do[e.turnN % d.do.length] : d.do; let v = e.spd; if (e.slowT > 0) { e.slowT -= dt; v *= 1 - e.slow; } else e.slow = 0;
+  if (e.post0 && g.quests.guards(e, Math.hypot(g.p.x - e.x, g.p.z - e.z))) return false; const p = g.p, d = D.FOES[e.k], dx = p.x - e.x, dz = p.z - e.z, q = Math.hypot(dx, dz) || 1, habit = Array.isArray(d.do) ? d.do[e.turnN % d.do.length] : d.do; let v = e.spd; if (e.slowT > 0) { e.slowT -= dt; v *= 1 - e.slow; } else e.slow = 0;
   if (e.life !== undefined && (e.life -= dt) <= 0) { if (d.into) { hatch(g, e, d); return true; } }
   if (e.leap) { // in the air
     const j = e.leap; j.t += dt; j.k = Math.min(1, j.t / j.T); const m = j.v * dt; e.x += Math.sin(j.a) * m; e.z += Math.cos(j.a) * m; e.f = j.a; if (j.flat) j.dive = Math.sin(Math.min(1, j.k * 1.15) * Math.PI); else e.y = Math.sin(j.k * Math.PI) * j.y; if (!j.hit && Math.hypot(p.x - e.x, p.z - e.z) < e.r + .75) { j.hit = 1; g.hurt(e.dmg * .75, e); if (d.chill) g.chill(d.chill); if (g.state !== 'play') return false; } if (j.k >= 1) { e.leap = null; e.y = 0; e.cd = Math.max(e.cd, 1); g.fx.dust(e.x, e.z, .8, 1); } return false;
   }
-  if (!(e.tell > 0 && e.aim !== undefined) && !(habit === 'blade' && e.sw > .2)) e.f = Math.atan2(dx, dz); if (e.wardT > 0) e.wardT -= dt;
+  const sword = habit === 'blade' || habit === 'rival'; if (!(e.tell > 0 && e.aim !== undefined) && !(sword && e.sw > .2)) e.f = Math.atan2(dx, dz); if (e.wardT > 0) e.wardT -= dt; if (habit === 'rival') { for (const k of ['greet', 'rest', 'dashT']) if (e[k] > 0) e[k] -= dt; }
   if (e.tell > 0) { e.tell -= dt; if (e.tell > 0) return false; e.sw = .42; e.turnN++;
-    if (e.blow && habit !== 'blade') { e.turnN--; e.sw = 0; snap(g, e, q); return false; }
-    if (habit === 'blade') { e.blow = 0; const w = MOVES[e.step1 % 4], wide = e.step1 % 4 === 3 ? .7 : 1.25, m = Math.min(1.9, Math.max(0, q - 1.7)); e.kx += Math.sin(e.f) * m * 9; e.kz += Math.cos(e.f) * m * 9; if (!(e.more > 0)) e.cd = rnd(1.2, 2.2) * (e.tough ? .8 : 1.2); sfx('swing'); g.later.push([.07, () => { const p = g.p; if (e.dead || e.stun > 0 || e.hitT > 0) return; g.fx.arc(e.x, e.z, e.f, { arc: wide * 2, r0: 1.5, r1: 2.7 * e.size, col: d.light || '#fff', dir: w[0] === 'cutB' ? -1 : 1, d: .2 }); const a = Math.atan2(p.x - e.x, p.z - e.z), o = Math.abs((a - e.f + 9.4248) % 6.2832 - 3.1416); if (Math.hypot(p.x - e.x, p.z - e.z) < e.r + 2.3 && o < wide) g.hurt(e.dmg * (e.step1 % 4 === 3 ? 1.4 : 1), e); }]); return false; }
+    if (e.iai) { e.iai = 0; e.sw = 0; const L = Math.min(11, q + 2.6); spring(g, e, e.aim, L, .2, 0, true); e.aim = undefined; e.rest = 1.25; g.fx.line(e.x, e.z, e.f, L + 1, .5, { col: '#fff', d: .4, y: 1.1 }); sfx('draw'); return false; }
+    if (e.blow && !sword) { e.turnN--; e.sw = 0; snap(g, e, q); return false; }
+    if (sword) { e.blow = 0; const w = MOVES[e.step1 % 4], wide = e.step1 % 4 === 3 ? .7 : 1.25, m = Math.min(1.9, Math.max(0, q - 1.7)); e.kx += Math.sin(e.f) * m * 9; e.kz += Math.cos(e.f) * m * 9; if (!(e.more > 0)) { e.cd = rnd(1.2, 2.2) * (e.tough ? .8 : 1.2); if (habit === 'rival') { e.rest = 1.05; e.cd = rnd(1.5, 2.1); } } sfx('swing'); g.later.push([.07, () => { const p = g.p; if (e.dead || e.stun > 0 || e.hitT > 0) return; g.fx.arc(e.x, e.z, e.f, { arc: wide * 2, r0: 1.5, r1: 2.7 * e.size, col: d.light || '#fff', dir: w[0] === 'cutB' ? -1 : 1, d: .2 }); const a = Math.atan2(p.x - e.x, p.z - e.z), o = Math.abs((a - e.f + 9.4248) % 6.2832 - 3.1416); if (Math.hypot(p.x - e.x, p.z - e.z) < e.r + 2.3 && o < wide) g.hurt(e.dmg * (e.step1 % 4 === 3 ? 1.4 : 1), e); }]); return false; }
     if (habit === 'leap') { spring(g, e, e.f, Math.min(6.4, q + 1), .46, 1.25); return false; }
     if (habit === 'dive') { spring(g, e, e.aim, q + 4, .5, 0, true); e.aim = undefined; e.side = -e.side; return false; }
     if (habit === 'charge') { spring(g, e, e.aim, 7, .36, 0, true); e.aim = undefined; return false; }

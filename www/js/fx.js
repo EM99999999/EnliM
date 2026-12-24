@@ -18,13 +18,13 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const arcGeo = new T.PlaneGeometry(1, 1, 40, 1);
 const arcMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide,
   uniforms: { uA: { value: 2 }, uR: { value: new T.Vector2(1, 3) }, uP: { value: 0 }, uC: { value: new T.Color() }, uDir: { value: 1 }, uS: { value: 0 }, tS: { value: PICS.slash } },
-  vertexShader: `uniform float uA,uDir,uP; uniform vec2 uR; varying vec2 vU; void main(){ vU = uv; float a=(uv.x-.5)*uA*uDir; float r=mix(uR.x,uR.y,uv.y)*mix(1., .55+.45*(1.-pow(1.-min(1.,uP*1.7),3.)), step(6.2,uA)); gl_Position = projectionMatrix*modelViewMatrix*vec4(sin(a)*r, 0., cos(a)*r, 1.); }`,
+  vertexShader: `uniform float uA,uDir,uP; uniform vec2 uR; varying vec2 vU; varying float vN; void main(){ vU = uv; float a=(uv.x-.5)*uA*uDir; float r=mix(uR.x,uR.y,uv.y)*mix(1., .55+.45*(1.-pow(1.-min(1.,uP*1.7),3.)), step(6.2,uA)); vec4 v = modelViewMatrix*vec4(sin(a)*r, 0., cos(a)*r, 1.); vN = smoothstep(1.4, 4.2, -v.z); gl_Position = projectionMatrix*v; }`,
   blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
-  fragmentShader: NOISE + `uniform float uP,uS,uA; uniform vec3 uC; uniform sampler2D tS; varying vec2 vU; void main(){
+  fragmentShader: NOISE + `uniform float uP,uS,uA; uniform vec3 uC; uniform sampler2D tS; varying vec2 vU; varying float vN; void main(){
     float ring = step(6.2, uA), x = vU.x, head = mix((1.-pow(1.-uP,2.2))*1.3, 1.4, ring), tail = uP*uP*1.35-.3; if (x > head) discard;
     float at = mix(x, .36+.28*abs(fract(x*2.+uS)*2.-1.), ring); // a whole circle has no thin ends
     float t = texture2D(tS, vec2(at, vU.y*.985)).r, st = n2(vec2(x*7.+uS, vU.y*46.+uS)), dry = smoothstep(uP*1.15-.45, uP*1.15, t*.65+st*.5);
-    float f = smoothstep(tail, tail+.5, mix(x, 1., ring))*smoothstep(head, head-.07, x)*(1.-smoothstep(mix(.55,.3,ring),1.,uP))*dry*mix(1., .72, ring); if (f*t < .004) discard;
+    float f = smoothstep(tail, tail+.5, mix(x, 1., ring))*smoothstep(head, head-.07, x)*(1.-smoothstep(mix(.55,.3,ring),1.,uP))*dry*mix(1., .72, ring)*vN; if (f*t < .004) discard;
     float white = smoothstep(.5,.95,t)*mix(.75, .5, ring) + smoothstep(head-.2, head, x)*t*.5, pale = min(uC.r, min(uC.g, uC.b));
     gl_FragColor = vec4((mix(uC*mix(2.6,1.5,pale), vec3(2.), clamp(white,0.,1.))*t)*f, clamp(t*1.1,0.,1.)*f*.6); }` });
 /* ---------- a straight stroke for the perfect slash, aiming and warnings ---------- */
