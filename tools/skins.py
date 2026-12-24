@@ -100,15 +100,6 @@ def rot(p, c, a, w, ax=0):  # turns a part around c by up to a
 RED = [.80, .06, .07]
 WHITE = np.array([.93, .93, .97])
 
-# --- the fox pack: white fur, red marks. The game turns the red to blue or grey
-def kit(s):
-    s.c = WHITE * (.62 + .50 * np.clip(s.l / .66, .55, 1.1))[:, None]; up = s.y; ear = ss(1.20, 1.28, up) * ss(.06, .10, np.abs(s.x)); s.mix(np.array(RED) * .95, ear * ss(.15, .5, s.nz) * .96); s.mix([.42, .02, .04], ear * ss(.15, .5, s.nz) * ss(.045, .0, s.near([[.20, 1.28, .70], [.30, 1.52, .74]], 0)[0])); s.mix(RED, ss(1.50, 1.60, up))
-    s.mix(RED, ss(.24, .12, up) * .95); s.mix(RED, ss(-.70, -.76, s.z + .04 * np.sin(up * 40))); s.shade(.80 + .2 * ss(.45, .9, up + .3 * s.nz))
-    s.line([[.045, 1.20, .84], [.07, 1.27, .78], [.13, 1.33, .70]], .026, 0, RED, .5); s.line([[0, 1.15, .90], [0, 1.24, .82], [0, 1.33, .74]], .024, 0, RED, .5); s.line([[.15, 1.09, .80], [.20, 1.12, .70], [.23, 1.19, .60]], .020, 0, RED, .4); s.line([[.13, 1.05, .82], [.18, 1.05, .72], [.21, 1.09, .62]], .015, 0, RED, .4)
-    s.line([[.17, .92, .44], [.215, .82, .34], [.225, .70, .30], [.21, .62, .36]], .036, 0, RED, .5); s.line([[.20, .92, .30], [.225, .84, .22], [.225, .76, .20]], .024, 0, RED, .5); s.line([[.17, .94, -.10], [.215, .84, -.20], [.23, .70, -.22], [.21, .58, -.16]], .036, 0, RED, .5); s.line([[.19, .92, -.26], [.215, .82, -.33], [.21, .72, -.35]], .024, 0, RED, .5)
-    d, t = s.near([[.075, 1.135, .85], [.135, 1.165, .77]], 0); s.mix([.10, .02, .04], ss(.052, .040, d)); s.mix([.25, .9, 1.], ss(.030, .022, d)); s.glow = np.maximum(s.glow * (d > .05), ss(.032, .022, d) * 1.); s.mix([.06, .03, .05], ss(.045, .03, np.hypot(np.hypot(s.x, s.y - 1.04), s.z - .95))); s.rough[:] = .82; s.metal[:] = 0
-def kit_shape(p):
-    y0 = p[:, 1].min(); p[:, 1] -= y0; p = grow(p, [0, 1.02, .55], [1.42, 1.36, 1.24], ss(.42, .62, p[:, 2] + .4 * (p[:, 1] - 1))); w = ss(-.42, -.62, p[:, 2]); ax = .78 - (-.42 - p[:, 2]) * .95; q = p.copy(); f = 1 + 1.0 * w * ss(-1.0, -.86, p[:, 2]); q[:, 0] *= f; q[:, 1] = ax + (p[:, 1] - ax) * f; p = np.where(w[:, None] > 0, q, p); return rot(p, [0, .82, -.42], 1.25, ss(-.36, -.70, p[:, 2]))
 # --- a wild fox as you would meet it at dusk: strands of fur, a dark back, muddy legs, amber eyes
 def fur(s, f, along, seed=0):  # streaks that run along one direction
     P = np.stack([s.x, s.y, s.z], 1); k = np.full(3, float(f)); k[along] = f * .14; w = (s.noise(7, seed + 5) - .5) * .09; x, y, z = s.x, s.y, s.z; s.x, s.y, s.z = (P + w[:, None]) .T * k[:, None]; o = s.noise(1, seed) * .62 + s.noise(2.1, seed + 9) * .38; s.x, s.y, s.z = x, y, z; return o
@@ -258,7 +249,7 @@ def dskull(s):
     q = level(s, 3, 97); n = s.noise(5, 3); ramp(s, .16 + q * .62 + (n - .5) * .2 + s.ny * .1, [.05, .03, .03], [.22, .15, .13], [.58, .47, .40], [.92, .84, .74]); hole = ss(.12, .05, np.sqrt((np.abs(s.x) - .235) ** 2 + (s.y - .78) ** 2 + ((s.z - .27) * .8) ** 2)); s.mix([1., .34, .04], hole); mouth = (s.nz < .2) * (np.abs(s.x) < .2) * (s.y < .45) * (s.y > .12) * ss(.45, .2, q); s.mix([1., .30, .03], mouth); s.glow = np.maximum(hole, mouth); s.rough[:] = .8; s.metal[:] = 0
 # name: [statue, paint, new shape]
 RECIPES = {
-  'kit': ['kit-fox', kit, kit_shape], 'wfox': ['red-fox', wfox, wfox_shape], 'nine': ['swift-fox', nine, nine_shape],
+  'wfox': ['red-fox', wfox, wfox_shape], 'nine': ['swift-fox', nine, nine_shape],
   'tara': ['brown-tarantula', tara, tara_shape], 'widow': ['black-widow-spider', widow, widow_shape], 'brood': ['giant-spider-monster', brood], 'jump': ['jumping-spider', jump], 'sac': ['alien-egg-pod', sac],
   'isam': ['low-poly-samurai', isam, isam_shape], 'iknight': ['stylized-knight-character', iknight, iknight_shape], 'igolem': ['stone-golem', igolem], 'gasha': ['armored-skeleton-knight', gasha, gasha_shape], 'fir': ['snow-covered-spruce-tree', fir],
   'imp': ['imp-creature', imp], 'fbat': ['fruit-bat', fbat], 'lgolem': ['stone-golem', lgolem], 'cowl': ['hooded-wizard-robe', cowl], 'ryu': ['black-dragon', ryu], 'dling': ['flying-dragon', dling], 'kaiju': ['giant-kaiju-monster', kaiju], 'degg': ['fantasy-dragon-egg', degg], 'dskull': ['fantasy-dragon-skull', dskull], 'raiga': ['horned-red-demon', raiga], 'mauler': ['low-poly-monster', mauler], 'gargo': ['stone-gargoyle-creature', gargo], 'orochi': ['basilisk-serpent', orochi], 'cobra': ['king-cobra', cobra], 'asp': ['snake', asp], 'lizard': ['lizardfolk-warrior', lizard], 'scorp': ['desert-scorpion', scorp], 'ruins': ['jungle-temple-ruins', ruins], 'karasu': ['hooded-wizard-robe', karasu], 'wings': ['dark-angel-with-black-wings', wings], 'wstaff': ['wizard-staff', wstaff], 'eyebat': ['flying-eyeball-monster', eyebat], 'smage': ['skeleton-mage-character', smage], 'warlock': ['hooded-necromancer-character', warlock], 'hknight': ['stylized-knight-character', hknight, iknight_shape], 'kuro': ['black-armored-knight', kuro, kuro_shape],

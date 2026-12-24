@@ -23,9 +23,9 @@ const BLUE = 4.12; // turns red marks into blue ones
 const tail = (n, at, size, o) => ({ tails: n, at, size, o: { name: 'tail', lit: 1.1, gait: [.13, 3, 0, 4], ...o } });
 
 /* m: layers. [model, options] a textured body, {cast, hold} a body with bones, {parts} a sculpted piece, {tails} waving tails, {fire} a flame. move: how it gets about */
-const paws = { gait: [.75, .5, 0, 1] }, trot = { gait: [.72, .47, .03, 1] };
+const trot = { gait: [.72, .47, .03, 1] };
 // a swordsman without a master. tone and tint: the robe. mask and hat: how they are painted
-const ronin = (tone, tint, mask, hat, geo, edge) => [{ name: 'suit', map: PICS['suit2-c'], orm: PICS['suit2-m'], keep: true, tone, tint }, { name: 'robe', tone, tint, cut: true }, ...faceless('foxmask', mask, hat), { name: 'blades', geo, tone: [0, 1, 1.1, 1], edge, lit: 0 }];
+const ronin = (tone, tint, mask, hat, geo, edge, skirt) => [{ name: 'suit', map: PICS['suit2-c'], orm: PICS['suit2-m'], keep: true, tone, tint }, { name: 'robe', tone, tint, cut: true, ...skirt }, ...faceless('foxmask', mask, hat), { name: 'blades', geo, tone: [0, 1, 1.1, 1], edge, lit: 0 }];
 export const LOOKS = {
   // wild ones: a red fox, a dark one that jumps, a big silver one, and a pale one that carries the cold fire on its back
   kit: { m: [['wfox', { ...trot, tone: [0, .86, 1.12, 1], lit: .9 }]], move: 'hop' },
@@ -35,8 +35,8 @@ export const LOOKS = {
   // a mask of white clay with nobody behind it, only flames
   wisp: { m: [{ cast: () => [{ name: 'foxmask', tone: [0, 1.05, 1.05, 1] }], mask: 2.7 }, { fire: [.06, -.3, .92] }], move: 'float', y: .75 },
   nine: { m: [['nine', { gait: [.5, .52, 0, 1], tone: [0, 1.15, .98, 1], lit: 2.2, hi: true }], tail(9, [0, .8, -.5], .86, { tone: [BLUE, 1, 1, 1], lit: .75, hi: true })], move: 'hop', max: 5, fan: 1.18 },
-  // she keeps swordsmen too: a worn robe, a straw hat and a smiling mask
-  foxblade: { m: [{ cast: () => ronin([0, .55, .82, 1], '#ccd0dc', { tone: [0, 1.1, 1.1, 1] }, { tone: [0, .8, .82, 1] }, bladeOf(6), '#e9eef2') }], duel: 1, move: 'duel', max: 12 },
+  // she keeps swordsmen too: a worn robe in the blue of her fire, a straw hat and a smiling mask
+  foxblade: { m: [{ cast: () => ronin([0, .9, 4.4, 1], '#8094dc', { tone: [0, 1.1, 1.1, 1] }, { tone: [0, .8, .82, 1] }, bladeOf(6), '#e9eef2', { tone: [0, .95, 4.6, 1], tint: '#5f7cd6' }) }], duel: 1, move: 'duel', max: 12 },
   threetail: { m: [['wfox', { ...trot, tone: [0, .08, 3.6, 1], tint: '#f3ece0', lit: 1.4, hi: true }], tail(2, [0, .70, -.36], .95, { tone: [0, .1, .95, 1], tint: '#efe6da', lit: .1 })], move: 'hop', max: 24, fan: .62 },
 };
 // people of your own clan: white robes and red hats, with a sword and while their hands are tied

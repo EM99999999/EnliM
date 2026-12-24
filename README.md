@@ -1,6 +1,8 @@
 # The Last Blade
 
-A samurai survival game: move with one thumb, the sword strikes by itself, and you time the perfect slash. Runs in any modern browser on phone or desktop.
+A samurai survival game: strike, dodge, block and finish your enemies, do what the map asks of you, and beat the boss at the end. Runs in any modern browser on phone or desktop.
+
+The Fox Garden is the first map with the new fighting, the goals and the realistic look. On the other seven maps the sword still strikes by itself.
 
 Play locally: `npm start`, then open http://localhost:8080. There is no build step.
 
@@ -8,13 +10,18 @@ Play locally: `npm start`, then open http://localhost:8080. There is no build st
 |---|---|
 | `www/js/data.js` | All content and balance: samurai, stages, difficulties, swords, items, powers, bosses. Start here to tune the game |
 | `www/js/game.js` | Combat rules, waves, boss behaviour, drawing |
+| `www/js/fight.js` | Fighting by hand: combos, dodge, block, parry, finishing moves, and the hints for them |
+| `www/js/quests.js` | Goals on a map: fires to light, friends to free, a duel, crates to break and fire bowls to throw |
+| `www/js/camera.js` | The three camera views, and the close camera for bosses and duels |
+| `www/js/quality.js` | How sharp and rich the picture is: presets, and Auto, which finds out what a phone can hold |
+| `www/js/options.js` | Every setting the player can change |
 | `www/js/hero.js` | The samurai: body, armour, helmet, mask, cape, katana, stances and strokes |
 | `www/js/wardrobe.js` | All clothes, helmets, masks and capes with their prices, and the piece of the week |
 | `www/js/actors.js` | Soldiers and demons, the skeleton, instanced drawing, materials |
 | `www/js/yard.js` | Banners, paper lanterns, wooden lantern and crate |
 | `www/models/` | Textured characters and scenery, made by the two tools below |
 | `tools/rig.mjs` | Fits still models to the game's skeleton and shrinks them |
-| `tools/poses.mjs` | Builds the samurai's stances and strokes: guard, sword draw, overhead cut, low sweep, leap, thrust, sprint |
+| `tools/poses.mjs` | Builds stances and strokes: guard, sword draw, combos, dodge, block, finishing moves, falls, bound prisoners |
 | `tools/paint.py` | Paints the ground, grass and leaf textures |
 | `www/js/motion.js` | Animation data for the skeleton |
 | `www/js/creatures.js` | Pickups and the shapes of the player's own powers |
@@ -41,6 +48,48 @@ Play locally: `npm start`, then open http://localhost:8080. There is no build st
 | Tenka | Commander | Fear of the Throne | War Banner | Golden Army |
 
 You choose the samurai and the sword before every fight. To add one, add an entry to `HEROES` in `data.js` and its skill and ultimate to `useSkill` and `useUlt` in `game.js`.
+
+## Fighting by hand
+
+A map with `hand: 1` in `data.js` uses it. The Fox Garden is the first.
+
+| Button | Keyboard and mouse | What it does |
+|---|---|---|
+| Red blade, tap | Space or click | Strike. Every tap in time adds to a combo, and each kind of weapon has its own |
+| Red blade, hold | Hold Space | Aim the perfect slash, let go when the ring is white |
+| Arrows | Shift | Dodge. At the last moment time slows down and your next strike bites harder |
+| Shield | F or right click | Block. Just before a blow lands it is thrown back and the enemy stands open for a finishing move |
+
+A white glint over an enemy means a blow is coming. "By itself" in the settings brings back the sword that strikes alone, with a little less force.
+
+## Goals
+
+A map with `quests: 1` has three goals. Each one pays 10% more coins, drops a chest, heals you and takes 8% of the boss's health. In the Fox Garden: light the four shrine fires, free three friends of your clan, who then fight at your side, and beat the Red Mask in a duel. Crates and barrels hold coins and food, and a strike throws the fire out of a bowl.
+
+## Difficulty
+
+Every level is open from the start. The harder the level, the bigger the rewards. A lost round pays the bonus only for the part of the way you made.
+
+| Level | Rewards | Enemy health | Enemy strength | Number of enemies |
+|---|---|---|---|---|
+| Novice | x0.5 | 0.65 | 0.5 | 0.85 |
+| Ronin | x1 | 1 | 1 | 1 |
+| Samurai | x2 | 1.9 | 1.5 | 1.15 |
+| Oni | x3.5 | 3.3 | 2.1 | 1.3 |
+| Shogun | x6 | 5.6 | 2.8 | 1.45 |
+| Own | worked out from your choice | 0.5 to 6 | 0.25 to 3.5 | 0.6 to 1.6 |
+
+## Settings
+
+In the menu and in the pause, where you see the change at once.
+
+| Page | What you can choose |
+|---|---|
+| Picture | Auto, Battery, Balanced, High, Ultra, or your own mix of resolution, pictures a second, shadows, plants, smooth edges, glow, sparks, brightness and colour |
+| Camera | High, close behind the samurai, or from the top, distance, close camera for bosses and duels, shaking, slow motion |
+| Controls | Strike yourself or let the sword strike, buttons left or right, their size, move stick, swipe to dodge, vibration |
+| Screen | Damage numbers, arrows, goals, tips, choosing new powers yourself or not |
+| Sound | Music and sounds |
 
 ## Katanas
 
@@ -126,7 +175,7 @@ Chests: Bronze (free once a day, or coins), Silver (3 ads or coins), Gold and Ja
 
 **Ads and payments are in test mode.** `www/js/store.js` shows a marked test ad or test purchase and takes no money. To go live, the Android and iOS apps set `window.LastBladeStore = { ad(place), buy(id, usd) }`, connected to the ad network and the app stores. Purchases are saved only on the device for now, so a live version also needs restore purchases and receipt checks.
 
-Controls: drag or WASD to move, hold the red button or Space to slash, Q for the samurai's skill, Shift for the tool, R for the ultimate (from level 6), P to pause.
+Controls: drag or WASD to move, hold the red button or Space to slash, Q for the samurai's skill, E for the tool (Shift too on maps without a dodge), R for the ultimate (from level 6), P to pause. In the close view a second finger turns the camera.
 
 Not built yet: online co-op (hunts use computer allies), profiles, live ads and payments, Android and iOS packages.
 
