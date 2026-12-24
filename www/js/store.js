@@ -1,7 +1,7 @@
 // Ads and real-money purchases. Nothing here is live yet: every ad and payment is a clearly marked test.
-// To go live, the Android and iOS shells set window.LastBladeStore = { ad(place) -> Promise<bool>, buy(id, usd) -> Promise<bool> }.
+// To go live, the Android and iOS shells set window.OniRushStore = { ad(place) -> Promise<bool>, buy(id, usd) -> Promise<bool> }.
 // ad() must resolve true only when the ad was watched to the end, buy() only when the store confirmed the payment.
-const live = () => window.LastBladeStore, SECONDS = 5;
+const live = () => window.OniRushStore, SECONDS = 5;
 let box, busy = false;
 const show = html => { box ||= document.body.appendChild(Object.assign(document.createElement('div'), { id: 'store' })); box.hidden = false; box.innerHTML = html; return box; };
 const hide = v => { box.hidden = true; box.innerHTML = ''; box.onclick = null; busy = false; return v; };

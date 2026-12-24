@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id), { icon, SWORDS, STAGES, DIFFS, CHAR
 const coin = n => `<span class="coin">${icon('coin')}${Math.round(n).toLocaleString()}</span>`;
 
 /* ---------- saved progress ---------- */
-const KEY = 'last-blade-v1';
+const KEY = 'last-blade-v1'; // the first name of the game. Changing it would lose everybody's progress
 let S = { coins: 0, lv: 1, xp: 0, kills: 0, own: ['rusty'], up: {}, mods: {}, sword: 'rusty', hero: 'ren', used: {}, charm: 'paper', tool: 'sandals', stage: 0, diff: 0, clear: {}, hunts: 0, told: [], sound: true, shake: true, slashes: 0, runs: 0, fresh: [], heroes: ['ren'], maps: null, seen: {}, daily: '', boxes: 0, items: [], boosts: {}, wear: {}, closet: [], set: null, auto: {}, knows: {}, mine: { hp: 1, dmg: 1, spd: 1, count: 1 } };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 S.set = { ...BASE, ...(S.set || (S.shake ? {} : { shake: 0 })) }; // choices from before there was a settings page are kept

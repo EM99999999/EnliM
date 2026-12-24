@@ -1,4 +1,4 @@
-# The Last Blade
+# OniRush
 
 A samurai survival game: strike, dodge, block and finish your enemies, do what the map asks of you, and beat the boss at the end. Runs in any modern browser on phone or desktop.
 
@@ -173,7 +173,7 @@ Power-ups last one fight and are switched on before it (`BOOSTS`): Dragon Tea (+
 
 Chests: Bronze (free once a day, or coins), Silver (3 ads or coins), Gold and Jade (coins or money), VIP (money, always holds a new sword while there is one left to find). The chances shown in the game come from the same table that decides the prizes. After every round one ad doubles the coins.
 
-**Ads and payments are in test mode.** `www/js/store.js` shows a marked test ad or test purchase and takes no money. To go live, the Android and iOS apps set `window.LastBladeStore = { ad(place), buy(id, usd) }`, connected to the ad network and the app stores. Purchases are saved only on the device for now, so a live version also needs restore purchases and receipt checks.
+**Ads and payments are in test mode.** `www/js/store.js` shows a marked test ad or test purchase and takes no money. To go live, the Android and iOS apps set `window.OniRushStore = { ad(place), buy(id, usd) }`, connected to the ad network and the app stores. Purchases are saved only on the device for now, so a live version also needs restore purchases and receipt checks.
 
 Controls: drag or WASD to move, hold the red button or Space to slash, Q for the samurai's skill, E for the tool (Shift too on maps without a dodge), R for the ultimate (from level 6), P to pause. In the close view a second finger turns the camera.
 
