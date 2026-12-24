@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Velvet Rope</title>
-<meta name="claude:search" content="A 3D nightclub management game. The player builds and decorates a club, sells drinks, collects tips and buys from over 160 pieces, cheap to premium: bars, DJ booths, dance floors, lounges, decor. Walls, lights, sign and uniforms can be styled. Managers run the club while the player is away (idle game). Daily gifts, daily targets, special nights, a weekly prize, achievements (medals) and goals. Upgrades take real time, sped up by optional sample ads. Players book celebrity look-alikes, visit friends and move to new cities. Dark, neon-lit, in the spirit of classic social tycoon games.">
+<meta name="claude:search" content="A 3D nightclub management game. The player builds and decorates a club, sells drinks, collects tips and buys from over 160 pieces, cheap to premium: bars, DJ booths, dance floors, lounges, decor. Walls, lights, sign and uniforms can be styled. Managers run the club while the player is away (idle game). Daily gifts, daily targets, special nights, a weekly prize, achievements (medals) and goals. Upgrades take real time, sped up by optional sample ads. Players book celebrity look-alikes, visit friends and own clubs in Lisbon, Berlin, Miami, Tokyo and New York on a world map. Dark and neon-lit.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira:wght@400;500;600&family=Tilt+Neon&family=Yellowtail&family=Permanent+Marker&family=Monoton&family=Limelight&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -43,12 +43,14 @@
     <div id="spot" hidden></div>
     <div id="float" aria-hidden="true"></div>
     <div id="toasts" role="status"></div>
+    <div id="trip" class="off" role="status" hidden><strong></strong></div>
     <div id="catch" role="status" hidden><p>Catching up on the night</p><i></i></div>
   </div>
 </main>
 <dialog id="dlg" tabindex="-1"></dialog>
 <script src="vendor/three.min.js"></script>
 <script src="js/data.js"></script>
+<script src="js/world.js"></script>
 <script src="js/daily.js"></script>
 <script src="js/grid.js"></script>
 <script src="js/sim.js"></script>

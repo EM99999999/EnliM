@@ -23,8 +23,10 @@
       items: [row('bar_cocktail', 1, 0, 0, 4), row('dj_vinyl', 9, 0), row('d_piano', 6, 0), row('dance_disco', 6, 5, 0, 4), row('dance_disco', 9, 5, 0, 4), row('c_garden', 8, 5), row('d_fountain', 12, 1), row('d_palm', 5, 0, 0, 4), row('d_palm', 12, 6, 0, 4), row('sofa', 0, 5, 3, 15), row('sofa', 0, 8, 3, 15), row('table', 2, 6), row('table', 2, 9), row('plant_monstera', 0, 4), row('plant_monstera', 0, 11), row('plant_monstera', 15, 15), row('plant_blossom', 15, 0), row('r_pond', 11, 10), row('c_lantern', 3, 7), row('c_lantern', 12, 12), row('w_neon', 0, 6, 3, 4, { design: 2 }), row('g_pool', 4, 11), row('d_wings', 9, 14, 2)] },
   ];
 
-  let home, visit = null, view, menu = '', cat = 'Bars', only = 'all', ghost = null, sel = 0, target = 0, bodyNow = '', codeShown = '', saveOk = true, thumbs = {}, lastT = 0, uiT = 0, saveT = 0, started = 0, shownCash = 0, alarm = { k: '', n: 0 }, sure = 0, gift = 0, done = [], tab = 'c', lamp = 'a', dyed = 'c', teamTab = 'boss', job = 'bar', mixing = null, mixT = 0, behind = null, owed = 0, wall = 0, visitAt = 0, book = 'today', swapping = false, asked = 0, wins = [];
+  let home, visit = null, view, menu = '', cat = 'Bars', only = 'all', ghost = null, sel = 0, target = 0, bodyNow = '', codeShown = '', saveOk = true, thumbs = {}, lastT = 0, uiT = 0, saveT = 0, started = 0, shownCash = 0, alarm = { k: '', n: 0 }, sure = 0, gift = 0, done = [], tab = 'c', lamp = 'a', dyed = 'c', teamTab = 'boss', job = 'bar', mixing = null, mixT = 0, behind = null, owed = 0, wall = 0, visitAt = 0, book = 'today', swapping = false, asked = 0, wins = [], where = 'cities';
   const cur = () => visit ? visit.sim : home;
+
+  const PHOTO = ['lisbon', 'berlin', 'miami', 'tokyo', 'newyork'], clampRoom = r => Math.max(0, Math.min(SIZES.length - 1, r | 0));
 
   // ---------- club codes ----------
   const encode = s => { const { archive, owned, xp, cash, tips, stats, goal, ups, looks, flow, daily, life, feats, store, won, had, ...o } = s.toJSON(); const b = new TextEncoder().encode(JSON.stringify(o)); return btoa(Array.from(b, c => String.fromCharCode(c)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -93,15 +95,15 @@
       else if (e.type === 'prize') wins.push(e.id);
       else if (e.type === 'day') { swapping = false; if (e.late) toast(`Yesterday’s rewards: +${money(e.late)}`, 'cash'); }
       else if (e.type === 'kick') { if (!home.boss('door')) toast('Out they go'); }
-      else if (e.type === 'viral') { Sound.fx('win'); const nx = CITIES[(home.city + 1) % CITIES.length].name; dialog(`<img src="${thumbs.goal}" alt=""><h2>${esc(home.name)} went viral</h2><p>${nx} wants you next. You start again with an empty room and $500. You keep your avatar, your managers, every upgrade level and every design you bought, earn 10% more on every sale for good${home.crew < 5 ? ', and get one more builder' : ''}. This club is saved so you can visit it.</p><div class="btns"><button data-act="nextcity">Move to ${nx}</button><button class="alt" data-act="close">Stay for now</button></div>`); }
+      else if (e.type === 'viral') { Sound.fx('win'); const go = home.canOpen; dialog(`<img src="${thumbs.goal}" alt=""><h2>${esc(home.name)} went viral</h2><p>${go ? `The whole world wants you now. Pick your next city and start again from an empty room, with everything you learned. ${esc(home.name)} stays yours and keeps earning.` : 'All of your clubs have to go viral before the next city opens. One of them still needs you.'}</p><div class="btns"><button data-act="map">${go ? 'Choose your next city' : 'See your clubs'}</button><button class="alt" data-act="close">Stay for now</button></div>`); }
     }
   }
 
   // ---------- menus ----------
   const PARTS = Object.fromEntries(Object.entries(STYLE).map(([k, v]) => [v.name, k]));
   const CATS = { build: ['New', 'Prizes', 'Bars', 'DJ booths', 'Dance floors', 'VIP lounges', 'Sofas', 'Tables', 'Plants', 'Games', 'Decor', 'Wall decor', 'Ceiling', 'Rugs', 'Restrooms'], style: ['Looks', ...Object.keys(PARTS)], dress: [] }, SHORT = { 'DJ booths': 'DJ', 'Dance floors': 'Dance', 'VIP lounges': 'VIP', 'Wall decor': 'Walls' }, SETS = ['bar', 'dj', 'dance', 'vip'], SWAPS = [...SETS, 'sofa', 'table', 'plant', 'speaker'], strip = () => menu in CATS;
-  const DOCK = [['build', 'Shop', 'sofaIcon'], ['style', 'Style', 'style'], ['up', 'Upgrade', 'up'], ['staff', 'Team', 'staffIcon'], ['stars', 'Stars', 'star'], ['friends', 'Friends', 'friends']];
-  const TITLES = { up: 'Upgrades', rating: 'What guests think', staff: 'Your team', stars: 'Book a look-alike', friends: 'Visit clubs', music: 'Pick the music', rewards: 'Goals and rewards', me: 'You and your club' };
+  const DOCK = [['build', 'Shop', 'sofaIcon'], ['style', 'Style', 'style'], ['up', 'Upgrade', 'up'], ['staff', 'Team', 'staffIcon'], ['stars', 'Stars', 'star'], ['world', 'World', 'world']];
+  const TITLES = { up: 'Upgrades', rating: 'What guests think', staff: 'Your team', stars: 'Book a look-alike', world: 'Your world', music: 'Pick the music', rewards: 'Goals and rewards', me: 'You and your club' };
   const buy = (act, v, cost, label) => `<button data-act="${act}" data-v="${v}" data-cost="${cost}">${label ? label + ' ' : ''}${money(cost)}</button>`;
   const pips = l => `<div class="pips" role="img" aria-label="Level ${l} of 5">${[1, 2, 3, 4, 5].map(i => `<u class="${i <= l ? 'f' : ''}"></u>`).join('')}</div>`;
   // ---------- upgrade levels ----------
@@ -157,11 +159,19 @@
     stars() {
       const s = home, busy = s.guests.find(g => g.star); return `<p class="dim">Popularity climbs while they are in your club. Play their music and own their favourite item to get the full amount.</p>${STARS.map(x => { const cd = Math.ceil((s.cool[x.id] || 0) / 10) * 10, lock = s.level < x.lvl, c = s.starCost(x), m = TRACKS[s.track].genre === x.genre, h = s.has(x.item); return `<div class="row pic ${lock ? 'lock' : ''}">${pic(x.id)}<div><h3>${x.name}</h3><small>Up to +${x.fame} popularity</small><small class="${m ? 'ok' : ''}">${x.genre} music${m ? ', playing' : ''}</small><small class="${h ? 'ok' : ''}">${{ plant: 'Any plant', sofa: 'Any sofa', speaker: 'Any speaker' }[x.item] || ITEMS[x.item].name}${h ? ', you have it' : ''}</small></div>${lock ? `<strong>Level ${x.lvl}</strong>` : busy && busy.star === x ? '<strong>Here now</strong>' : busy || cd ? `<strong>${busy ? 'One at a time' : `${cd}s`}</strong>` : buy('star', x.id, c, 'Book')}</div>`; }).join('')}`;
     },
+    world() {
+      const s = home, tabs = `<div class="seg wide">${[['cities', 'Cities'], ['friends', 'Friends']].map(([k, t]) => `<button data-act="where" data-v="${k}" aria-pressed="${where === k}">${t}</button>`).join('')}</div>`; if (where === 'friends') return tabs + pane.friends();
+      const mine = s.mine, L = CITIES.length, open = s.canOpen ? s.openCities : [], todo = mine.find(c => !c.viral), place = i => ({ i, own: mine.filter(c => c.city % L === i), new: open.find(c => c % L === i) }), P = CITIES.map((_, i) => place(i));
+      const rank = p => p.own.some(c => c.here) ? 0 : p.own.length ? 1 : 2, state = p => p.own.some(c => c.here) ? 'here' : p.own.length ? 'own' : p.new !== undefined ? 'new' : 'shut', say = { here: 'You are here', own: 'Your club', new: 'Open to you', shut: 'Locked' };
+      const map = `<div class="map"><svg viewBox="0 0 ${World.W} ${World.H}" aria-hidden="true">${World.svg()}${mine.slice(1).map((c, k) => { const [a, b] = World.at[mine[k].city % L], [x, y] = World.at[c.city % L]; return a === x ? '' : `<path class="way" d="M${a} ${b}Q${(a + x) / 2} ${Math.min(b, y) - Math.abs(a - x) * .16} ${x} ${y}"/>`; }).join('')}</svg>${P.map(p => `<button class="pin ${state(p)}" style="left:${World.at[p.i][0] / World.W * 100}%;top:${World.at[p.i][1] / World.H * 100}%" data-act="card" data-v="${p.i}" aria-label="${CITIES[p.i].name}. ${say[state(p)]}"><b></b><span>${CITIES[p.i].name}</span></button>`).join('')}</div>`;
+      const club = c => { const goal = CITIES[c.city % L].goal * (1 + Math.floor(c.city / L)), R = c.here ? null : s.parked(c.c), big = c.here ? s.room === SIZES.length - 1 : c.c.room === SIZES.length - 1, fame = c.here ? s.fame : +c.c.fame || 0; return `<div class="mine"><div><h4>${esc(c.name)}</h4><small class="${c.viral ? 'ok' : ''}">${c.viral ? 'Went viral' : big ? `${num(Math.min(fame, goal))} of ${num(goal)} popularity` : `${SIZES[c.here ? s.room : clampRoom(c.c.room)].name}, goal ${num(goal)} popularity`}</small>${R && R.cash ? `<small class="gold">${money(R.cash)} earned since you left</small>` : ''}</div>${c.here ? '<strong>Here</strong>' : `<button data-act="travel" data-v="${c.i}">Travel</button>`}</div>`; };
+      const card = p => { const c = CITIES[p.i], st = state(p); return `<section class="town ${st}" id="town${p.i}" style="--l:${c.light[0]};--r:${c.light[1]}"><header style="background-image:url(img/${PHOTO[p.i]}.jpg)"><h3>${c.name}</h3></header><p><strong>${c.perk.name}</strong><small>${c.perk.t}</small></p>${p.own.map(club).join('')}${p.new !== undefined ? `<div class="mine"><div><h4>${p.own.length ? 'Second club' : 'Open a club here'}</h4><small>Goal ${num(c.goal * (1 + Math.floor(p.new / L)))} popularity, prices x${+(c.price * (1 + Math.floor(p.new / L) * .5)).toFixed(2)}</small></div><button data-act="askcity" data-v="${p.new}">Open</button></div>` : p.own.length ? '' : `<div class="mine"><small>${todo ? `Go viral in ${CITIES[todo.city % L].name} to unlock` : 'Locked'}</small></div>`}</section>`; };
+      return `${tabs}${map}<p class="dim">${s.canOpen ? 'You are famous. Pick your next city.' : `Go viral in ${CITIES[todo.city % L].name} and any city you like opens for you. ${mine.length > 1 ? 'Upgrades and managers work in all your clubs.' : ''}`}</p>${P.sort((a, b) => rank(a) - rank(b) || (s.canOpen ? 0 : a.i - b.i)).map(card).join('')}`;
+    },
     friends() {
       const s = home, hype = store.get(VISITS) || {}; return `<div class="row pic">${pic('friends')}<div><h3>Invite friends</h3><small>Send them your club code</small></div><button data-act="mycode">Copy code</button></div>${codeShown ? `<label for="mine">Your club code</label><textarea id="mine" rows="3" readonly>${codeShown}</textarea>` : ''}
       <label for="code">Visit a friend: paste their code</label><textarea id="code" rows="2" autocomplete="off"></textarea><div class="btns"><button data-act="visitcode">Visit</button></div>
-      <h3>Sample clubs</h3>${SAMPLES.map((c, i) => `<div class="row"><div><h3>${c.name}</h3><small>${CITIES[c.city].name}${hype[c.name] === today() ? ', cheered today' : ', cheer for $100'}</small></div><button data-act="sample" data-v="${i}">Visit</button></div>`).join('')}
-      ${s.archive.length ? '<h3>Your old clubs</h3>' : ''}${s.archive.map((c, i) => `<div class="row"><div><h3>${esc(c.name)}</h3><small>Went viral in ${CITIES[(c.city | 0) % CITIES.length].name}</small></div><button data-act="old" data-v="${i}">Revisit</button></div>`).join('')}`;
+      <h3>Sample clubs</h3>${SAMPLES.map((c, i) => `<div class="row"><div><h3>${c.name}</h3><small>${CITIES[c.city].name}${hype[c.name] === today() ? ', cheered today' : ', cheer for $100'}</small></div><button data-act="sample" data-v="${i}">Visit</button></div>`).join('')}`;
     },
     rewards() {
       const s = home, d = s.daily, tabs = `<div class="seg wide tall">${[['today', 'Today', `${d.tasks.filter(t => t.v >= t.n).length} of 3 done`, waits()], ['medals', 'Medals', `${s.medals} of ${FEATS.length * 4}`, s.ready], ['goals', 'Goals', `${Math.min(s.goal, GOALS.length)} of ${GOALS.length}`, s.goalDone ? 1 : 0]].map(([k, t, n, u]) => `<button data-act="book" data-v="${k}" aria-pressed="${book === k}">${t}<small>${n}</small>${u ? `<u class="dot"><span class="sr">Something to collect</span></u>` : ''}</button>`).join('')}</div>`;
@@ -171,7 +181,7 @@
       const s = home, a = s.avatar, sw = (list, f, k) => `<div class="sw">${list.map((v, i) => f(v, i)).join('')}${k ? mix(list.includes(a[k]) ? '' : a[k], k) : ''}</div>`, dot = (k, v, c, n) => `<button class="c ${a[k] === v ? 'on' : ''}" style="background:${c}" data-act="look" data-k="${k}" data-v="${v}" aria-label="${n}"></button>`, word = (k, v) => `<button class="${a[k] === v ? 'on' : ''}" data-act="look" data-k="${k}" data-v="${v}">${{ '': 'None', phones: 'Headphones', stache: 'Moustache', crop: 'Crop top', pony: 'Ponytail', leather: 'Leather jacket', vest: 'Waistcoat' }[v] || v[0].toUpperCase() + v.slice(1)}</button>`;
       return `<div class="me"><img src="${thumbs.me}" alt="Your avatar"><div><label for="cname">Club name</label><input id="cname" maxlength="24" value="${esc(s.name)}" autocomplete="off"></div></div>
       <label>Skin</label>${sw(SKINS, (c, i) => dot('skin', i, c, 'Skin ' + (i + 1)))}<label>Hair</label>${sw(HAIRS, v => word('hs', v))}${sw(HAIRC, (c, i) => dot('hair', c, c, 'Hair colour ' + (i + 1)), 'hair')}<label>Outfit</label>${sw(FITS, v => word('fit', v))}${sw(COLORS, (c, i) => dot('top', c, c, 'Outfit colour ' + (i + 1)), 'top')}<label>Trousers</label>${sw(COLORS, (c, i) => dot('bot', c, c, 'Trouser colour ' + (i + 1)), 'bot')}<label>Accessory</label>${sw(ACCS, v => word('acc', v))}
-      <h3>World tour</h3><div class="row pic">${pic('goal')}<div><h3>${s.cityInfo.name}</h3><small>${s.viral ? 'You went viral here' : `Go viral with a mega club and ${num(s.cityInfo.goal)} popularity`}</small><i><b style="width:${Math.min(100, s.fame / s.cityInfo.goal * 100)}%"></b></i></div>${s.viral ? `<button data-act="nextcity">Go to ${CITIES[(s.city + 1) % CITIES.length].name}</button>` : ''}</div>
+      <h3>World tour</h3><div class="row pic">${pic('goal')}<div><h3>${s.cityInfo.name}</h3><small>${s.viral ? 'You went viral here' : `Go viral with a mega club and ${num(s.cityInfo.goal)} popularity`}</small><i><b style="width:${Math.min(100, s.fame / s.cityInfo.goal * 100)}%"></b></i></div><button data-act="open" data-v="world">Map</button></div>
       <h3>Graphics</h3><div class="sw">${['Low', 'Medium', 'High'].map((n, i) => `<button data-act="gfx" data-v="${i}" class="${view.q === i ? 'on' : ''}">${n}</button>`).join('')}</div><div class="btns"><button class="alt" data-act="askreset">Start over</button></div>`;
     },
   };
@@ -310,13 +320,13 @@
     if (a && (a.k === 'stock' || alarm.k === a.k && ++alarm.n > 8)) return a; if (!a) alarm = { k: '', n: 0 }; else if (alarm.k !== a.k) alarm = { k: a.k, n: 0 };
     const won = s.daily.tasks.findIndex(t => t.v >= t.n && !t.paid); if (won >= 0) return { k: 't' + won, t: TASKS[s.daily.tasks[won].k].t(s.daily.tasks[won].n), s: 'Target finished', b: '+' + money(s.taskPay(won)), go: ['task', won], i: 'today', p: 1, done: 1 };
     if (s.all3 && !s.daily.bonus) return { k: 't3', t: 'All three targets done', s: 'Here is something extra', b: '+' + money(s.worth(Daily.ALL)), go: ['all3'], i: 'today', p: 1, done: 1 };
-    if (s.viral) return { k: 'viral', t: 'You went viral', s: 'A new city is waiting', b: 'Move', go: ['nextcity'], i: 'goal', p: 1, done: 1 };
+    if (s.canOpen) return { k: 'viral', t: 'You went viral', s: 'Pick your next city', b: 'Choose', go: ['open', 'world'], i: 'world', p: 1, done: 1 };
     if (!s.stats.ups && s.goal > 3) return { k: 'levels', t: 'New: upgrade your bar', s: 'Every piece has levels now', b: 'Go', go: ['piece', 'bar'], i: 'up', p: 0 };
     if (g) return { k: 'g' + s.goal, t: g.t, s: g.s, b: 'Go', go: g.go, i: goalArt(g), p: g.p(s) };
     if (empty && s.cash >= s.bossCost) return { k: 'boss', t: `You have no ${JOBS[empty].title.toLowerCase()}`, s: JOBS[empty].text, b: 'Assign', go: ['who', empty], i: 'staffIcon', p: 0 };
     if (idleUp()) return { k: 'idle', t: 'A builder is free', s: 'Pick your next upgrade', b: 'Go', go: ['open', 'up'], i: 'builder', p: 0 };
     const due = s.daily.tasks.map((t, i) => [t, i]).filter(([t]) => t.v < t.n).sort(([a], [b]) => b.v / b.n - a.v / a.n)[0]; if (due) { const T = TASKS[due[0].k]; return { k: 'd' + due[1], t: T.t(due[0].n), s: 'Target for tonight', b: 'Go', go: ['taskgo', due[1]], i: T.i, p: due[0].v / due[0].n }; }
-    return nx ? { k: 'nx', t: `Become a ${nx.name.toLowerCase()}`, s: `Room for ${nx.cap} guests`, b: 'Go', go: ['open', 'expand'], i: 'expand', p: s.cash / s.price(nx.cost) } : { k: 'fame', t: `Go viral in ${s.cityInfo.name}`, s: `${num(s.fame)} of ${num(s.cityInfo.goal)} popularity`, b: 'Stars', go: ['open', 'stars'], i: 'star', p: s.fame / s.cityInfo.goal };
+    return nx ? { k: 'nx', t: `Become a ${nx.name.toLowerCase()}`, s: `Room for ${nx.cap} guests`, b: 'Go', go: ['open', 'expand'], i: 'expand', p: s.cash / s.price(nx.cost) } : s.viral ? { k: 'away', t: `Your club in ${CITIES[s.mine.find(c => !c.viral).city % CITIES.length].name} needs you`, s: 'Make it go viral to open a new city', b: 'Travel', go: ['open', 'world'], i: 'world', p: 0 } : { k: 'fame', t: `Go viral in ${s.cityInfo.name}`, s: `${num(s.fame)} of ${num(s.cityInfo.goal)} popularity`, b: 'Stars', go: ['open', 'stars'], i: 'star', p: s.fame / s.cityInfo.goal };
   }
   let todo = { go: [] };
 
@@ -334,7 +344,7 @@
     const D3 = h.daily.tasks, call = waits() + h.ready; $('day').hidden = !D3.length || h.goal < 3 && h.daily.days < 2; set('dayn', `${D3.filter(t => t.v >= t.n).length}/${D3.length}`); $('dayu').hidden = !call; set('dayu', call); $('day').setAttribute('aria-label', `Goals and rewards. ${D3.filter(t => t.v >= t.n).length} of ${D3.length} targets done${call ? `, ${call} to collect` : ''}`);
     // badges: something here is affordable right now
     const nx = SIZES[h.room + 1], better = SETS.filter(k => Object.keys(ITEMS).some(id => ITEMS[id].kind === k && ITEMS[id].tier > h.best(k) && h.level >= ITEMS[id].lvl && h.cash >= priceOf(id))).length;
-    const can = { build: better, up: nx && h.cash >= h.price(nx.cost) || idleUp(), staff: h.goal > 7 && h.cash >= h.bossCost && Object.keys(JOBS).some(j => !h.boss(j)), stars: !h.guests.some(g => g.star) && STARS.filter(x => h.level >= x.lvl && !(h.cool[x.id] > 0) && h.cash >= h.starCost(x)).length };
+    const can = { build: better, up: nx && h.cash >= h.price(nx.cost) || idleUp(), staff: h.goal > 7 && h.cash >= h.bossCost && Object.keys(JOBS).some(j => !h.boss(j)), stars: !h.guests.some(g => g.star) && STARS.filter(x => h.level >= x.lvl && !(h.cool[x.id] > 0) && h.cash >= h.starCost(x)).length, world: h.canOpen };
     for (const j of ['bar', 'tips', 'music', 'promo']) { const m = h.boss(j), i = $('m_' + j); i.hidden = !m; if (m) src(i, 'f_' + m.id); }
     const dock = DOCK.map(([k, n, i]) => `<button data-act="open" data-v="${k}" aria-current="${menu === k || k === 'staff' && menu === 'who'}">${pic(i)}${n}${can[k] ? `<u>${can[k] === true ? '!' : can[k]}</u>` : ''}</button>`).join(''); fill($('dock'), dock);
     $('strip').hidden = !strip() || !!visit || !!ghost && low(); if (strip()) {
@@ -345,8 +355,8 @@
       fill($('keep'), h.trial ? `<button class="alt" data-act="untry">Undo</button><button data-act="keep" data-cost="${h.trialCost}">${h.trialCost ? 'Buy ' + money(h.trialCost) : 'Keep it'}</button>` : '');
       const t = tones(), sc = $('tones').querySelector('.scroll'), y = sc ? sc.scrollLeft : 0; $('tones').hidden = !t; if (fill($('tones'), t)) { const e = $('tones').querySelector('.scroll'); if (e) e.scrollLeft = $('tones').at === at ? y : 0; $('tones').at = at; }
     }
-    $('sheet').hidden = !menu || menu === 'piece' || strip() || !!visit; if (!$('sheet').hidden) {
-      set('sheett', menu === 'who' ? `Choose your ${JOBS[job].title.toLowerCase()}` : TITLES[menu]); const html = pane[menu](), act = document.activeElement, typing = act && $('body').contains(act) && /INPUT|TEXTAREA/.test(act.tagName), held = !force && (typing || menu === 'friends' && $('code') && $('code').value);
+    const shut = $('sheet').hidden; $('sheet').hidden = !menu || menu === 'piece' || strip() || !!visit; if (!$('sheet').hidden) { if (shut) $('body').scrollTop = 0;
+      set('sheett', menu === 'who' ? `Choose your ${JOBS[job].title.toLowerCase()}` : TITLES[menu]); const html = pane[menu](), act = document.activeElement, typing = act && $('body').contains(act) && /INPUT|TEXTAREA/.test(act.tagName), held = !force && (typing || menu === 'world' && $('code') && $('code').value);
       if (html !== bodyNow && !held) { const y = $('body').scrollTop, code = $('code') && $('code').value; fill($('body'), bodyNow = html); $('body').scrollTop = y; if (code && $('code')) $('code').value = code; }
     } else bodyNow = $('body').now = '';
     $('piece').hidden = !one; if (one) fill($('piece'), panel()); else $('piece').now = ''; view.setPick(one ? home.byUid(sel) : null);
@@ -403,7 +413,7 @@
   }
 
   // ---------- saving ----------
-  function save() { if (behind || owed > 2000) return; const ok = store.set(KEY, home); store.set(SEEN, Date.now()); if (!ok && saveOk) toast('This browser is not saving your progress'); saveOk = ok; }
+  function save(now) { if (behind || owed > 2000 && !now) return; const ok = store.set(KEY, home); store.set(SEEN, Date.now()); if (!ok && saveOk) toast('This browser is not saving your progress'); saveOk = ok; }
 
   // ---------- the club goes on without you ----------
   // Time you were not here, whether the page was closed, in the background or on a sleeping phone, is played through quickly.
@@ -426,11 +436,14 @@
   function go(data, key) { cancel(); menu = ''; visitAt = Date.now(); const sim = new Sim(data, { visiting: true }); sim.player.look = home.avatar; for (let i = 0; i < 900; i++) { sim.stock = sim.maxStock; sim.step(.05); } sim.events = []; visit = { sim, key }; home.visited(); view.zoom = 1; view.pan = [0, 0]; render(true); }
   function look() { have.me = view.personThumb(home.avatar); $('me').querySelector('img').src = thumbs.me; }
 
+  // The way to another city: its picture fills the screen while the new street is built
+  function trip(i, arrive) { cancel(); menu = ''; const t = $('trip'), t0 = performance.now(); t.style.backgroundImage = `url(img/${PHOTO[i]}.jpg)`; t.querySelector('strong').textContent = CITIES[i].name; t.hidden = false; t.classList.remove('off'); const go = () => { if (behind) return setTimeout(go, 100); arrive(); owed = 0; view.zoom = 1; view.pan = [0, 0]; codeShown = ''; look(); shownCash = home.cash; save(true); render(true); const end = () => performance.now() - t0 < 1700 ? setTimeout(end, 100) : (t.classList.add('off'), setTimeout(() => { t.hidden = true; }, 600)); requestAnimationFrame(() => requestAnimationFrame(end)); }; setTimeout(go, 520); }
+
   // Money from a reward: it flies from the middle of the list to the counter
   function paid(n) { Sound.fx('cash'); toast(`+${money(n)}`, 'cash'); const x = innerWidth / 2, y = innerHeight * .6; fly([[x - 30, y], [x + 10, y - 20], [x + 40, y + 10]]); save(); }
 
   const acts = {
-    open(v) { const room = v === 'expand'; if (room) v = 'up'; if (v === 'crew' || v === 'staff') teamTab = v === 'crew' ? v : 'boss'; if (v === 'crew') { v = 'staff'; menu = ''; } cancel(); target = 0; menu = menu === v || menu === 'who' && v === 'staff' ? '' : v; if (room) requestAnimationFrame(() => { const e = $('body').querySelector('.rooms'); e && e.scrollIntoView({ block: 'center' }); }); if (strip() && !CATS[menu].includes(cat)) cat = CATS[menu][0]; $('body').scrollTop = 0; }, shut() { if (menu === 'dress') { menu = 'piece'; return; } if (menu === 'who') { menu = 'staff'; return; } if (home.trial) toast('You kept your own look'); cancel(); target = 0; menu = ''; }, cat(v) { if (menu === 'dress') { tab = v; return; } cat = v; target = 0; if (ghost) cancel(); },
+    open(v) { if (v === 'friends' || v === 'world') { where = v === 'world' ? 'cities' : v; v = 'world'; } const room = v === 'expand'; if (room) v = 'up'; if (v === 'crew' || v === 'staff') teamTab = v === 'crew' ? v : 'boss'; if (v === 'crew') { v = 'staff'; menu = ''; } cancel(); target = 0; menu = menu === v || menu === 'who' && v === 'staff' ? '' : v; if (room) requestAnimationFrame(() => { const e = $('body').querySelector('.rooms'); e && e.scrollIntoView({ block: 'center' }); }); if (strip() && !CATS[menu].includes(cat)) cat = CATS[menu][0]; $('body').scrollTop = 0; }, shut() { if (menu === 'dress') { menu = 'piece'; return; } if (menu === 'who') { menu = 'staff'; return; } if (home.trial) toast('You kept your own look'); cancel(); target = 0; menu = ''; }, cat(v) { if (menu === 'dress') { tab = v; return; } cat = v; target = 0; if (ghost) cancel(); },
     piece(v) { const o = home.items.filter(k => k.id === v || ITEMS[k.id].kind === v).sort((a, b) => ITEMS[b.id].tier - ITEMS[a.id].tier)[0]; if (o) show(o.uid); },
     up(v) { if (home.startUp(v)) save(); }, rush(v) { const n = adCuts(v), p = v[1] === ':' && D.person(v.slice(2)), name = p ? p.name : ITEMS[v].name; watch('upgrade', n ? `Take ${span(n)} off` : 'Finish it now', () => { home.rush(v); if (home.upOf(v)) toast(`${name}: ${span(n)} off`, p ? 'b_' + p.id : v); }); },
     change() { const uid = sel, o = home.byUid(uid); acts.shop(ITEMS[o.id].cat); target = uid; }, shop(v) { cancel(); target = 0; menu = CATS.style.includes(v) ? 'style' : 'build'; cat = v; only = 'all'; }, only(v) { only = v; },
@@ -466,10 +479,14 @@
     look(v, k) { home.avatar = cleanLook({ ...home.avatar, [k]: v }); home.player.look = home.avatar; look(); },
     mycode() { codeShown = encode(home); const done = navigator.clipboard && navigator.clipboard.writeText(codeShown); done ? done.then(() => toast('Club code copied. Send it to a friend'), () => toast('Select the code below and copy it')) : toast('Select the code below and copy it'); },
     visitcode() { const t = $('code').value; try { const o = decode(t); if (t.replace(/\s/g, '') === encode(home)) return toast('That is your own club'); go(o, String(o.name || 'Club').slice(0, 24)); } catch { toast('That code does not work. Ask your friend to copy it again'); } },
-    sample(v) { go(SAMPLES[v], SAMPLES[v].name); }, old(v) { go(home.archive[v], ''); }, home() { visit = null; owed += Date.now() - visitAt; view.zoom = 1; view.pan = [0, 0]; },
+    sample(v) { go(SAMPLES[v], SAMPLES[v].name); }, home() { visit = null; owed += Date.now() - visitAt; view.zoom = 1; view.pan = [0, 0]; },
     cheer() { const h = store.get(VISITS) || {}, d = today(); if (h[visit.key] === d) return; for (const k in h) if (h[k] !== d) delete h[k]; h[visit.key] = d; store.set(VISITS, h); home.cash += 100; Sound.fx('win'); toast('They felt the love. You earned $100'); save(); },
-    nextcity() { $('dlg').close(); if (home.nextCity()) { cancel(); view.zoom = 1; menu = ''; toast(`Welcome to ${home.cityInfo.name}`); save(); } }, close() { $('dlg').close(); },
-    askreset() { dialog(`<h2>Start over?</h2><p>This erases ${esc(home.name)}, your cash, your medals, your prizes and your old clubs. It cannot be undone.</p><div class="btns"><button class="alt" data-act="reset">Erase everything</button><button data-act="close">Keep my club</button></div>`); },
+    map() { $('dlg').close(); cancel(); menu = 'world'; where = 'cities'; }, where(v) { where = v; $('body').scrollTop = 0; },
+    card(v) { const e = $('town' + v), b = $('body'); b.scrollTo({ top: e.offsetTop - b.offsetTop - 8, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); },
+    askcity(v) { const c = CITIES[v % CITIES.length], more = home.crew < 5; dialog(`<div class="photo" style="background-image:url(img/${PHOTO[v % CITIES.length]}.jpg)"></div><h2>${c.name}</h2><p>${c.look}. You start with an empty room and $500.</p><ul class="keep"><li>${esc(home.name)} stays yours and keeps earning</li><li>Your managers, upgrades and designs come along</li><li>You earn 10% more on every sale, in all your clubs</li>${more ? '<li>You get one more builder</li>' : ''}</ul><div class="btns"><button data-act="nextcity" data-v="${v}">Open the club</button><button class="alt" data-act="close">Not yet</button></div>`); },
+    nextcity(v) { $('dlg').close(); trip(v % CITIES.length, () => { if (home.nextCity(+v)) toast(`Welcome to ${home.cityInfo.name}`); }); },
+    travel(v) { const c = home.archive[v]; if (c) trip((c.city | 0) % CITIES.length, () => { const R = home.travel(+v); if (R) toast(R.cash ? `${home.name} earned ${money(R.cash)} while you were away` : `Welcome back to ${home.cityInfo.name}`, R.cash ? 'cash' : undefined); }); }, close() { $('dlg').close(); },
+    askreset() { dialog(`<h2>Start over?</h2><p>This erases ${esc(home.name)}, your cash, your medals, your prizes and all your clubs. It cannot be undone.</p><div class="btns"><button class="alt" data-act="reset">Erase everything</button><button data-act="close">Keep my club</button></div>`); },
     reset() { $('dlg').close(); home.load({}); cancel(); look(); codeShown = ''; menu = ''; save(); },
     gfx(v) { view.auto = false; view.setQuality(+v); store.set(QUAL, +v); }, sound() { $('snd').setAttribute('aria-pressed', Sound.toggle()); }, zoom(v) { view.zoomBy(+v); },
   };
@@ -518,9 +535,9 @@
   // ---------- loop ----------
   function loop(now) {
     requestAnimationFrame(loop); const dt = Math.min(.1, (now - lastT) / 1000 || 0); lastT = now;
-    const clock = Date.now(), gap = wall ? clock - wall : 0; wall = clock; if (gap > 3000 && !visit && !behind) owed += gap; // the page was asleep
+    const clock = Date.now(), gap = wall ? clock - wall : 0; wall = clock; if (gap > 3000 && !visit && !behind && $('trip').hidden) owed += gap; // the page was asleep
     if (Ads.busy) return; // everything stands still during an ad
-    if (owed > 2000 && !behind && !visit && !$('dlg').open) { const ms = owed; owed = 0; catchUp(ms); } if (behind) { catching(); if (behind) { view.draw(home, 0); return; } }
+    if (owed > 2000 && !behind && !visit && !$('dlg').open && $('trip').hidden) { const ms = owed; owed = 0; catchUp(ms); } if (behind) { catching(); if (behind) { view.draw(home, 0); return; } }
     const s = cur(); if (visit) s.stock = s.maxStock;
     if (!$('dlg').open || s.time > 1) for (let left = dt; left > 0; left -= .05) s.step(Math.min(.05, left));
     drain(s); if (sel && !home.byUid(sel)) cancel(); view.draw(s, dt); if (ghost) spot(); drawNext(); if (mixing && now - mixT > 140) { mixT = now; blend(); } if ($('marks').children.length) marks(); Sound.pump(TRACKS[s.track], s.has('dj'));

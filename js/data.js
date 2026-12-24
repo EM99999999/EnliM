@@ -356,11 +356,11 @@
   ];
   // light = the two colours that light the club in that city
   const CITIES = [
-    { name: 'Lisbon', goal: 700, sky: '#07060a', wall: '#2a1a20', light: ['#ff1f3d', '#2f6bff'], price: 1 },
-    { name: 'Berlin', goal: 1100, sky: '#050708', wall: '#22262a', light: ['#cfe2ff', '#ff1420'], price: 1.15 },
-    { name: 'Miami', goal: 1700, sky: '#07060c', wall: '#241a2c', light: ['#ff2a86', '#16c7e8'], price: 1.3 },
-    { name: 'Tokyo', goal: 2500, sky: '#08050a', wall: '#2b1418', light: ['#ff1a2e', '#8a4dff'], price: 1.5 },
-    { name: 'New York', goal: 3600, sky: '#060608', wall: '#2a2119', light: ['#ff9d2e', '#2f7bff'], price: 1.75 },
+    { name: 'Lisbon', goal: 700, sky: '#07060a', wall: '#2a1a20', light: ['#ff1f3d', '#2f6bff'], price: 1, perk: { k: 'calm', n: .75, name: 'Easy-going crowd', t: 'Guests wait longer before they get angry' }, look: 'Tiled houses, trams and the red bridge' },
+    { name: 'Berlin', goal: 1100, sky: '#050708', wall: '#22262a', light: ['#cfe2ff', '#ff1420'], price: 1.15, perk: { k: 'stay', n: 1.25, name: 'Long nights', t: 'Guests stay 25% longer' }, look: 'Concrete, graffiti and snow' },
+    { name: 'Miami', goal: 1700, sky: '#07060c', wall: '#241a2c', light: ['#ff2a86', '#16c7e8'], price: 1.3, perk: { k: 'vip', n: 1.4, name: 'Rich and famous', t: '40% more VIP guests' }, look: 'Palms, pastel hotels and neon' },
+    { name: 'Tokyo', goal: 2500, sky: '#08050a', wall: '#2b1418', light: ['#ff1a2e', '#8a4dff'], price: 1.5, perk: { k: 'games', n: 1.5, name: 'Game town', t: 'Games and karaoke pay 50% more' }, look: 'Rain, lanterns and giant screens' },
+    { name: 'New York', goal: 3600, sky: '#060608', wall: '#2a2119', light: ['#ff9d2e', '#2f7bff'], price: 1.75, perk: { k: 'star', n: 1.25, name: 'City of stars', t: 'Stars bring 25% more popularity' }, look: 'Brick, steam and yellow taxis' },
   ];
   const SKINS = ['#dba888', '#c98f68', '#9c6440', '#6d4028', '#432515'];
   const HAIRS = ['short', 'quiff', 'long', 'bob', 'bun', 'afro', 'mohawk', 'bald', 'slick', 'fringe', 'curls', 'shag', 'pony', 'braids'];

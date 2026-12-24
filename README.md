@@ -8,7 +8,10 @@ A 3D nightclub management game for the browser. Open `index.html` to play; there
 | `js/daily.js` | Reasons to come back: the daily gift, special nights, targets, the weekly prize and medals |
 | `js/grid.js` | Tile grid, multi-tile placement, anchor points, A* pathfinding |
 | `js/sim.js` | Guest and staff state machines, ticket queue, half-second economy tick, upgrades, managers, time away, save and load |
-| `js/models.js`, `js/people.js`, `js/city.js` | 3D models of the furniture, the guests and staff, and the street with its skyline |
+| `js/models.js`, `js/people.js` | 3D models of the furniture, and of the guests and staff |
+| `js/moves.js` | How people move: 13 dance moves, walking, sitting, talking, drinking, staff and DJ at work |
+| `js/city.js` | The five cities: streets, buildings, landmarks, weather, traffic |
+| `js/world.js`, `img/` | The dots of the world map (Natural Earth, public domain) and one picture of each city, taken in the game |
 | `js/decor.js` | Models of the decoration: standing pieces, wall and ceiling pieces, rugs, games |
 | `js/more.js` | The second line of models: more bars, floors, DJ booths, lounges, sofas, tables, plants, restrooms, decoration and games |
 | `js/prizes.js` | Models of the pieces that can only be won |
@@ -41,6 +44,19 @@ Extras in `ITEMS`: `seats` (`[x, y, quarter turns]` for each seat), `solid` (til
 - `LOOKS` are complete ready-made looks. The player can save up to six looks of their own.
 - Something not yet bought can be tried on. It shows in the club, but is not saved until it is paid for.
 - To add a wall or floor, add it to `STYLE` and paint a mask of the same name in `js/style.js`.
+
+## Cities
+
+A club that went viral opens the door to one more city, and the player picks which. The new club starts from an empty room and $500. The old one stays owned, and "World" in the dock travels between them.
+
+- Each city in `CITIES` has its goal, prices, light, an advantage (`perk`) and its own streets in `js/city.js` (`PLACE`, `LAND`, `PROPS`).
+- Levels, managers, designs, medals, daily rewards and prize pieces belong to the player and count in every club. Cash, furniture, popularity and club level belong to the club.
+- A parked club earns 3 minutes of its normal income per hour, for 24 hours at most, into its own till (`parked` in `js/sim.js`).
+- Every new city gives 10% more on all sales and one more builder (`reach`). After the fifth city a second tour begins, with higher goals.
+
+## People
+
+`Models.animate(person, {mode, …})` in `js/moves.js` poses a person. A move only says where hips, chest, head, hands and feet go; arms and legs then reach for those points, so feet stay on the floor. Changes are blended. Dancers pick moves that fit the music (`STYLE`) and change every 16 beats. When the crowd is on fire, there is confetti and the whole floor jumps for 8 of every 32 beats. With reduced motion switched on in the system, people hold still poses.
 
 ## Managers and time away
 
@@ -97,7 +113,9 @@ Cash rewards are set in minutes of play (`worth` in `js/sim.js`), so they stay u
 | `ad/music.py` | The track and all the sounds, made from scratch |
 | `ad/titles.js`, `ad/finish.py` | Draw the words, then put pictures, words and sound together |
 
-Only in the film: the city landmarks, the jumping crowd, the confetti, sparks and falling cash, the carpet over the street and the brick wall at the end.
+The film was made with the game as it was in commit `cb1ab9e`. The camera and the cities have changed since, so check that commit out before rendering it again.
+
+Only in the film: the film's own landmarks, the jumping crowd, the confetti, sparks and falling cash, the carpet over the street and the brick wall at the end.
 
 It needs Playwright for Node, ffmpeg, and numpy, scipy and opencv for Python. For the wide version:
 
@@ -112,4 +130,4 @@ For the tall version use `tall`, 2160 and 1080 instead. Its words stay in the pa
 
 ## Tests
 
-The simulation has no graphics code, so it can be tested on its own: `node --test test/sim.test.js`
+The simulation has no graphics code, so it can be tested on its own: `node --test test/*.test.js`

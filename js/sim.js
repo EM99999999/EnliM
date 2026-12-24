@@ -60,7 +60,7 @@
       s = modernise(s && typeof s === 'object' ? s : {});
       this.nonce = ++nonce;
       this.name = String(s.name || 'Club Nova').slice(0, 24);
-      this.city = int(s.city, 0, 999, 0);
+      this.city = int(s.city, 0, 999, 0); this.reach = int(s.reach, 0, 999, this.city); // reach = clubs opened after the first one
       this.cash = Math.max(0, int(s.cash, 0, 1e9, 500)); this.level = int(s.level, 1, 99, 1); this.xp = int(s.xp, 0, 1e7, 0);
       this.fame = Math.max(0, +s.fame || 0); this.room = int(s.room, 0, 3, 0);
       this.viral = !!s.viral;
@@ -68,7 +68,7 @@
       this.loadStyle(s); this.avatar = cleanLook(s.avatar);
       this.tips = int(s.tips, 0, 1e7, Array.isArray(s.items) ? 0 : 25); this.goal = int(s.goal, 0, GOALS.length, 0); this.goalDone = false;
       const st = s.stats || {}; this.stats = {}; for (const k of ['tips', 'refills', 'promos', 'stars', 'ups', 'built', 'ads', 'styled']) this.stats[k] = int(st[k], 0, 1e9, 0);
-      this.archive = Array.isArray(s.archive) ? s.archive.slice(-12) : [];
+      this.archive = Array.isArray(s.archive) ? s.archive.filter(c => c && typeof c === 'object').slice(-40) : []; for (const c of this.archive) if (!(+c.at > 0 && +c.at <= this.now())) c.at = this.now();
       this.loadLevels(s); this.loadDaily(s);
       this.items = []; this.grid.rebuild([], SIZES[this.room].n);
       for (const o of (Array.isArray(s.items) ? s.items : START_ITEMS).slice(0, 400)) {
@@ -89,7 +89,7 @@
     }
     toJSON() {
       return {
-        v: 4, name: this.name, city: this.city, cash: Math.round(this.cash), level: this.level, xp: Math.round(this.xp), fame: Math.round(this.fame), viral: this.viral, room: this.room, tips: Math.round(this.tips), goal: this.goal, stats: this.stats,
+        v: 4, name: this.name, city: this.city, reach: this.reach, cash: Math.round(this.cash), level: this.level, xp: Math.round(this.xp), fame: Math.round(this.fame), viral: this.viral, room: this.room, tips: Math.round(this.tips), goal: this.goal, stats: this.stats,
         stock: this.stock, track: this.track, flow: Math.round(this.flow), style: this.saveStyle(), owned: this.owned, avatar: this.avatar, archive: this.archive, looks: this.looks,
         lv: this.lv, ups: this.ups.map(u => ({ id: u.id, end: Math.round(u.end), of: Math.round(u.total) })),
         items: this.items.map(o => ({ itemID: o.id, gridX: o.x, gridY: o.y, rotation: o.r, color: o.c, ...(o.g && { glow: o.g }), ...(o.f && { cloth: o.f }), ...(o.m && { metal: o.m }), ...(o.v && { design: o.v }), ...(ITEMS[o.id].words && { text: o.t }) })),
@@ -113,7 +113,7 @@
     setLevel(id, n) { this.lv[id] = n; this.memo = {}; }
     get topLevel() { return Math.max(1, ...Object.values(this.lv)); }
     // How many upgrades can run at once. Every new city adds a builder.
-    get crew() { return 2 + Math.min(3, this.city); }
+    get crew() { return 2 + Math.min(3, this.reach); }
     // Upgrades of pieces and managers' courses share one list. A course has the id 'm:' and the manager's name, and needs no builder.
     get works() { return this.ups.filter(u => !boss(u.id)); }
     upOf(id) { return this.ups.find(u => u.id === id); }
@@ -145,7 +145,9 @@
     get dj() { const o = this.kind('dj')[0]; return o ? this.stat(o.id) : null; }
     get lightColors() { const l = this.design('light'); return l.id === 'own' ? [l.a, l.b] : LIGHTS[l.id] || this.cityInfo.light; }
     get cityInfo() { const c = CITIES[this.city % CITIES.length], tour = Math.floor(this.city / CITIES.length); return { ...c, goal: Math.round(c.goal * (1 + tour)), price: c.price * (1 + tour * .5) }; }
-    get bonus() { return 1 + this.city * .1; }
+    get bonus() { return 1 + this.reach * .1; }
+    // What this city is known for
+    perk(k) { const p = CITIES[this.city % CITIES.length].perk; return p.k === k ? p.n : 1; }
     get cap() { return SIZES[this.room].cap; }
     get xpNeed() { return Math.round(45 * Math.pow(this.level, 1.45)); }
     price(base) { return Math.round(base * this.cityInfo.price / 5) * 5; }
@@ -461,7 +463,7 @@
       }
     }
     awayStars(R) { // the talent manager spends the budget on the biggest name it allows, one every three hours at most
-      const x = R.pot.stars && this.has('dance') && this.pickStar(R.pot.stars); if (!x) return; this.duty = null; const c = this.starCost(x), n = Math.min(Math.floor(R.pot.stars / c), Math.max(1, Math.round(R.open / 3))), k = this.gain('stars'), f = Math.round(n * x.fame * (.75 + (this.has(x.item) ? .25 : 0)) * (1 + k.fame));
+      const x = R.pot.stars && this.has('dance') && this.pickStar(R.pot.stars); if (!x) return; this.duty = null; const c = this.starCost(x), n = Math.min(Math.floor(R.pot.stars / c), Math.max(1, Math.round(R.open / 3))), k = this.gain('stars'), f = Math.round(n * x.fame * (.75 + (this.has(x.item) ? .25 : 0)) * (1 + k.fame) * this.perk('star'));
       this.cash -= n * c; this.fame += f; this.stats.stars += n; R.stars = { id: x.id, n, cost: n * c, fame: f };
     }
     awayBuild(R, ms) { // the works manager keeps the builders going, one upgrade after the other
@@ -482,13 +484,30 @@
       Object.assign(g, { star: s, state: 'arrive', life: 45, genre: GENRES.indexOf(s.genre), vip: true, thirst: 0, hype: 100, bladder: 0, patience: 1e9, starT: 0 });
       this.guests.push(g); this.cool[id] = 150; this.stats.stars++; this.tally('star'); this.enter(g); this.say('star', { name: s.name }); return true;
     }
-    nextCity() {
-      if (!this.viral) return false;
+// ---------- clubs in several cities ----------
+    // City numbers go on after the last city: 5 is the second club in the first city, with a higher goal.
+    // Every club that goes viral opens the door to one more city. A place gets a second club when all the others have one.
+    get mine() { return [{ city: this.city, viral: this.viral, name: this.name, here: true }, ...this.archive.map((c, i) => ({ city: c.city | 0, viral: c.viral !== false, name: String(c.name || 'Club').slice(0, 24), i, c }))].sort((a, b) => a.city - b.city); }
+    get openCities() { const L = CITIES.length, n = CITIES.map((_, i) => this.mine.filter(c => c.city % L === i).length), least = Math.min(...n), last = Math.max(-1, ...this.mine.map(c => c.city)); return CITIES.map((_, i) => i).filter(i => n[i] === least).map(i => { let k = i + least * L; while (this.mine.some(c => c.city === k)) k += L; return k; }).sort((a, b) => (a < last) - (b < last) || a - b); }
+    get canOpen() { return !this.visiting && this.mine.every(c => c.viral); }
+    // A club you left keeps running quietly. The money waits in its own till.
+    parked(c) { const h = clamp((this.now() - c.at) / 36e5, 0, 24), f = Number.isFinite(+c.flow) && c.flow !== null ? +c.flow : 300; return { hours: h, cash: Math.round(clamp(f, 0, 1e7) * 3 * h) }; }
+    // This club as it is stored while you are in another one. What belongs to you, and not to the club, stays out.
+    pack() { const { archive, reach, lv, ups, looks, team, owned, avatar, daily, life, feats, store, won, had, ...club } = this.toJSON(); return { ...club, avatar, at: this.now() }; }
+    enterClub(club, archive, reach, store, looks) {
+      const j = this.toJSON(), on = this.on; this.load({ ...club, v: 4, avatar: j.avatar, archive, reach, lv: j.lv, ups: j.ups, looks: looks || j.looks, team: j.team, owned: j.owned, daily: j.daily, life: j.life, feats: j.feats, won: j.won, had: j.had, store });
+      if (on) { this.on = true; this.night = Daily.nightOf(this.daily.day); this.refit(); } this.say('city', {});
+    }
+    nextCity(to = this.openCities[0]) {
+      if (!this.canOpen || !this.openCities.includes(to)) return false;
       // The new room is bare, but every design you bought is still yours, and this look is kept for one-tap use.
-      const { archive, ups, looks, team, owned, style, daily, life, feats, store, won, had, ...old } = this.toJSON(), on = this.on, kept = this.chic && looks.length < 6 ? [...looks, { name: this.cityInfo.name + ' look', style }] : looks;
-      this.load({ v: 4, city: this.city + 1, avatar: this.avatar, name: this.name, items: START_ITEMS.slice(0, 3), archive: [...archive, { ...old, style }], lv: this.lv, ups: this.ups, team, looks: kept, owned, stats: { styled: 1 }, daily, life, feats, won, had, store: this.packed() });
-      if (on) { this.on = true; this.night = Daily.nightOf(this.daily.day); this.refit(); }
-      this.say('city', {}); return true;
+      const looks = this.chic && this.looks.length < 6 ? [...this.looks, { name: this.cityInfo.name + ' look', style: this.saveStyle() }] : this.looks;
+      this.enterClub({ city: to, name: this.name, items: START_ITEMS.slice(0, 3), stats: { styled: 1 } }, [...this.archive, this.pack()], this.reach + 1, this.packed(), looks); return true;
+    }
+    // Back to a club you own. Returns what it earned meanwhile. Prizes you carry go back to where they stood.
+    travel(i) {
+      const old = this.archive[i]; if (!old || this.visiting) return null; const c = modernise(old), R = this.parked(old), store = this.packed(), items = (Array.isArray(c.items) ? c.items : START_ITEMS).filter(o => { const id = o && (o.itemID || o.id); if (!own(ITEMS, id) || !ITEMS[id].prize) return true; if (!store[id]) return false; if (!--store[id]) delete store[id]; return true; });
+      this.enterClub({ ...c, items, viral: c.viral !== false, cash: Math.max(0, +c.cash || 0) + R.cash }, [...this.archive.filter((_, k) => k !== i), this.pack()], this.reach, store); return R;
     }
     collect(id) { const c = this.coins.find(k => k.id === id); if (!c) return; this.coins = this.coins.filter(k => k !== c); this.stats.tips += c.v; this.log.tips += c.v; this.tally('tips', c.v); this.earn(c.v, c.x, c.y); this.addXp(1); }
     // One tap collects the tip jar and everything on the floor.
@@ -554,7 +573,7 @@
 
     // ---------- guest state machine ----------
     spawn() {
-      const share = this.kind('vip').reduce((m, o) => Math.max(m, this.stat(o.id).share), 0), vip = this.rng() < (this.night.vip ? Math.max(.1, share * this.night.vip) : share), r = () => this.rng();
+      const share = this.kind('vip').reduce((m, o) => Math.max(m, this.stat(o.id).share), 0), vip = this.rng() < (this.night.vip ? Math.max(.1, share * this.night.vip) : share) * this.perk('vip'), r = () => this.rng();
       const any = l => l[Math.floor(r() * l.length)], fem = r() < .5, fit = any(fem ? ['dress', 'dress', 'sequin', 'crop'] : ['jacket', 'shirt', 'shirt', 'leather', 'vest']);
       const look = {
         skin: Math.floor(r() * 5), hair: any(HAIRC), hs: any(fem ? ['long', 'long', 'bob', 'bun', 'afro', 'fringe', 'curls', 'pony', 'braids'] : ['short', 'short', 'quiff', 'slick', 'shag', 'afro', 'mohawk', 'bald']), fit,
@@ -563,7 +582,7 @@
       const g = this.agent('guest', look, DOOR_X + .5 + 6, this.grid.size + 1.2);
       Object.assign(g, {
         state: 'queue', vip, genre: r() < (this.promoT > 0 ? .85 : .7) ? (this.promoT > 0 ? GENRES.indexOf(TRACKS[this.track].genre) : this.night.genre ?? this.crowd) : Math.floor(r() * GENRES.length), trouble: !vip && r() < .07,
-        thirst: 40 + r() * 50, hype: 20 + r() * 40, bladder: r() * 30, patience: 100, life: 55 + r() * 40 + (this.dj ? this.dj.tier * 5 : 0), t: 0, wait: 0, spent: 0,
+        thirst: 40 + r() * 50, hype: 20 + r() * 40, bladder: r() * 30, patience: 100, life: (55 + r() * 40 + (this.dj ? this.dj.tier * 5 : 0)) * this.perk('stay'), t: 0, wait: 0, spent: 0,
       });
       this.guests.push(g);
     }
@@ -614,7 +633,7 @@
       else g.state = 'pause';
     }
     think(g) {
-      if (g.state === 'queue') { g.patience -= 1; if (g.patience <= 0) { g.gone = true; this.sour = Math.min(25, this.sour + 1); } return; }
+      if (g.state === 'queue') { g.patience -= this.perk('calm'); if (g.patience <= 0) { g.gone = true; this.sour = Math.min(25, this.sour + 1); } return; }
       if (g.state === 'leave') return;
       const match = this.has('dj') && TRACKS[this.track].genre === GENRES[g.genre]; g.match = match;
       g.life -= TICK; g.t += TICK;
@@ -626,10 +645,10 @@
       switch (g.state) {
         case 'idle': this.decide(g); break;
         case 'pause': if (g.t > 1.5) g.state = 'idle'; break;
-        case 'waitDrink': g.wait += TICK; g.patience -= this.stock ? 1.8 : 3; if (g.patience <= 0) this.leave(g, 'angry'); break;
+        case 'waitDrink': g.wait += TICK; g.patience -= (this.stock ? 1.8 : 3) * this.perk('calm'); if (g.patience <= 0) this.leave(g, 'angry'); break;
         case 'wc': { const wc = this.stat((this.byUid(g.claimUid) || { id: 'wc' }).id); if (g.t > wc.visit) { this.fillJar(wc.fee); g.bladder = 0; g.patience = Math.min(100, g.patience + 10); this.release(g); g.state = 'idle'; } break; }
         case 'game': { // one turn, then they pay
-          const o = this.byUid(g.claimUid), st = o && this.stat(o.id); g.patience = Math.min(100, g.patience + .6); if (!st || g.t > st.visit) { if (st) { this.earn(st.fee * (g.vip ? 1.5 : 1) * (this.night.game || 1), g.x, g.y); this.log.games++; this.tally('games'); g.hype = Math.min(100, g.hype + 15); } this.release(g); g.state = 'idle'; } break;
+          const o = this.byUid(g.claimUid), st = o && this.stat(o.id); g.patience = Math.min(100, g.patience + .6); if (!st || g.t > st.visit) { if (st) { this.earn(st.fee * (g.vip ? 1.5 : 1) * (this.night.game || 1) * this.perk('games'), g.x, g.y); this.log.games++; this.tally('games'); g.hype = Math.min(100, g.hype + 15); } this.release(g); g.state = 'idle'; } break;
         }
         case 'sit': case 'table': { // getting up is when they tip, except in a lounge, where VIPs tip as they go
           const it = ITEMS[(this.byUid(g.claimUid) || {}).id] || {}, lounge = it.kind === 'vip'; g.patience = Math.min(100, g.patience + 1 + (it.tier || 1) * .3);
@@ -645,7 +664,7 @@
     }
     starTick(g, match) {
       const s = g.star, k = .5 + (match ? .25 : 0) + (this.has(s.item) ? .25 : 0);
-      const q = this.gain('stars'); this.fame += s.fame * k / 90 * (q ? 1 + q.fame : 1) * (this.night.fame || 1); g.starT += TICK;
+      const q = this.gain('stars'); this.fame += s.fame * k / 90 * (q ? 1 + q.fame : 1) * (this.night.fame || 1) * this.perk('star'); g.starT += TICK;
       if (g.life <= 0 && g.state !== 'leave') { this.leave(g, 'happy'); this.say('toast', { text: `${s.name} left. The city is talking!` }); }
     }
     dropCoin(g) {

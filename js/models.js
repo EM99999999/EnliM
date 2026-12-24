@@ -379,6 +379,10 @@
       for (const s of [-1, 1]) b.add(new T.BoxGeometry(.42, 1.15, .06).rotateZ(s * .32).translate(s * .27, 1.62, -.03 * s), s > 0 ? '#c9203a' : '#8f1228', 'satin'); b.cyl(.72, .72, .16, 0, .6, 0, '#f0b840', [.75, .26, .12], { rx: Math.PI / 2, seg: 40 }).ring(.68, .07, 0, .68, .08, '#ffdc8a', [.75, .26, .12], { seg: 44 });
       const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? .19 : .42; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } s.closePath(); b.add(new T.ExtrudeGeometry(s, { depth: .05, bevelEnabled: true, bevelSize: .03, bevelThickness: .04, bevelSegments: 2 }).translate(0, .67, .09), '#fff0c4', [.7, .24, .2]);
     },
+    world(b) { // a globe on a brass stand
+      b.ball(.92, .92, .92, 0, 1.25, 0, '#173a78', 'gloss', { seg: 40, rows: 28 }); for (const [la, lo] of World.onBall()) { const a = lo - .1, g = new T.CylinderGeometry(.034, .034, .02, 6).translate(0, .93, 0).rotateX(Math.PI / 2 - la).rotateY(a); b.add(g.translate(0, 1.25, 0), '#7fe0ff', 'glow'); } for (const [la, lo] of [[.675, -.16], [.916, .23], [.71, -1.29], [.45, -1.4]]) b.add(new T.SphereGeometry(.09, 14, 10).translate(0, .99, 0).rotateX(Math.PI / 2 - la).rotateY(lo - .1).translate(0, 1.25, 0), '#ffb52e', 'glow');
+      b.ring(1.06, .045, 0, 1.25, 0, '#e3b458', 'brass', { seg: 48 }).cyl(.05, .07, .3, 0, .06, 0, '#e3b458', 'brass').cyl(.42, .5, .09, 0, 0, 0, '#e3b458', 'brass', { seg: 32 });
+    },
     friends(b) { b.box(1.5, 2.1, .12, 0, 0, -.1, '#1b1922', 'satin').box(1.7, .1, .16, 0, 2.1, -.1, '#ff2440', 'glow').box(.1, 2.2, .16, -.8, 0, -.1, '#ff2440', 'glow').box(.1, 2.2, .16, .8, 0, -.1, '#ff2440', 'glow').box(1.3, .02, 1.3, 0, 0, .7, '#7d1022', 'velvet'); for (const s of [-1, 1]) b.cyl(.16, .18, .05, s * .95, 0, 1, '#e3b458', 'brass').cyl(.035, .035, .95, s * .95, 0, 1, '#e3b458', 'brass').ball(.08, .08, .08, s * .95, 1, 1, '#e3b458', 'brass'); },
   };
   const iconModel = n => { const b = new Builder(); ICONS[n](b); const g = new T.Group(); g.add(b.build()); return g; };

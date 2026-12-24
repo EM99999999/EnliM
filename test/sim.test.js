@@ -111,7 +111,7 @@ test('one ad takes off half an hour, and five ads finish any upgrade', () => {
 });
 test('two upgrades at a time, one more builder per city, nothing for free', () => {
   const [s] = timed(); s.cash = 1e6; assert.ok(s.startUp('bar')); assert.ok(!s.startUp('bar')); assert.ok(s.startUp('dj')); assert.match(s.whyNotUp('dance'), /busy/); assert.ok(!s.startUp('dance')); assert.match(s.whyNotUp('statue'), /Buy one/);
-  const [p] = timed(); p.cash = 10; assert.ok(!p.startUp('bar')); assert.equal(p.ups.length, 0); assert.equal(p.cash, 10); p.city = 2; assert.equal(p.crew, 4); p.city = 50; assert.equal(p.crew, 5);
+  const [p] = timed(); p.cash = 10; assert.ok(!p.startUp('bar')); assert.equal(p.ups.length, 0); assert.equal(p.cash, 10); p.reach = 2; assert.equal(p.crew, 4); p.reach = 50; assert.equal(p.crew, 5);
 });
 test('upgrades carry on while the game is closed, and a changed clock cannot break them', () => {
   const [s, c] = timed(); s.cash = 1e6; s.startUp('bar'); s.startUp('dance'); const j = JSON.parse(JSON.stringify(s));

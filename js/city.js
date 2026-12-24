@@ -227,7 +227,7 @@
   // The yellow tram of Lisbon
   function tram() {
     const b = new Builder(), Y = '#f2b21a', W = '#f4ead2'; b.box(1.5, .62, 4.4, 0, .22, 0, Y, 'satin').box(1.46, .7, 4.3, 0, .84, 0, W, 'satin').box(1.56, .1, 4.5, 0, 1.54, 0, Y, 'satin').box(1.1, .16, 3.6, 0, 1.64, 0, '#e8e0cc', 'satin').box(1.2, .26, 3.4, 0, .02, 0, '#17161b', 'matte');
-    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) b.box(.02, .48, .52, s * .74, .95, -1.65 + i * .66, '#ffdc9a', [0, 1, .85, 0]); for (const s of [-1, 1]) { b.box(1.2, .5, .02, 0, .94, s * 2.16, '#ffe6b8', [0, 1, .7, 0]); b.ball(.09, .09, .04, 0, .55, s * 2.22, s > 0 ? '#fff4d8' : '#ff2a1a', 'hot'); } b.box(.05, .9, .05, 0, 1.75, -.4, '#24262c', 'steel', { rx: -.5 }); return b.geometry();
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) b.box(.02, .48, .52, s * .74, .95, -1.65 + i * .66, '#ffdc9a', [0, 1, .5, 0]); for (const s of [-1, 1]) { b.box(1.2, .5, .02, 0, .94, s * 2.16, '#ffe6b8', [0, 1, .4, 0]); b.ball(.09, .09, .04, 0, .55, s * 2.22, s > 0 ? '#fff4d8' : '#ff2a1a', 'hot'); } b.box(.05, .9, .05, 0, 1.75, -.4, '#24262c', 'steel', { rx: -.5 }); return b.geometry();
   }
   const UMB = new T.SphereGeometry(.42, 12, 5, 0, 6.2832, 0, 1.15).scale(1, .72, 1), POLE = new T.CylinderGeometry(.008, .008, .8, 5);
 
