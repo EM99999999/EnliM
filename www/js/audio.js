@@ -46,6 +46,7 @@ const S = {
   slip: () => { hiss(300, 5200, .32, .44, 1.1); osc(1320, 660, .55, .11); osc(82, 48, .4, .3); },
   open: () => { osc(660, 655, .9, .12); osc(990, 984, .7, .07); drum(70, .4, ac.currentTime); },
   stab: () => { hiss(1500, 260, .16, .34, .8); osc(120, 50, .16, .3, 'triangle'); },
+  tread: () => gate('tr', 160) && (drum(44, .22, ac.currentTime), hiss(260, 90, .09, .08, .7)),
   thud: () => gate('th', 90) && (drum(58, .5, ac.currentTime), hiss(420, 120, .16, .22, .7)),
   beat: n => osc(1050 * 2 ** (n / 12), 1050 * 2 ** (n / 12), .08, .045, 'triangle'),
   dash: () => hiss(500, 3800, .22, .22, .9),

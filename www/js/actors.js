@@ -1,39 +1,27 @@
 // Samurai, soldiers and demons: sculpted here, moved by real animation clips on the graphics chip.
 import * as T from 'three';
 import { CLIPS, ROWS, DATA } from './motion.js';
+import { POS, BONE, NB, SHAPES, joints, shaped } from './shapes.js';
 
-/* ---------- skeleton in adult proportions, standing in a T pose and facing +z ---------- */
-const NAMES = ['hips', 'spine', 'chest', 'armL', 'foreL', 'wristL', 'handL', 'gripL', 'armR', 'foreR', 'wristR', 'handR', 'gripR', 'head', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR'];
-const PARENT = [-1, 0, 1, 2, 3, 4, 5, 6, 2, 8, 9, 10, 11, 2, 0, 14, 15, 16, 0, 18, 19, 20];
-const arm = s => [[.2 * s, 1.5, 0], [.47 * s, 1.5, -.01], [.72 * s, 1.5, 0], [.78 * s, 1.5, 0], [.83 * s, 1.47, .02]], leg = s => [[.115 * s, .93, 0], [.12 * s, .5, .015], [.12 * s, .1, -.02], [.12 * s, .03, .12]];
-export const POS = [[0, .98, 0], [0, 1.1, 0], [0, 1.32, 0], ...arm(1), ...arm(-1), [0, 1.6, 0], ...leg(1), ...leg(-1)];
-export const BONE = Object.fromEntries(NAMES.map((n, i) => [n, i]));
-const NB = 22, LEG = 1.75;
-
-let boneTex, uBones = { value: null };
-const CPU = [], TURN = new Float32Array(ROWS * NB * 4), SPOT = new Float32Array(ROWS * NB * 3); // every joint of every pose, for capes, ribbons and grips
-function motion() {
-  if (boneTex) return boneTex;
-  const raw = atob(DATA), u = new Uint8Array(raw.length); for (let i = 0; i < u.length; i++) u[i] = raw.charCodeAt(i); const D = new Int16Array(u.buffer), S = 3 + NB * 4;
-  const px = new Uint16Array(NB * 3 * ROWS * 4), h = T.DataUtils.toHalfFloat, q = [...Array(NB)].map(() => new T.Quaternion()), w = [...Array(NB)].map(() => new T.Vector3()), v = new T.Vector3(), m = new T.Matrix4();
-  for (let r = 0; r < ROWS; r++) {
-    const o = r * S; for (let b = 0; b < NB; b++) {
-      q[b].set(D[o + 3 + b * 4], D[o + 4 + b * 4], D[o + 5 + b * 4], D[o + 6 + b * 4]).normalize(); const P = PARENT[b];
-      if (P < 0) w[b].set(D[o] / 8000 * 1.3, POS[0][1] + D[o + 1] / 8000 * LEG, D[o + 2] / 8000 * 1.3); else w[b].set(POS[b][0] - POS[P][0], POS[b][1] - POS[P][1], POS[b][2] - POS[P][2]).applyQuaternion(q[P]).add(w[P]);
-      m.makeRotationFromQuaternion(q[b]); v.set(...POS[b]).applyQuaternion(q[b]); const e = m.elements, tx = w[b].x - v.x, ty = w[b].y - v.y, tz = w[b].z - v.z, i = (r * NB * 3 + b * 3) * 4;
-      [e[0], e[4], e[8], tx, e[1], e[5], e[9], ty, e[2], e[6], e[10], tz].forEach((x, k) => px[i + k] = h(x)); q[b].toArray(TURN, (r * NB + b) * 4); w[b].toArray(SPOT, (r * NB + b) * 3);
-    }
-    CPU[r] = [w[2].clone().add(v.set(0, .2, -.12).applyQuaternion(q[2])), w[12].clone(), new T.Vector3(0, 0, 1).applyQuaternion(q[12])];
+/* ---------- movement: every joint of every pose, for each shape of body ---------- */
+export { POS, BONE, SHAPES };
+let raw; const RIGS = {};
+function motion(shape = '') {
+  if (RIGS[shape]) return RIGS[shape];
+  if (!raw) { const t = atob(DATA), u = new Uint8Array(t.length); for (let i = 0; i < u.length; i++) u[i] = t.charCodeAt(i); raw = new Int16Array(u.buffer); }
+  const J = joints(raw, ROWS, SHAPES[shape]), px = new Uint16Array(NB * 3 * ROWS * 4), h = T.DataUtils.toHalfFloat, q = new T.Quaternion(), w = new T.Vector3(), v = new T.Vector3(), m = new T.Matrix4();
+  for (let r = 0; r < ROWS; r++) for (let b = 0; b < NB; b++) {
+    q.fromArray(J.turn, (r * NB + b) * 4); w.fromArray(J.spot, (r * NB + b) * 3); m.makeRotationFromQuaternion(q); v.set(...J.rest[b]).applyQuaternion(q); const e = m.elements, tx = w.x - v.x, ty = w.y - v.y, tz = w.z - v.z, i = (r * NB * 3 + b * 3) * 4;
+    [e[0], e[4], e[8], tx, e[1], e[5], e[9], ty, e[2], e[6], e[10], tz].forEach((x, k) => px[i + k] = h(x));
   }
-  boneTex = new T.DataTexture(px, NB * 3, ROWS, T.RGBAFormat, T.HalfFloatType); boneTex.minFilter = boneTex.magFilter = T.LinearFilter; boneTex.needsUpdate = true; uBones.value = boneTex; return boneTex;
+  const tex = new T.DataTexture(px, NB * 3, ROWS, T.RGBAFormat, T.HalfFloatType); tex.minFilter = tex.magFilter = T.LinearFilter; tex.needsUpdate = true; return RIGS[shape] = { ...J, u: { value: tex } };
 }
 /* time in a clip becomes a row in the texture; k from 0 to 1 */
 export const at = (clip, k) => { const c = CLIPS[clip]; k = c[3] ? k - Math.floor(k) : Math.min(1, Math.max(0, k)); return c[0] + k * (c[1] - 1); };
 export const secs = clip => CLIPS[clip][2];
-export const anchor = (row, i = 0) => CPU[Math.round(row)][i];
 // where joint b is between two rows, k of the way from the first to the second
 const _qa = new T.Quaternion(), _va = new T.Vector3();
-export const jointAt = (b, r0, r1, k, p, q) => { const i = Math.round(r0) * NB + b, j = Math.round(r1) * NB + b; p.fromArray(SPOT, i * 3); q.fromArray(TURN, i * 4); if (k > .01 && i !== j) { p.lerp(_va.fromArray(SPOT, j * 3), k); q.slerp(_qa.fromArray(TURN, j * 4), k); } };
+export const jointAt = (b, r0, r1, k, p, q, shape) => { const R = motion(shape), i = Math.round(r0) * NB + b, j = Math.round(r1) * NB + b; p.fromArray(R.spot, i * 3); q.fromArray(R.turn, i * 4); if (k > .01 && i !== j) { p.lerp(_va.fromArray(R.spot, j * 3), k); q.slerp(_qa.fromArray(R.turn, j * 4), k); } };
 
 /* ---------- material shared by every solid thing in the game ---------- */
 const SK0 = `
@@ -147,7 +135,7 @@ glowOf += diffuseColor.rgb * texture2D(metalnessMap, vMapUv).r * uLit;
 const patch = (m, skin, fx, depth, tex) => {
   m.defines = { ...m.defines }; if (skin) m.defines.SKIN = 1; if (tex) m.defines.TEX = 1;
   m.onBeforeCompile = s => {
-    s.uniforms.uBones = uBones; s.uniforms.uLimb = m.userData.limb || (m.userData.limb = { value: 0 }); s.uniforms.uGait = m.userData.gait || (m.userData.gait = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uGlow = m.userData.glow || (m.userData.glow = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uTone = m.userData.tone || (m.userData.tone = { value: new T.Vector4(0, 1, 1, 0) }); s.uniforms.uFx = { value: fx || new T.Vector4(0, 0, 0, 0) }; s.uniforms.uPop = m.userData.pop ||= { value: 0 }; if (m.userData.dye) { s.uniforms.uDye = m.userData.dye; s.uniforms.uLit = m.userData.lit; s.uniforms.uEdge = m.userData.edge; }
+    s.uniforms.uBones = motion(m.userData.shape).u; s.uniforms.uLimb = m.userData.limb || (m.userData.limb = { value: 0 }); s.uniforms.uGait = m.userData.gait || (m.userData.gait = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uGlow = m.userData.glow || (m.userData.glow = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uTone = m.userData.tone || (m.userData.tone = { value: new T.Vector4(0, 1, 1, 0) }); s.uniforms.uFx = { value: fx || new T.Vector4(0, 0, 0, 0) }; s.uniforms.uPop = m.userData.pop ||= { value: 0 }; if (m.userData.dye) { s.uniforms.uDye = m.userData.dye; s.uniforms.uLit = m.userData.lit; s.uniforms.uEdge = m.userData.edge; }
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SK0).replace('#include <begin_vertex>', (depth ? SK1 : '') + 'vec3 transformed = P;')
       .replace('#include <beginnormal_vertex>', SK1 + (skin ? 'vec3 objectNormal = mat3(bm)*normal;' : 'vec3 objectNormal = normal; if (tw != 0.) { float ct = cos(tw), st = sin(tw); objectNormal.yz = vec2(normal.y*ct-normal.z*st, normal.y*st+normal.z*ct); }'));
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FR0).replace('#include <clipping_planes_fragment>', FR1);
@@ -329,14 +317,14 @@ export const LOOK = {
 /* what a sculpted fighter holds, for a textured one to carry */
 export const held = (k, o) => LOOK[k](o || {}).filter(p => /^grip/.test(p[3]));
 export class Cast {
-  // parts: sculpted pieces. body: a textured model from MODELS, with sculpted pieces such as a sword on top
-  constructor(scene, parts, max, body) {
-    motion(); this.max = max; this.n = 0; this.scene = scene; this.all = [];
+  // parts: sculpted pieces. body: a textured model from MODELS, with sculpted pieces such as a sword on top. shape: one of SHAPES, or nothing for a grown man
+  constructor(scene, parts, max, body, shape) {
+    motion(shape); this.shape = shape; this.max = max; this.n = 0; this.scene = scene; this.all = [];
     for (const k of ['anim', 'fx']) { this[k] = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); this[k].setUsage(T.DynamicDrawUsage); } this.at = new T.InstancedBufferAttribute(new Float32Array(max * 16), 16); this.at.setUsage(T.DynamicDrawUsage);
     for (const b of [body || []].flat()) { const mat = b.mat || skinOf(b.name, b), m = this.put(b.geo || bodyOf(b.name, b.hi), mat, true, b.cut && mat.map); m.name = b.name || ''; if (b.mat) { m.castShadow = false; m.renderOrder = 5; } this.mesh ||= m; } if (parts?.length) { const m = this.put(sculpt(parts), solid(true), false); this.mesh ||= m; }
     this.geo = this.mesh.geometry; this.tris = this.all.reduce((a, m) => a + m.geometry.index.count / 3, 0);
   }
-  put(g, mat, tex, holes) { g.setAttribute('aAnim', this.anim); g.setAttribute('aFx', this.fx); const m = new T.InstancedMesh(g, mat, this.max); m.customDepthMaterial = shadowMat(true, tex, holes && { leafy: holes, limb: { value: 0 }, gait: { value: new T.Vector4() } }); m.instanceMatrix = this.at; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; this.scene.add(m); this.all.push(m); return m; }
+  put(g, mat, tex, holes) { g = shaped(g, SHAPES[this.shape]); mat.userData.shape = this.shape; g.setAttribute('aAnim', this.anim); g.setAttribute('aFx', this.fx); const m = new T.InstancedMesh(g, mat, this.max); m.customDepthMaterial = shadowMat(true, tex, holes && { leafy: holes, limb: { value: 0 }, gait: { value: new T.Vector4() } }); m.customDepthMaterial.userData.shape = this.shape; m.instanceMatrix = this.at; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; this.scene.add(m); this.all.push(m); return m; }
   begin() { this.n = 0; }
   // a and b are rows from at(); up and low say how far the upper and lower body follow b
   add(x, y, z, ry, s, a, b = a, up = 0, low = up, flash = 0, cut = 0, gone = 0, rx = 0, rz = 0) {

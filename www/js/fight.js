@@ -47,8 +47,12 @@ export class Fight {
   dodge(a) {
     const g = this.g, p = g.p, A = this.act; if (g.state !== 'play' || g.aiming || p.hold > 0 || p.root > 0 || p.bell > 0 || this.cool > 0 || this.ending || A?.k === 'dodge') return false;
     const [sx, sz] = g.stick(), foe = g.near(p.x, p.z, 1, 5)[0], to = foe ? Math.atan2(foe.x - p.x, foe.z - p.z) : p.f, w = a ?? (Math.hypot(sx, sz) > .15 ? Math.atan2(sx, sz) : to + Math.PI), back = foe && Math.abs(turn(to, w)) > 2.1; if (p.spin > 0) return false;
-    const risk = this.risk(.24); this.act = { k: 'dodge', t: 0, T: back ? .42 : .38, a: w, back, went: 0, n: ++this.n }; this.up = this.want = false; this.cool = .95; this.buf = 0; this.did.dodge++; p.f = back ? to : w; p.faceT = .3; p.inv = Math.max(p.inv, .3); sfx('roll'); g.fx.dust(p.x, p.z, .8, 2);
+    const risk = this.risk(.24); this.act = { k: 'dodge', t: 0, T: (back ? .42 : .38) * (g.who.heft ? 1.22 : 1), a: w, ram: g.who.heft && !back ? new Set() : null, back, went: 0, n: ++this.n }; this.up = this.want = false; this.cool = .95; this.buf = 0; this.did.dodge++; p.f = back ? to : w; p.faceT = .3; p.inv = Math.max(p.inv, .3); sfx('roll'); g.fx.dust(p.x, p.z, .8, 2);
     if (risk && this.calm <= 0) this.slip(risk); return true;
+  }
+  // a giant does not step aside: whoever is small enough gets pushed over
+  ram(A) {
+    const g = this.g, p = g.p; for (const e of g.foes) { if (e.dead || A.ram.has(e) || Math.hypot(e.x - p.x, e.z - p.z) > e.r + 1.25) continue; A.ram.add(e); const a = Math.atan2(e.x - p.x, e.z - p.z); g.shake = Math.max(g.shake, .25); sfx('thud'); if (e.elite || e.tough) { this.lean(e, .12); continue; } this.stopTell(e); e.kx += Math.sin(a) * 11; e.kz += Math.cos(a) * 11; e.hitT = Math.max(e.hitT || 0, .5); g.hurtFoe(e, g.dmgBase() * .5, { a, src: 'ram' }); }
   }
   guard(on) {
     const g = this.g, A = this.act; if (!on) { this.want = false; return; } if (g.state !== 'play' || g.aiming || g.p.hold > 0 || g.p.spin > 0 || this.ending || A?.k === 'dodge') return; if (A?.k === 'cut' || A?.k === 'sheath' || (A?.k === 'flinch' && A.t > .12)) this.act = null;
@@ -153,7 +157,7 @@ export class Fight {
     if (!busy && this.free()) { if (this.buf > 0) { const e = this.open(); this.up = this.want = false; if (e) this.finish(e); else this.cut(); } else if (g.set.strike === 'auto' && !this.up && !this.act) this.cut(true); } if (this.buf > 0) this.buf -= me;
     const A = this.act; if (!A) return; A.t += me; const k = A.t / A.T;
     if (A.k === 'cut') { const w = A.go * ease(clamp(k / A.m[4], 0, 1)), d = w - A.went; A.went = w; p.x += Math.sin(A.a) * d; p.z += Math.cos(A.a) * d; p.f += turn(p.f, A.a) * Math.min(1, me * 26); if (!A.said && k > A.m[4] - .16) { A.said = 1; sfx(A.m[9] ? 'heave' : 'whoosh'); } if (!A.hit && k >= A.m[4]) { this.land(A); if (A.kill && !A.kill.dead && A.kill.hp > 0) { A.kill.how = 'two'; this.did.quick = 1; g.stop = .1; g.hurtFoe(A.kill, A.kill.hp + 1, { src: 'end', a: A.a, exact: 1, noNum: 1 }); g.heal(p.max * .025); p.focus = Math.min(D.HERO.focus, p.focus + D.HERO.focus * .1); } } }
-    if (A.k === 'dodge') { const w = (A.back ? 3.4 : 4.7) * ease(Math.min(1, k * 1.1)), d = w - A.went; A.went = w; p.x += Math.sin(A.a) * d; p.z += Math.cos(A.a) * d; if (Math.random() < .5) g.fx.puff(p.x, rnd(.3, 1.4), p.z, 0, .6, 0, '#1a1620', .4, .3, 0); }
+    if (A.k === 'dodge') { const w = (A.back ? 3.4 : 4.7) * ease(Math.min(1, k * 1.1)), d = w - A.went; A.went = w; p.x += Math.sin(A.a) * d; p.z += Math.cos(A.a) * d; if (A.ram && A.t < .4) this.ram(A); if (Math.random() < .5) g.fx.puff(p.x, rnd(.3, 1.4), p.z, 0, .6, 0, '#1a1620', .4, .3, 0); }
     if (A.k === 'end') { const w = ease(clamp((A.t - (A.from || 0)) / (A.quick ? .16 : .18), 0, 1)); p.x = A.x + (A.X - A.x) * w; p.z = A.z + (A.Z - A.z) * w; p.f = A.a; p.faceT = .2; if (this.cine) this.cine.t = A.t; for (const [t, f] of A.M.beats.slice(A.i)) if (A.t >= t) { A.i++; this.beatOf(A, f); if (g.state !== 'play') return; } }
     if (A.t >= A.T) this.done1(A);
   }
@@ -164,7 +168,7 @@ export class Fight {
   // the pose to stand in: [clip, how far through it, legs (0 the walking ones, 1 those of the pose), number, light behind the blade]
   pose(moving) {
     const A = this.act; if (!A) return this.up ? ['ward', this.clock / 1.8, 1 - moving, 'ward'] : null; const k = clamp(A.t / A.T, 0, 1), n = A.k + A.n;
-    if (A.k === 'cut') { const [c, a, b] = A.m; return [c, a + (b - a) * k, A.auto ? 1 - moving * .8 : 1, n, A.sharp ? 2 : 1]; } if (A.k === 'dodge') return [A.back ? 'hopback' : 'slip', k, 1, n]; if (A.k === 'sheath') return ['noto', k, 1 - moving, n];
+    if (A.k === 'cut') { const [c, a, b] = A.m; return [c, a + (b - a) * k, A.auto ? 1 - moving * .8 : 1, n, A.sharp ? 2 : 1]; } if (A.k === 'dodge') return [A.back ? this.g.who.moves?.back || 'hopback' : this.g.who.moves?.dodge || 'slip', k, 1, n]; if (A.k === 'sheath') return ['noto', k, 1 - moving, n];
     if (A.k === 'end') { const s = A.M.poses.find(s => A.t < s[1]) || A.M.poses.at(-1), q = clamp((A.t - s[0]) / (s[1] - s[0]), 0, 1); return [s[2], s[3] + (s[4] - s[3]) * q, 1, n + s[2], 2]; } return [A.k, k, A.k === 'flinch' ? 1 - moving * .6 : 1, n];
   }
 

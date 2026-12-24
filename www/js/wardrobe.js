@@ -2,6 +2,10 @@
 // of: comes with that samurai. cost: coins, usd and ads are separate ways to buy; a piece with only ads can only be earned by watching.
 // week: sold only in its week, then again a few weeks later.
 const suit = (id, n, name, text, x) => ({ id, name, text, pic: 'suit' + n, pics: [`suit${n}-c`, `suit${n}-m`], shells: { 2: ['robe'], 6: ['ragged'], 7: ['coat'] }[n] || [], models: { 2: ['robe'], 6: ['ragged'], 7: ['coat'] }[n] || [], sash: { 1: '#9c1a22', 2: '#8f1a20', 3: '#7d1418', 4: '#e8e6e2', 5: '#dcd8d2', 6: '#8a1016', 7: '#a57a28' }[n], ...x });
+// armour with a body of its own instead of the one the others share
+const own = (id, body, name, text, x) => ({ id, name, text, body, models: [body], ...(body === 'iron' && { bulk: .06, pin: .1 }), ...x });
+// the kimono: hands and legs come from the shared body, plates lie over the silk, and the long sleeves are real cloth
+const silk = { models: ['kimono', 'plate', 'suit'], pics: ['suit1-c', 'suit1-m', 'sleeve'], shells: ['plate'], limbs: 'suit1', sleeves: 'sleeve', bulk: .025 };
 const helm = (id, crest, dye, name, text, x) => ({ id, name, text, model: 'kabuto', models: ['kabuto'], crest, dye, covers: true, ...x });
 const hat = (id, name, text, x) => ({ id, name, text, model: 'kasa', models: ['kasa'], covers: true, ...x });
 const menpo = (id, pic, name, text, x) => ({ id, name, text, model: 'menpo', models: ['menpo'], pic: 'mask-' + pic, pics: ['mask-' + pic], ...x });
@@ -15,18 +19,18 @@ export const WEAR = {
   suit: [
     suit('crow', 1, 'Crow Armour', 'Black plates, gold edges, a red sash.', { of: 'ren' }),
     suit('road', 2, 'Wanderer\'s Robe', 'It has slept under every bridge in the country.', { of: 'hayate' }),
-    suit('crane', 5, 'White Crane', 'Clean sleeves. That is how good the wearer is.', { of: 'tomoe' }),
+    own('crane', 'kimono', 'White Crane', 'Clean sleeves. That is how good the wearer is.', { ...silk, sash: '#b03a5e', of: 'tomoe' }),
     suit('tide', 4, 'Blue Tide', 'Lacquer as dark as the deep sea.', { of: 'kohana' }),
     suit('ruin', 6, 'Ruin', 'What was left after the fire, sewn back together.', { of: 'kage' }),
-    suit('ember', 3, 'Ember General', 'Red armour, so the men never see you bleed.', { of: 'daichi' }),
+    own('ember', 'iron', 'Ember General', 'Three men carry it to him every morning.', { sash: '#8f1a16', of: 'daichi' }),
     suit('sun', 7, 'Golden Shogun', 'People kneel before they see who is inside.', { of: 'tenka' }),
     suit('moss', 2, 'Moss Monk', 'Smells of rain and old trees.', { tone: [1.5, 1.6, 1.15], tint: '#dff0d0', sash: '#5d7a34', ...pay(1500, .99, 3) }),
     suit('violet', 4, 'Violet Storm', 'The colour of the sky just before it breaks.', { tone: [0, .22, 3.6], tint: '#8a45ff', sash: '#d9c8f2', ...pay(6000, 1.99, 8) }),
-    suit('jade', 3, 'Jade General', 'Carved, some say, from one single stone.', { tone: [2.35, .85, 1.05], sash: '#1f6b46', ...pay(9000, 2.99, 10) }),
-    suit('rose', 5, 'Cherry Blossom', 'Worn once a year, when the trees open.', { tint: '#ffb3cc', tone: [0, 1.2, 1.12], sash: '#f0a0bc', ...pay(12000, 2.99, 12) }),
+    own('jade', 'iron', 'Jade General', 'Carved, some say, from one single stone.', { tint: '#5fe0a4', tone: [0, 1.1, 1.05], sash: '#1f6b46', ...pay(9000, 2.99, 10) }),
+    own('rose', 'kimono', 'Cherry Blossom', 'Worn once a year, when the trees open.', { ...silk, tint: '#ff9dbd', tone: [0, 1.25, 1.05], sash: '#f0a0bc', ...pay(12000, 2.99, 12) }),
     suit('frost', 1, 'First Frost', 'It never warms up. Neither does the wearer.', { tone: [0, .35, 2.5], tint: '#8fc4ff', sash: '#cfe4ff', ...pay(16000, 3.99, 16) }),
     suit('royal', 7, 'Royal Blood', 'Seven kings wore it. Seven kings were buried in it.', { tint: '#ff9a94', tone: [0, 1.25, 1.05], sash: '#8a1016', ...pay(24000, 4.99, 22) }),
-    suit('gild', 3, 'Living Gold', 'So heavy that only the vain can carry it.', { tone: [.5, .8, 2.1], tint: '#ffc060', sash: '#e8b04a', ...pay(60000, 9.99) }),
+    own('gild', 'iron', 'Living Gold', 'So heavy that only the vain can carry it.', { tone: [0, .8, 2.3], tint: '#ffb84a', sash: '#e8b04a', ...pay(60000, 9.99) }),
     suit('abyss', 6, 'Deep Abyss', 'Something down there gave it back.', { tone: [3.0, 1.7, 1.7], sash: '#0f7f86', glow: [0, .5, .55, .05], ...film(20) }),
     suit('thunder', 1, 'Thunder God', 'You can feel your hair stand up.', { tone: [0, 1.5, 1.15], tint: '#fff04a', sash: '#ffd93b', lit: 5, ...film(35) }),
   ],
@@ -37,7 +41,7 @@ export const WEAR = {
     hat('travel', 'Travel Hat', 'Tilt it down and nobody knows you.', { tone: [0, .8, 1.12], of: 'tomoe' }),
     helm('silver', 'slim', ['#1a2744', '#aeb9cc', '#3c5a96'], 'Silver Horns', 'Thin as a needle and twice as sharp.', { metal: '#e2b45a', of: 'kohana' }),
     helm('wraith', 'horn', ['#1a1718', '#7d7872', '#4d1216'], 'Demon Horns', 'Nobody asks where the horns came from.', { metal: '#8d857b', steel: true, of: 'kage' }),
-    helm('flare', 'flare', ['#5e1316', '#d2a45a', '#8f1c1e'], 'General\'s Helmet', 'You can see it from the far side of the battle.', { of: 'daichi' }),
+    helm('flare', 'flare', ['#2b2725', '#c08f45', '#8f1c1e'], 'General\'s Helmet', 'You can see it from the far side of the battle.', { of: 'daichi' }),
     helm('shogun', 'wide', ['#17151a', '#e8ab3e', '#2a2024'], 'Shogun\'s Helmet', 'The whole country bows to this shape.', { of: 'tenka' }),
     hat('rain', 'Red Rain Hat', 'It was not red when they bought it.', { tint: '#e0483c', tone: [0, 1.1, .8], ...pay(1200, .99, 3) }),
     helm('jadehelm', 'flare', ['#0f4a32', '#e0b050', '#2f8a5c'], 'Jade Helmet', 'Cool to the touch, even in summer.', pay(5000, 1.99, 7)),
@@ -54,7 +58,7 @@ export const WEAR = {
     menpo('cloth', 'cloth', 'Black Cloth', 'For quiet work.', { rough: .95, of: 'tomoe' }),
     menpo('spirit', 'blue', 'Spirit Mask', 'It breathes even when you do not.', { of: 'kohana' }),
     mask('skull', 'skullmask', 'White Skull', 'It is only paint. Probably.', { of: 'kage' }),
-    menpo('lord', 'monk', 'Warlord\'s Mask', 'Made to look angry so the general does not have to.', { of: 'daichi' }),
+    mask('lord', 'onimask', 'Warlord\'s Mask', 'Made to look angry so the general does not have to.', { tone: [0, .55, .5], of: 'daichi' }),
     menpo('gold', 'gold', 'Shogun\'s Mask', 'The mouth never moves. The order is still heard.', { of: 'tenka' }),
     menpo('scarlet', 'cloth', 'Scarlet Cloth', 'The last colour many of them saw.', { rough: .95, tint: '#ff5a4a', tone: [0, 1.2, 2.6], ...pay(800, .99, 2) }),
     mask('oni', 'onimask', 'Red Oni', 'Demons see it and wait their turn.', pay(4000, 1.99, 6)),

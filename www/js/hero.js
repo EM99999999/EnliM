@@ -1,7 +1,8 @@
 // The samurai: one body that wears any armour, helmet, mask and cape, holds any katana, and fights in the poses of the picture.
 import * as T from 'three';
-import { G, mir, Cast, MODELS, PICS, CLOTH, GOLDM, STEEL, BONE, at, anchor, jointAt, bodyOf, skinOf, skinned, loadModels, loadPics, LACQ } from './actors.js';
+import { G, mir, Cast, MODELS, PICS, CLOTH, GOLDM, STEEL, HAIR, BONE, SHAPES, at, jointAt, bodyOf, skinOf, skinned, loadModels, loadPics, LACQ } from './actors.js';
 import { WEAR, wearOf } from './wardrobe.js';
+import { spotOn } from './shapes.js';
 
 const ease = k => 1 - (1 - k) ** 3, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const CUTS = [['cutA', 0, 1], ['cutB', 0, 1]], MOVES = { katana: CUTS, twin: CUTS, nodachi: CUTS, spear: [['lunge', 0, 1], ['cutB', 0, 1]], chain: [['spin', 0, 1], ['cutB', 0, 1]] };
@@ -70,8 +71,8 @@ export function arm(style, [pic, turn = 0, colour = 1, bright = 1, edge], col, g
 
 /* ---------- a strip of cloth that trails behind: scarves and the ends of a sash ---------- */
 class Ribbon {
-  constructor(group, { n = 12, w = .11, len = .15, col = '#a3172a', bone = 2, spot = [0, .2, -.12], out = 0, heavy = 2.6, air = 1 }) {
-    Object.assign(this, { n, w, len, bone, out, heavy, air }); this.spot = new T.Vector3(...spot); this.g = new T.BufferGeometry(); for (const k of ['position', 'normal']) this.g.setAttribute(k, new T.BufferAttribute(new Float32Array(n * 6), 3)); const ix = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } this.g.setIndex(ix); const uv = new Float32Array(n * 4); for (let i = 0; i < n; i++) uv.set([0, i / (n - 1), 1, i / (n - 1)], i * 4); this.g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+  constructor(group, { n = 12, w = .11, len = .15, col = '#a3172a', bone = 2, spot = [0, .2, -.12], out = 0, heavy = 2.6, air = 1 }, shape) {
+    Object.assign(this, { n, w, len, bone, out, heavy, air }); this.spot = spotOn(shape, bone, new T.Vector3(...spot)); this.g = new T.BufferGeometry(); for (const k of ['position', 'normal']) this.g.setAttribute(k, new T.BufferAttribute(new Float32Array(n * 6), 3)); const ix = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } this.g.setIndex(ix); const uv = new Float32Array(n * 4); for (let i = 0; i < n; i++) uv.set([0, i / (n - 1), 1, i / (n - 1)], i * 4); this.g.setAttribute('uv', new T.BufferAttribute(uv, 2));
     this.R = [...Array(n)].map(() => ({ x: 0, y: 1.5, z: 0, px: 0, py: 1.5, pz: 0 })); this.m = new T.MeshStandardMaterial({ map: PICS.ribbon, color: col, emissive: col, emissiveMap: PICS.ribbon, emissiveIntensity: .12, roughness: .88, side: T.DoubleSide, alphaTest: .5 }); this.mesh = new T.Mesh(this.g, this.m); this.mesh.castShadow = true; this.mesh.frustumCulled = false; group.add(this.mesh);
   }
   move(dt, S, y, sc, reset) {
@@ -88,8 +89,8 @@ class Ribbon {
 
 // links of iron with a weight at the end
 class Chain extends Ribbon {
-  constructor(group, col) {
-    super(group, { n: 15, w: 0, len: .062, bone: 12, spot: [0, 0, -.3], heavy: 9, air: .12 }); this.mesh.visible = false; const ring = new T.TorusGeometry(.021, .0062, 5, 10); ring.scale(1, 1.55, 1); this.iron = new T.MeshStandardMaterial({ color: '#8d929c', metalness: .8, roughness: .38 }); this.gold = new T.MeshStandardMaterial({ color: col, metalness: .7, roughness: .35 });
+  constructor(group, col, shape) {
+    super(group, { n: 15, w: 0, len: .062, bone: 12, spot: [0, 0, -.3], heavy: 9, air: .12 }, shape); this.mesh.visible = false; const ring = new T.TorusGeometry(.021, .0062, 5, 10); ring.scale(1, 1.55, 1); this.iron = new T.MeshStandardMaterial({ color: '#8d929c', metalness: .8, roughness: .38 }); this.gold = new T.MeshStandardMaterial({ color: col, metalness: .7, roughness: .35 });
     this.links = new T.InstancedMesh(ring, this.iron, 28); this.weight = new T.Mesh(new T.OctahedronGeometry(.058, 1), this.gold); for (const m of [this.links, this.weight]) { m.castShadow = true; m.frustumCulled = false; group.add(m); }
   }
   step(dt, S, y, sc, reset) {
@@ -104,11 +105,14 @@ const _link = new T.Object3D(), _qtr = new T.Quaternion().setFromAxisAngle(new T
 const CW = 7, CH = 11, FW = 13, FH = 21, NP = CW * CH;
 const BODY = [[2, [0, .1, .0], 1, [0, 0, .0], .152], [1, [0, .06, .0], 0, [0, -.06, .0], .15], [14, [0, -.02, 0], 14, [0, -.4, .02], .1], [18, [0, -.02, 0], 18, [0, -.4, .02], .1], [15, [0, -.04, 0], 15, [0, -.34, -.02], .072], [19, [0, -.04, 0], 19, [0, -.34, -.02], .072]].map(([a, p, b, q, r]) => [a, new T.Vector3(...p), b, new T.Vector3(...q), r]);
 const LINKS = (() => { const o = [], id = (i, j) => j * CW + i; for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { if (j) o.push([id(i, j - 1), id(i, j), 1]); if (i) o.push([id(i - 1, j), id(i, j), .9]); if (i && j) o.push([id(i - 1, j - 1), id(i, j), .4], [id(i, j - 1), id(i - 1, j), .4]); if (j > 1) o.push([id(i, j - 2), id(i, j), .25]); if (i > 1) o.push([id(i - 2, j), id(i, j), .35]); } return o; })();
+// a flat back of iron plates needs more room
+const PLATE = [.19, .06, -.08].map(y => [2, new T.Vector3(-.09, y, -.108), 2, new T.Vector3(.09, y, -.108), .085]);
 class Cape {
-  constructor(group, { w = .53, h = 1.15, map, tint = '#fff', tone, drop = 0 }) {
+  constructor(group, { w = .53, h = 1.15, map, tint = '#fff', tone, drop = 0, bulk = 0, pin = bulk }, shape) {
+    const wide = shape ? shape.S[2][0] : 1, tall = shape ? (shape.at[2][1] + .24 * shape.S[2][1]) / 1.555 : 1; w *= wide; h *= tall; this.body = (bulk > .05 ? [...BODY, ...PLATE] : BODY).map(([a, p, b, q, r]) => { const s = shape?.S[a]; return [a, spotOn(shape, a, p.clone()), b, spotOn(shape, b, q.clone()), (r + (a < 3 ? bulk : 0)) * (s ? (s[0] + s[2]) / 2 : 1)]; });
     this.w = w; this.h = h; this.p = new Float32Array(NP * 3); this.o = new Float32Array(NP * 3); this.rest = LINKS.map(([a, b]) => Math.hypot((a % CW - b % CW) * w / (CW - 1), ((a / CW | 0) - (b / CW | 0)) * h / (CH - 1))); this.t = Math.random() * 9;
     // where the top hangs, as seen from the chest joint
-    this.pin = [...Array(CW * 2)].map((_, i) => { const u = (i % CW) / (CW - 1) * 2 - 1, row = i / CW | 0; return new T.Vector3(-u * w * .5, .235 - row * .1 - u * u * .035 - drop, -.142 - row * .036 + u * u * .035); });
+    this.pin = [...Array(CW * 2)].map((_, i) => { const u = (i % CW) / (CW - 1) * 2 - 1, row = i / CW | 0; return new T.Vector3(-u * w * .5, .235 - row * .1 - u * u * .035 - drop, (-.142 - pin * (.8 + row * .2) - row * .036 + u * u * .035) * (shape ? shape.S[2][2] : 1)); });
     const g = this.g = new T.BufferGeometry(), U = [], I = []; for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) { U.push(i / (FW - 1), j / (FH - 1)); if (i && j) { const a = (j - 1) * FW + i - 1, b = j * FW + i - 1; I.push(a, b, a + 1, a + 1, b, b + 1); } }
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(FW * FH * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(FW * FH * 3), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I);
     const m = this.m = new T.MeshStandardMaterial({ map, color: tint, roughness: .92, side: T.DoubleSide, alphaTest: .45 }); if (tone) m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n{ vec3 c = diffuseColor.rgb; float a = ${tone[0].toFixed(3)}, gr = dot(c, vec3(.3,.59,.11)); vec3 k = vec3(.57735); c = c*cos(a) + cross(k,c)*sin(a) + k*dot(k,c)*(1.-cos(a)); diffuseColor.rgb = max(vec3(0.), mix(vec3(gr), c, ${tone[1].toFixed(3)}))*${tone[2].toFixed(3)}; }`); }; m.customProgramCacheKey = () => 'cape' + (tone || '');
@@ -119,7 +123,7 @@ class Cape {
     const P = this.p, O = this.o, c = J[2], s = Math.sin(y), co = Math.cos(y), v = _v; if (reset || Math.hypot(P[0] - c[0].x, P[1] - c[0].y, P[2] - c[0].z) > 2.5) reset = true;
     const pins = this.pin.map(q => v.copy(q).applyQuaternion(c[1]).multiplyScalar(sc).add(c[0]).toArray());
     if (reset) for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const k = (j * CW + i) * 3, a = pins[CW + i], d = Math.max(0, j - 1) * this.h / (CH - 1) * sc; const q = j < 1 ? pins[i] : a; P[k] = O[k] = q[0] - s * d * .12; P[k + 1] = O[k + 1] = q[1] - d; P[k + 2] = O[k + 2] = q[2] - co * d * .12; }
-    const body = BODY.map(([a, p, b, q, r]) => [p.clone().applyQuaternion(J[a][1]).multiplyScalar(sc).add(J[a][0]), q.clone().applyQuaternion(J[b][1]).multiplyScalar(sc).add(J[b][0]), r * sc]);
+    const body = this.body.map(([a, p, b, q, r]) => [p.clone().applyQuaternion(J[a][1]).multiplyScalar(sc).add(J[a][0]), q.clone().applyQuaternion(J[b][1]).multiplyScalar(sc).add(J[b][0]), r * sc]);
     this.left = Math.min(.05, (this.left || 0) + dt); let n = 0; if (reset) this.left = .0167; while (this.left >= .0166 && n++ < 3) {
       this.left -= .0166; this.t += .0166; const t = this.t, d2 = .0166 * .0166, wx = Math.sin(t * 1.1) * 1.4 + 1.2, wz = Math.cos(t * .8) * 1.2; for (let i = CW * 2; i < NP; i++) { const k = i * 3, u = i % CW, j = i / CW | 0, f = Math.sin(t * 3.1 + u * .7 + j * .45) * 1.6 + Math.sin(t * 5.3 + j * .8) * .8; const vx = (P[k] - O[k]) * .965, vy = (P[k + 1] - O[k + 1]) * .965, vz = (P[k + 2] - O[k + 2]) * .965; O[k] = P[k]; O[k + 1] = P[k + 1]; O[k + 2] = P[k + 2]; P[k] += vx + (wx - s * f) * d2; P[k + 1] += vy - 11 * d2; P[k + 2] += vz + (wz - co * f) * d2; }
       for (let i = 0; i < CW * 2; i++) { const k = i * 3; for (let a = 0; a < 3; a++) { O[k + a] = P[k + a]; P[k + a] = pins[i][a]; } }
@@ -135,6 +139,50 @@ class Cape {
   dispose() { this.mesh.removeFromParent(); this.g.dispose(); this.m.dispose(); this.mesh.customDepthMaterial.dispose(); }
 }
 const _row = new Float32Array(CH * FW * 3), _v = new T.Vector3(), _spot = new T.Vector3(), _up = new T.Vector3(0, 1, 0), _qy = new T.Quaternion();
+
+/* ---------- hair in a long tail, and the long sleeves of a kimono ---------- */
+const TN = 13, TR = 9;
+class Tail extends Ribbon {
+  constructor(group, shape, low) {
+    super(group, { n: TN, w: 0, len: .062, bone: 13, spot: low ? [0, -.055, -.09] : [0, .045, -.105], heavy: 9, air: .3 }, shape); this.m.dispose(); const g = this.g, U = [], I = []; g.dispose();
+    for (let i = 0; i < TN; i++) for (let j = 0; j <= TR; j++) { U.push(j / TR * 2, i / (TN - 1)); if (i && j) { const a = (i - 1) * (TR + 1) + j - 1, b = a + TR + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } } const h = this.g = this.mesh.geometry = new T.BufferGeometry(); for (const k of ['position', 'normal']) h.setAttribute(k, new T.BufferAttribute(new Float32Array(TN * (TR + 1) * 3), 3)); h.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); h.setIndex(I);
+    PICS.hair.wrapS = T.RepeatWrapping; this.m = this.mesh.material = new T.MeshStandardMaterial({ map: PICS.hair, color: '#d8d0d8', roughness: .56, envMapIntensity: .7, side: T.DoubleSide, alphaTest: .5 });
+  }
+  step(dt, S, y, sc, reset, J, body) {
+    this.move(dt, S, y, sc, reset); const R = this.R, P = this.g.attributes.position, N = this.g.attributes.normal, s = Math.sin(y), c = Math.cos(y);
+    // the first piece leaves the knot backwards, and the hair stays outside the back
+    R[1].x = S.x - s * .045 * sc; R[1].y = S.y - .012 * sc; R[1].z = S.z - c * .045 * sc; for (let i = 2; i < TN; i++) outside(R[i], body, .028 * sc);
+    for (let i = 0; i < TN; i++) { const a = R[Math.max(0, i - 1)], b = R[Math.min(TN - 1, i + 1)], k = i / (TN - 1), r = (k < .06 ? .021 : .021 + .034 * Math.sin(Math.min(1, (k - .06) * 2.6) * 1.571) - .043 * k ** 2.6) * sc; _v.set(b.x - a.x, b.y - a.y, b.z - a.z).normalize(); _ea.set(c, 0, -s).addScaledVector(_v, -_v.dot(_ea)).normalize(); _eb.crossVectors(_v, _ea); for (let j = 0; j <= TR; j++) { const q = j / TR * 6.2832, X = Math.cos(q), Y = Math.sin(q) * .72, o = i * (TR + 1) + j; P.setXYZ(o, R[i].x + (_ea.x * X + _eb.x * Y) * r, R[i].y + (_ea.y * X + _eb.y * Y) * r, R[i].z + (_ea.z * X + _eb.z * Y) * r); N.setXYZ(o, _ea.x * X + _eb.x * Y, _ea.y * X + _eb.y * Y, _ea.z * X + _eb.z * Y); } }
+    P.needsUpdate = N.needsUpdate = true;
+  }
+}
+// pushes a point out of the capsules of the body
+const outside = (p, body, more) => { for (const [a, b, r0] of body) { const r = r0 + more, ax = b.x - a.x, ay = b.y - a.y, az = b.z - a.z, q = clamp(((p.x - a.x) * ax + (p.y - a.y) * ay + (p.z - a.z) * az) / (ax * ax + ay * ay + az * az || 1), 0, 1), X = p.x - a.x - ax * q, Y = p.y - a.y - ay * q, Z = p.z - a.z - az * q, D = Math.hypot(X, Y, Z); if (D < r) { const f = (r - D) / (D || 1e-4); p.x += X * f; p.y += Y * f; p.z += Z * f; } } };
+const SW = 7, SH = 7, SC = 13, SD = 8, SA = 4, SL = SD * 2 + SA - 1; // points of the cloth, then columns, rows and the arc over the arm of what is drawn
+class Sleeve {
+  constructor(group, side, { map, tint = '#fff' }, shape) {
+    this.o = side > 0 ? 3 : 8; this.side = side; this.r = .083 * (shape ? shape.S[3][1] * 1.06 : 1); this.long = shape ? (shape.len[0] + shape.len[1]) / .52 : 1; this.P = [...Array(SW * SH)].map(() => ({ x: 0, y: 0, z: 0, a: 0, b: 0, c: 0 })); this.L = [...Array(SW)].map((_, i) => (.09 + .37 * (i / (SW - 1)) ** .8) * this.long / (SH - 1));
+    const g = this.g = new T.BufferGeometry(), U = [], I = [], n = SL + 1; for (let i = 0; i < SC; i++) for (let k = 0; k < n; k++) { U.push(i / (SC - 1), k < SD ? 1 - k / (SD - 1) * .94 : k < SD + SA ? .04 : .06 + (k - SD - SA) / (SD - 1) * .94); if (i && k) { const a = (i - 1) * n + k - 1, b = i * n + k - 1; I.push(a, b, a + 1, a + 1, b, b + 1); } }
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(SC * n * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(SC * n * 3), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I);
+    // rose silk on the inside
+    this.m = new T.MeshStandardMaterial({ map, color: tint, roughness: .78, side: T.DoubleSide }); this.m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\nif (gl_FrontFacing) diffuseColor.rgb = vec3(.42,.045,.12);`); }; this.m.customProgramCacheKey = () => 'sleeve'; this.mesh = new T.Mesh(g, this.m); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; group.add(this.mesh); this.t = side; this.row = [...Array(SC * SD)].map(() => new T.Vector3());
+  }
+  step(dt, J, y, sc, reset, body) {
+    const P = this.P, [A, E, W] = [J[this.o][0], J[this.o + 1][0], J[this.o + 2][0]], pin = [...Array(SW)].map((_, i) => { const k = i / (SW - 1); return k < .32 ? A.clone().lerp(E, .42 + .58 * k / .32) : E.clone().lerp(W, (k - .32) / .68 * .97); }), down = this.r * .55 * sc; for (const p of pin) p.y -= down;
+    if (reset || Math.hypot(P[0].x - pin[0].x, P[0].y - pin[0].y, P[0].z - pin[0].z) > 2) { reset = true; for (let i = 0; i < SW; i++) for (let j = 0; j < SH; j++) { const p = P[j * SW + i], q = pin[i]; p.x = p.a = q.x; p.y = p.b = q.y - j * this.L[i] * sc; p.z = p.c = q.z; } }
+    this.left = reset ? .0167 : Math.min(.05, (this.left || 0) + dt); const link = (a, b, L, f, soft) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, D = Math.hypot(x, y, z) || 1e-4; if (soft && D > L * .55 && D < L * 1.25) return; const e = (D - (soft ? clamp(D, L * .55, L * 1.25) : L)) / D, u = f ? e * .5 : 0, v = f ? e * .5 : e; a.x += x * u; a.y += y * u; a.z += z * u; b.x -= x * v; b.y -= y * v; b.z -= z * v; };
+    for (let n = 0; this.left >= .0166 && n < 3; n++) { this.left -= .0166; this.t += .0166; const d = .0166 ** 2; for (let j = 0; j < SH; j++) for (let i = 0; i < SW; i++) { const p = P[j * SW + i]; if (!j) { p.a = p.x; p.b = p.y; p.c = p.z; p.x = pin[i].x; p.y = pin[i].y; p.z = pin[i].z; continue; } const vx = (p.x - p.a) * .955, vy = (p.y - p.b) * .955, vz = (p.z - p.c) * .955, w = Math.sin(this.t * 2.6 + i * .6 + j * .5); p.a = p.x; p.b = p.y; p.c = p.z; p.x += vx + (w * 1.1 + .6) * d; p.y += vy - 10 * d; p.z += vz + Math.cos(this.t * 2.1 + i * .5) * 1.1 * d; }
+      for (let it = 0; it < 3; it++) { for (let j = 1; j < SH; j++) for (let i = 0; i < SW; i++) { const p = P[j * SW + i]; link(P[(j - 1) * SW + i], p, this.L[i] * sc, j > 1); if (i) link(P[j * SW + i - 1], p, pin[i - 1].distanceTo(pin[i]) + .004, 1, 1); } } for (let k = SW; k < SW * SH; k++) { outside(P[k], body, .012 * sc); if (P[k].y < .05) P[k].y = .05; } }
+    // a finer curtain, then a bag around it: up in front, over the arm, down behind
+    const cr = (a, b, c, d, k) => .5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k * k * k), F = this.row, pt = (i, j) => P[clamp(j, 0, SH - 1) * SW + clamp(i, 0, SW - 1)], V = this.g.attributes.position; for (let j = 0; j < SD; j++) for (let i = 0; i < SC; i++) { const x = i * (SW - 1) / (SC - 1), z = j * (SH - 1) / (SD - 1), a = Math.min(SW - 2, x | 0), b = Math.min(SH - 2, z | 0), f = F[j * SC + i]; for (const k of ['x', 'y', 'z']) { const q = []; for (let r = -1; r < 3; r++) q.push(cr(pt(a - 1, b + r)[k], pt(a, b + r)[k], pt(a + 1, b + r)[k], pt(a + 2, b + r)[k], x - a)); f[k] = cr(...q, z - b); } }
+    for (let i = 0; i < SC; i++) { const a = F[Math.max(0, i - 1)], b = F[Math.min(SC - 1, i + 1)], r = this.r * sc * (1 - .16 * i / (SC - 1)), n = SL + 1; _v.copy(b).sub(a).normalize(); _ea.copy(F[SC * (SD - 1) + i]).sub(F[i]).normalize(); _eb.crossVectors(_v, _ea).normalize(); _ea.crossVectors(_eb, _v).normalize();
+      for (let k = 0; k < n; k++) { const o = i * n + k; if (k >= SD && k < SD + SA) { const q = (k - SD + .5) / SA * Math.PI, c = Math.cos(q), s = Math.sin(q); V.setXYZ(o, F[i].x + (_eb.x * c - _ea.x * s) * r - _ea.x * down * .9, F[i].y + (_eb.y * c - _ea.y * s) * r - _ea.y * down * .9, F[i].z + (_eb.z * c - _ea.z * s) * r - _ea.z * down * .9); continue; } const front = k < SD, j = front ? SD - 1 - k : k - SD - SA, f = F[j * SC + i], w = r * (.12 + .88 * (1 - j / (SD - 1)) ** 1.5) * (front ? 1 : -1); V.setXYZ(o, f.x + _eb.x * w, f.y + _eb.y * w, f.z + _eb.z * w); } }
+    V.needsUpdate = true; this.g.computeVertexNormals();
+  }
+  dispose() { this.mesh.removeFromParent(); this.g.dispose(); this.m.dispose(); }
+}
+// the hands and legs of the shared body, without the armour between them
+const LIMB = [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21], limbs = hi => { const k = 'limbs' + hi; let ix = fits.get(k); const g = bodyOf('suit', hi); if (!ix) { const J = MODELS.suit.at.bj.array, K = MODELS.suit.at.bk.array, on = new Uint8Array(J.length / 4), a = g.index.array, out = []; for (let i = 0; i < on.length; i++) { let s = 0; for (let q = 0; q < 4; q++) if (LIMB.includes(J[i * 4 + q])) s += K[i * 4 + q]; const P = MODELS.suit.at.position, x = Math.abs(P.getX(i)), y = P.getY(i); on[i] = s > 150 && (y > 1.2 ? x > .6 : y < .43); } for (let i = 0; i < a.length; i += 3) if (on[a[i]] && on[a[i + 1]] && on[a[i + 2]]) out.push(a[i], a[i + 1], a[i + 2]); fits.set(k, ix = new T.BufferAttribute(new Uint16Array(out), 1)); } g.setIndex(ix); return g; };
 
 /* ---------- the light a fast blade leaves in the air. It follows the real edge from one moment to the next ---------- */
 const EDGE = 44;
@@ -153,10 +201,11 @@ class Edge {
 }
 
 /* ---------- what a look needs before it can be worn ---------- */
-const BASE = ['suit', 'head', 'blades'];
-export function needs(look) { const m = [...BASE], p = ['spark', 'ribbon'], add = x => { m.push(...(x?.models || [])); p.push(...(x?.pics || [])); }; for (const slot in WEAR) add(wearOf(slot, look?.[slot])); return [m, p]; }
-export const canWear = look => { const [m, p] = needs(look); return m.every(n => MODELS[n]) && p.every(n => PICS[n]); };
-export const fetchLook = (look, step) => { const [m, p] = needs(look); return Promise.all([loadModels(m, step), loadPics(p)]); };
+const BASE = ['head', 'blades'];
+// who: one of HEROES, if they have a face of their own
+export function needs(look, who) { const m = wearOf('suit', look?.suit)?.body ? [...BASE] : ['suit', ...BASE], p = ['spark', 'ribbon', ...(who?.head ? ['hair'] : [])], add = x => { m.push(...(x?.models || [])); p.push(...(x?.pics || [])); }; for (const slot in WEAR) add(wearOf(slot, look?.[slot])); if (who?.head) m.push(who.head); return [m, p]; }
+export const canWear = (look, who) => { const [m, p] = needs(look, who); return m.every(n => MODELS[n]) && p.every(n => PICS[n]); };
+export const fetchLook = (look, step, who) => { const [m, p] = needs(look, who); return Promise.all([loadModels(m, step), loadPics(p)]); };
 
 /* ---------- a samurai ---------- */
 export class Hero {
@@ -168,19 +217,22 @@ export class Hero {
   setTier(n) { if (n !== this.tier) { this.tier = n; this.dirty = 1; } }
   setSword(style, col, lv = 1, rank = 0, art) { const k = style + col + (lv >= 10) + rank + art; if (k === this.key) return; this.key = k; this.style = style; this.col = col; this.rank = rank; this.art = art || [1]; this.glow = lv >= 10 ? .9 : [0, 0, 0, .3, .6][rank]; this.dirty = 1; }
   build() {
-    this.dirty = 0; const h = this.o.who || {}, look = this.look || {}, ink = this.o.ink; if (!canWear(look)) { this.wait = look; fetchLook(look).then(() => { if (this.wait === look && !this.gone) this.dirty = 1; }).catch(() => {}); return; }
+    this.dirty = 0; const h = this.o.who || {}, shape = SHAPES[this.shape = h.shape], look = this.look || {}, ink = this.o.ink; if (!canWear(look, h)) { this.wait = look; fetchLook(look, undefined, h).then(() => { if (this.wait === look && !this.gone) this.dirty = 1; }).catch(() => {}); return; }
     const t = this.tier, hi = this.o.hi ?? true, L = Object.fromEntries(Object.keys(WEAR).map(s => [s, wearOf(s, look[s])])), lit = [.95, 1.03, 1.12, 1.22][t] * 1.12, sat = ink ? .1 : [.88, .96, 1, 1.04][t], glow = ink ? [.22, .1, .5, -2] : undefined, base = { hi, tint: ink ? '#4a3a78' : '#fff', glow, rough: [1, .92, .82, .72][t] };
-    const dress = (name, x = {}, more = {}) => ({ name, ...base, ...more, tint: ink ? base.tint : x.tint || '#fff', tone: [x.tone?.[0] || 0, sat * (x.tone?.[1] ?? 1), lit * (x.tone?.[2] ?? 1), 1] }), S = L.suit, covered = L.helm?.covers, layers = [dress('suit', S, { map: PICS[S.pic + '-c'], orm: PICS[S.pic + '-m'], keep: true, lit: S.lit, ...(S.glow && !ink && { glow: S.glow }) })], parts = [];
-    for (const m of S.shells || []) layers.push(dress(m, S, { cut: true }));
-    const full = FULL[L.mask?.model]; layers.push(dress('head', full ? { tone: [0, .1, .13] } : {}, { hi: hi && !covered, rough: 1, ...(full && { geo: fitted('head', hi && !covered, 'hood', hood) }) }));
+    const dress = (name, x = {}, more = {}) => ({ name, ...base, ...more, tint: ink ? base.tint : x.tint || '#fff', tone: [x.tone?.[0] || 0, sat * (x.tone?.[1] ?? 1), lit * (x.tone?.[2] ?? 1), 1] }), S = L.suit, covered = L.helm?.covers, layers = [dress(S.body || 'suit', S, { ...(S.pic && { map: PICS[S.pic + '-c'], orm: PICS[S.pic + '-m'] }), keep: true, lit: S.lit, ...(S.glow && !ink && { glow: S.glow }) })], parts = [];
+    for (const m of S.shells || []) layers.push(dress(m, S, { cut: m !== 'plate' })); if (S.limbs) layers.push(dress('suit', {}, { geo: limbs(hi), map: PICS[S.limbs + '-c'], orm: PICS[S.limbs + '-m'], keep: true, tone: [0, .25, .5 * lit, 1] }));
+    const full = FULL[L.mask?.model]; const face = h.head || 'head'; layers.push(dress(face, full ? { tone: [0, .1, .13] } : {}, { hi: hi && !covered, rough: 1, ...(full && { geo: fitted(face, hi && !covered, 'hood', hood) }) }));
+    // dark leggings under the kimono, with a rose band below the knee
+    if (S.limbs) for (const s of [1, -1]) { const X = .118 * s, c = ink ? '#2a1c50' : '#211c22', b = ink ? '#4a3a78' : '#8f2745', L = s > 0 ? 'L' : 'R'; parts.push([G.tube(.092, .074, .44, 14), c, CLOTH, 'thigh' + L, [X, .72, .006]], [G.ball(.074, 14, 10), c, CLOTH, 'shin' + L, [X, .5, .012]], [G.tube(.072, .07, .12, 14), c, CLOTH, 'shin' + L, [X, .445, .004]], [G.tube(.083, .087, .03, 16), b, CLOTH, 'shin' + L, [X, .425, .0]], [G.tube(.086, .084, .014, 16), ink ? b : '#c08f45', ink ? CLOTH : GOLDM, 'shin' + L, [X, .403, .0]]); }
+    if (h.head) parts.push([G.ring(.026, .011, 6.2832, 14), ink ? '#4a3a78' : '#c23a5c', CLOTH, 'head', covered ? [0, 1.6, -.085] : [0, 1.652, -.1], [covered ? .9 : .25, 0, 0]], [G.ball(.04, 12, 8), ink ? '#2a1c50' : '#16141a', HAIR, 'head', covered ? [0, 1.605, -.07] : [0, 1.647, -.078], , [1, 1.05, .62]]);
     if (L.mask?.model) layers.push(dress(L.mask.model, L.mask, { ...(full && { geo: fitted(L.mask.model, hi, covered ? L.helm.model : 'bare', full[covered ? 1 : 0], covered ? (L.helm.model === 'kasa' ? 1.8 : 1.775) : 9) }), map: L.mask.pic && PICS[L.mask.pic], rough: L.mask.rough ?? .5, metal: L.mask.model === 'menpo' ? .35 : 1 }));
     if (L.helm?.model) layers.push(dress(L.helm.model, L.helm, { ...(L.helm.dye && { dye: L.helm.dye }), ...(L.helm.model === 'kabuto' && { geo: fitted('kabuto', hi, 'tip', tipped) }) })); if (L.helm?.crest) parts.push(...tipParts(crest(L.helm.crest, ink ? '#4a3a78' : L.helm.metal || '#e0a23c', L.helm.steel ? STEEL : GOLDM, L.helm.size))); if (L.helm?.bits) parts.push(...BITS[L.helm.bits](...(L.helm.cols || []))); if (L.cape?.bits) parts.push(...BITS[L.cape.bits](...(L.cape.cols || []))); for (const m of L.cape?.shells || []) layers.push(dress(m, L.cape, { cut: true }));
     // the katana
     const w = arm(this.style, this.art, this.col, this.glow, ink); if (ink) for (const l of w.layers) l.glow = glow; layers.push(...w.layers); parts.push(...w.parts); this.spark = w.spark; this.aura = w.aura;
-    this.cast?.dispose(); this.cast = new Cast(this.root, parts, 1, layers); this.pop(this.popK || 0);
+    this.cast?.dispose(); this.cast = new Cast(this.root, parts, 1, layers, this.shape); this.pop(this.popK || 0);
     // cloth that moves by itself
-    for (const s of this.strips) s.dispose(); this.strips = []; const C = L.cape, dark = c => ink ? '#2a1c50' : c; if (S.sash) for (const s of [1, -1]) this.strips.push(new Ribbon(this.scarf, { n: 7, w: .034, len: .105, col: dark(S.sash), bone: 0, spot: [.05 * s, .045, -.16], out: s * 2.2, heavy: 6 }));
-    if (C?.ribbon) this.strips.push(new Ribbon(this.scarf, { col: dark(C.ribbon), w: .1, len: .145 })); if (this.style === 'chain') this.strips.push(new Chain(this.scarf, dark('#d8a441'))); if (C?.pic) this.strips.push(new Cape(this.scarf, { map: PICS[C.pic], w: C.w, h: C.h, tint: dark(C.tint || '#fff'), tone: C.tone, drop: C.drop })); this.fresh = true;
+    for (const s of this.strips) s.dispose(); this.strips = []; const C = L.cape, dark = c => ink ? '#2a1c50' : c; if (S.sash) for (const s of [1, -1]) this.strips.push(new Ribbon(this.scarf, { n: 7, w: .034, len: .105, col: dark(S.sash), bone: 0, spot: [.05 * s, .045, -.16], out: s * 2.2, heavy: 6 }, shape));
+    if (C?.ribbon) this.strips.push(new Ribbon(this.scarf, { col: dark(C.ribbon), w: .1, len: .145 }, shape)); if (this.style === 'chain') this.strips.push(new Chain(this.scarf, dark('#d8a441'), shape)); if (C?.pic) this.strips.push(new Cape(this.scarf, { map: PICS[C.pic], w: C.w, h: C.h, tint: dark(C.tint || '#fff'), tone: C.tone, drop: C.drop, bulk: S.bulk, pin: S.pin }, shape)); this.gown = !!S.sleeves; if (h.head) this.strips.push(new Tail(this.scarf, shape, covered)); if (S.sleeves) for (const s of [1, -1]) this.strips.push(new Sleeve(this.scarf, s, { map: PICS[S.sleeves], tint: ink ? '#4a3a78' : S.tint }, shape)); this.fresh = true;
   }
   // how much they stand out from the ground, 0 to 1
   pop(k) { this.popK = k; for (const m of this.cast?.all || []) (m.material.userData.pop ||= { value: 0 }).value = k; }
@@ -188,7 +240,7 @@ export class Hero {
   // speed: 0 to 1. pose: '', 'aim', 'home', 'pray', 'dash' or 'dead'; k is how far through it.
   // or [clip, how far through it, legs of the clip instead of running ones, a name for this one time, light behind the blade: 1 white, 2 bright]
   animate(dt, speed, pose = '', k = 0) {
-    if (this.dirty) this.build(); if (!this.cast) return; this.t += dt; this.sw += dt; this.run += (speed - this.run) * Math.min(1, dt * 12); this.ph += dt * (.6 + speed * .95); const two = this.style === 'twin', r = this.run, idle = at(two ? 'guard2' : 'guard', this.t / 2.6), run = at(two ? 'sprint2' : 'sprint', this.ph), p = this.sw / (this.style === 'nodachi' ? .46 : .36), C = this.cast; let a = idle, b = run, up = r, low = r;
+    if (this.dirty) this.build(); if (!this.cast) return; this.t += dt; this.sw += dt; this.run += (speed - this.run) * Math.min(1, dt * 12); const two = this.style === 'twin', r = this.run, M = this.o.who?.moves || {}; this.ph += dt * (.6 + speed * .95) * (M.pace || 1); const idle = M.idle ? at(M.idle, this.t / 3.2) : at(two ? 'guard2' : 'guard', this.t / 2.6), run = at(M.run || (two ? 'sprint2' : 'sprint'), this.ph), p = this.sw / (this.style === 'nodachi' ? .46 : .36), C = this.cast; let a = idle, b = run, up = r, low = r;
     const own = Array.isArray(pose) ? pose : null; if (own) { b = at(own[0], own[1]); a = r > .5 ? run : idle; } else if (pose === 'aim') b = at('iai', this.t * .8); else if (pose === 'pray') b = at('block', this.t); else if (pose === 'dead') b = at('die', k); else if (pose === 'dash') b = at('draw', k); else if (pose === 'whirl') { a = run; b = at('cutB', .72); } else if (pose === 'sky') b = at('leap2', this.t * 1.3); else if (pose === 'slam') b = at('slam', k); else if (pose === 'home' && p >= 1) { a = idle; up = low = 0; }
     else if (p < 1) { const [c, s, e] = this.mv; a = r > .5 ? run : idle; b = at(c, s + (e - s) * ease(p)); up = Math.min(1, (1 - p) * 4, .25 + p * 9); low = up * (1 - r); }
     if (own) { up = 1; low = own[2]; } else if (pose === 'whirl') { up = 1; low = 0; } else if (pose && !(pose === 'home')) { up = low = 1; }
@@ -199,14 +251,15 @@ export class Hero {
   // samples the blade several times between two pictures, so even the fastest cut leaves a smooth curve
   trail(dt, own) {
     const E = this.edges; if (!own?.[4]) { if (E) for (const e of E) { e.last = null; e.step(dt, .15); } return; } if (!E || this.edgeOf !== this.style) { E?.forEach(e => e.dispose()); this.edges = (this.style === 'twin' ? [12, 7] : [12]).map(b => new Edge(this.scarf, b)); this.edgeOf = this.style; return; }
-    const o = this.root, sc = o.scale.x, r1 = at(own[0], own[1]), size = SIZE[this.style], L = (MODELS.blades.info[this.art[0]].len) * size + (PUSH[this.style] || 0);
-    for (const e of E) { const r0 = e.last?.n === own[3] ? e.last.r : r1, n = Math.min(12, Math.ceil(Math.abs(r1 - r0) * 2)); if (!e.last || e.last.n !== own[3]) e.gap = 1; for (let i = 1; i <= n; i++) { const r = r0 + (r1 - r0) * i / n, f = Math.floor(r); jointAt(e.bone, f, Math.min(f + 1, Math.ceil(r)), r - f, _spot, _qe); _spot.multiplyScalar(sc).applyQuaternion(o.quaternion).add(o.position); _qe.premultiply(o.quaternion); _ea.set(0, .02, L * .34).multiplyScalar(sc).applyQuaternion(_qe).add(_spot); _eb.set(0, .05, L * .99).multiplyScalar(sc).applyQuaternion(_qe).add(_spot); const v = _eb.distanceTo(e.tip ||= _eb.clone()) / Math.max(.001, dt / n); e.tip.copy(_eb); e.add(_ea, _eb, e.gap ? 0 : clamp((v - 7) / 12, 0, 1), e.gap); e.gap = 0; }
+    const o = this.root, sc = o.scale.x, r1 = at(own[0], own[1]), size = SIZE[this.style], L = (MODELS.blades.info[this.art[0]].len * size + (PUSH[this.style] || 0)) * (SHAPES[this.shape]?.blade || 1);
+    for (const e of E) { const r0 = e.last?.n === own[3] ? e.last.r : r1, n = Math.min(12, Math.ceil(Math.abs(r1 - r0) * 2)); if (!e.last || e.last.n !== own[3]) e.gap = 1; for (let i = 1; i <= n; i++) { const r = r0 + (r1 - r0) * i / n, f = Math.floor(r); jointAt(e.bone, f, Math.min(f + 1, Math.ceil(r)), r - f, _spot, _qe, this.shape); _spot.multiplyScalar(sc).applyQuaternion(o.quaternion).add(o.position); _qe.premultiply(o.quaternion); _ea.set(0, .02, L * .34).multiplyScalar(sc).applyQuaternion(_qe).add(_spot); _eb.set(0, .05, L * .99).multiplyScalar(sc).applyQuaternion(_qe).add(_spot); const v = _eb.distanceTo(e.tip ||= _eb.clone()) / Math.max(.001, dt / n); e.tip.copy(_eb); e.add(_ea, _eb, e.gap ? 0 : clamp((v - 7) / 12, 0, 1), e.gap); e.gap = 0; }
       e.last = { n: own[3], r: r1 }; e.m.uniforms.uK.value = own[4] > 1 ? 1.7 : 1; e.m.uniforms.uC.value.set(own[4] > 1 ? '#cfe6ff' : this.col); e.step(dt, own[4] > 1 ? .24 : .16); }
   }
   // the joints in the world, then everything that hangs from them
   ribbon(dt, reset) {
-    if (!this.strips.length) return; const o = this.root, y = o.rotation.y, sc = o.scale.x, [a, b, up, low] = this.mix.length > 3 ? this.mix : [0, 0, 0, 0], q0 = _qy.copy(o.quaternion); for (const i of [0, 1, 2, 12, 14, 15, 18, 19]) { const j = this.J[i]; jointAt(i, a, b, i === 0 || i > 13 ? low : up, j[0], j[1]); j[0].multiplyScalar(sc).applyQuaternion(q0).add(o.position); j[1].premultiply(q0); }
-    for (const s of this.strips) if (s instanceof Cape) s.step(dt, this.J, y, sc, reset); else { const j = this.J[s.bone]; s.step(dt, _spot.copy(s.spot).applyQuaternion(j[1]).multiplyScalar(sc).add(j[0]), y, sc, reset); }
+    if (!this.strips.length) return; const o = this.root, y = o.rotation.y, sc = o.scale.x, [a, b, up, low] = this.mix.length > 3 ? this.mix : [0, 0, 0, 0], q0 = _qy.copy(o.quaternion); for (const i of [0, 1, 2, 3, 4, 5, 8, 9, 10, 12, 13, 14, 15, 18, 19]) { const j = this.J[i]; jointAt(i, a, b, i === 0 || i > 13 ? low : up, j[0], j[1], this.shape); j[0].multiplyScalar(sc).applyQuaternion(q0).add(o.position); j[1].premultiply(q0); }
+    const body = (this.core ||= new Map()).get(this.shape) || (() => { const z = SHAPES[this.shape], l = BODY.map(([a, p, b, q, r]) => [a, spotOn(z, a, p.clone()), b, spotOn(z, b, q.clone()), r * (z ? (z.S[a][0] + z.S[a][2]) / 2 : 1)]); this.core.set(this.shape, l); return l; })(), solid = body.map(([a, p, b, q, r]) => [p.clone().applyQuaternion(this.J[a][1]).multiplyScalar(sc).add(this.J[a][0]), q.clone().applyQuaternion(this.J[b][1]).multiplyScalar(sc).add(this.J[b][0]), r * sc]); if (this.gown) for (const [y0, y1, r] of [[.14, .02, .205], [-.06, -.3, .262]]) solid.push([...[y0, y1].map(h => spotOn(SHAPES[this.shape], 0, _ea.set(0, h, .01)).applyQuaternion(this.J[0][1]).multiplyScalar(sc).add(this.J[0][0]).clone()), r * sc * (SHAPES[this.shape]?.S[0][0] || 1)]);
+    for (const s of this.strips) if (s instanceof Sleeve) s.step(dt, this.J, y, sc, reset, solid); else if (s instanceof Cape) s.step(dt, this.J, y, sc, reset); else { const j = this.J[s.bone]; s.step(dt, _spot.copy(s.spot).applyQuaternion(j[1]).multiplyScalar(sc).add(j[0]), y, sc, reset, this.J, solid); }
   }
   dispose() { this.gone = true; this.cast?.dispose(); for (const s of [...this.strips, ...(this.edges || [])]) s.dispose(); }
 }

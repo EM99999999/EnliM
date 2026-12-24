@@ -91,11 +91,11 @@ const ui = {
   },
 };
 let eye = S.hero; // the samurai on show, which may still be locked
-const who = () => HEROES.find(h => h.id === (view === 'pick' || (view === 'shop' && aisle === 'hero') ? eye : S.hero)) || HEROES[0]; let view = 'main', aisle = 'hero', from = 'main'; const FIRST = needs(lookOf(who())), CAST = [...new Set(FIRST[0])].concat('bamboo dead torii lamp temple chest'.split(' '), STAGES[0].models, STAGES[S.stage]?.models || []); let got = 0;
+const who = () => HEROES.find(h => h.id === (view === 'pick' || (view === 'shop' && aisle === 'hero') ? eye : S.hero)) || HEROES[0]; let view = 'main', aisle = 'hero', from = 'main'; const FIRST = needs(lookOf(who()), who()), CAST = [...new Set(FIRST[0])].concat('bamboo dead torii lamp temple chest'.split(' '), STAGES[0].models, STAGES[S.stage]?.models || []); let got = 0;
 await Promise.all([loadPaint(['floor', 'moss', 'slab', 'spray', 'shrub', 'bloom', 'cloud', 'yard', 'plants', 'leaves']), loadSign('fox'), loadSign(STAGES[S.stage]?.look.sign || 'fox'), loadPics([...new Set([...FIRST[1], 'slash', ...(STAGES[0].pics || []), ...(STAGES[S.stage]?.pics || [])])]), loadModels(CAST, () => { $('loadt').textContent = `Sharpening the blade, ${Math.round(++got / CAST.length * 100)}%`; })]);
 const G = new Game($('gl'), $('ov'), ui, S.set, S.auto); G.auto.pace(beats.slice(-60));
 // the other samurai arrive while you are in the menu
-const rest = Promise.all(HEROES.map(h => fetchLook(lookOf(h))));
+const rest = Promise.all(HEROES.map(h => fetchLook(lookOf(h), undefined, h)));
 function open(html) { modal = true; $('modal').hidden = false; $('modal').innerHTML = html; $('modal').scrollTop = 0; endStick(); }
 function shut() { modal = false; $('modal').classList.remove('ink', 'sheet'); pause.again = null; $('modal').hidden = true; $('modal').onclick = null; $('modal').innerHTML = ''; }
 let toastT; const toast = t => { $('toast').textContent = t; $('toast').className = G.mode === 'run' && G.fight ? 'on run' : 'on'; clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2200); };
@@ -113,7 +113,7 @@ let slot = 'suit', trying = {}, aimed = ''; // the dressing room: which piece of
 const inRoom = () => view === 'shop' && aisle === 'wear', worn = () => ({ ...lookOf(who()), ...(inRoom() ? trying : {}) });
 let busy = ''; // clothes on their way from the server
 function dress(id) {
-  const L = worn(), key = Object.values(L).join(); if (inRoom() && !canWear(L) && busy !== key) { busy = key; fetchLook(L).then(() => { if (busy === key) busy = ''; if (inRoom()) render(); }, () => { busy = ''; toast('Could not load this. Check your connection'); }); }
+  const L = worn(), key = Object.values(L).join(); if (inRoom() && !canWear(L, who()) && busy !== key) { busy = key; fetchLook(L, undefined, who()).then(() => { if (busy === key) busy = ''; if (inRoom()) render(); }, () => { busy = ''; toast('Could not load this. Check your connection'); }); }
   G.dress(sword(id), upOf(id), who(), L); const at = inRoom() ? slot : '', V = G.view; if (at !== aimed) { aimed = at; V.to = at === 'cape' ? 3.5 : at === 'helm' || at === 'mask' ? -.12 : .35; } G.hero.pop(at ? .55 : 0); V.zoom = at === 'helm' || at === 'mask' ? 1 : 0;
 }
 const fit = () => { const P = $('panel'); G.free = P.offsetTop / innerHeight; G.side = P.offsetLeft / innerWidth; }; // where the panel leaves room for the samurai
@@ -288,7 +288,7 @@ $('panel').onclick = e => {
 };
 $('panel').addEventListener('toggle', e => { if (e.target.dataset?.odds) odds = e.target.open ? e.target.dataset.odds : odds === e.target.dataset.odds ? '' : odds; }, true);
 $('set').onclick = () => { sfx('ui'); view = view === 'set' ? 'main' : 'set'; $('panel').scrollTop = 0; render(); };
-async function begin() { if (!canWear(lookOf(who()))) { toast('Getting dressed'); try { await fetchLook(lookOf(who())); } catch { return toast('Could not load these clothes. Check your connection'); } if (view !== 'pick') return; } if (!ready(S.stage)) { toast('Loading the map'); try { await pack(S.stage); } catch { return toast('Could not load this map. Check your connection'); } if (view !== 'pick') return; } const st = STAGES[S.stage], go = () => fight(hunting), id = st.id; if (hunting || S.told.includes(id)) return go(); const lines = S.told.length ? st.story : [...D.PROLOGUE.slice(0, 3), st.story[1]]; tale(lines, () => { S.told.push(id); save(); go(); }); }
+async function begin() { if (!canWear(lookOf(who()), who())) { toast('Getting dressed'); try { await fetchLook(lookOf(who()), undefined, who()); } catch { return toast('Could not load these clothes. Check your connection'); } if (view !== 'pick') return; } if (!ready(S.stage)) { toast('Loading the map'); try { await pack(S.stage); } catch { return toast('Could not load this map. Check your connection'); } if (view !== 'pick') return; } const st = STAGES[S.stage], go = () => fight(hunting), id = st.id; if (hunting || S.told.includes(id)) return go(); const lines = S.told.length ? st.story : [...D.PROLOGUE.slice(0, 3), st.story[1]]; tale(lines, () => { S.told.push(id); save(); go(); }); }
 function fight(h) { $('home').hidden = true; $('hud').hidden = false; const m = S.mods[S.sword] || {}, boosts = [...use].filter(k => S.boosts[k] > 0); for (const k of boosts) S.boosts[k]--; use.clear(); save(); G.start({ boosts, stage: S.stage, diff: S.diff, hero: who(), look: lookOf(who()), sword: sword(S.sword), lv: upOf(S.sword), edge: m.edge, grip: m.grip, charm: S.charm, tool: S.tool, level: S.lv, hunt: h, own: S.mine }); layout(); }
 function pause() {
   if (modal || G.mode !== 'run' || G.state !== 'play') return; if (G.aiming) G.aiming = null; const p = G.p;
