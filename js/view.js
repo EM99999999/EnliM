@@ -1,6 +1,6 @@
 // Draws a Sim with three.js. Reads simulation state, never changes it.
 (function (root) {
-  const T = THREE, { ITEMS, SIZES, DOOR_X } = D, { Builder, person, pose, animate, TOOLS, furniture, dressed, material, environment, car, iconModel, RIM, HAMMER, FR } = Models;
+  const T = THREE, { ITEMS, SIZES, DOOR_X } = D, { Builder, person, pose, animate, TOOLS, furniture, dressed, material, environment, iconModel, RIM, HAMMER, FR } = Models;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const { lin, canvas, radial, mirror } = Surfaces, mixc = (a, b, t) => '#' + new T.Color(a).lerp(new T.Color(b), t).getHexString();
   const free = o => { o.parent && o.parent.remove(o); o.traverse(m => { if (m.geometry && !m.userData.shared) m.geometry.dispose(); if (m.skeleton) m.skeleton.dispose(); if (m.userData.own) { if (!m.userData.keep) for (const k of ['map', 'bumpMap']) m.material[k] && m.material[k].dispose(); m.material.dispose(); } }); };

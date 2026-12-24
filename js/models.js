@@ -346,13 +346,6 @@
     const m = new T.Mesh(TRIM[key], SOLID); m.userData.shared = true; m.receiveShadow = true; return m;
   }
   // ---------- street ----------
-  function car(color) {
-    const b = new Builder(), R = (rings, c, f, seg = 20) => b.add(loft(rings.map(([z, hw, hh, y]) => [z, hw, hh, 0, -y]), seg, .5).rotateX(Math.PI / 2).scale(1, 1, 1), c, f);
-    R([[-1.86, .5, .1, .46], [-1.8, .68, .17, .46], [-1.2, .76, .24, .46], [0, .78, .24, .44], [1.1, .77, .22, .43], [1.72, .68, .16, .41], [1.86, .5, .09, .39]], color, [.6, .28, 0]);
-    R([[-1.45, .5, .03, .7], [-.95, .58, .17, .78], [-.3, .6, .24, .8], [.35, .58, .2, .78], [1.0, .5, .03, .66]], '#07080b', [.4, .08, 0]);
-    for (const x of [-.72, .72]) for (const z of [-1.15, 1.18]) b.cyl(.27, .27, .16, x, .19, z, '#08080a', 'matte', { rz: Math.PI / 2, seg: 18 }).cyl(.16, .16, .18, x, .18, z, '#5a5d66', 'steel', { rz: Math.PI / 2, seg: 10 });
-    for (const x of [-.48, .48]) b.box(.26, .05, .05, x, .43, 1.77, '#eaf2ff', 'hot').box(.3, .04, .05, x, .48, -1.8, '#ff1020', 'hot'); return b.geometry();
-  }
 
   // ---------- 3D icons for the menus ----------
   const ICONS = {
@@ -392,5 +385,5 @@
     s.background = new T.Color('#050508'); put('#ffffff', 5, 3, 1, 2, 8, 3); put(A, 9, 1.2, 9, 8, 2, -3); put(B, 9, 1.2, 9, -3, 2, 8); put('#ffb066', 5, 4, 1, -8, 2, -2); put('#ffffff', 2.5, 1, 4, 6, 3, 6);
     const p = new T.PMREMGenerator(renderer), t = p.fromScene(s, .02).texture; p.dispose(); s.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); return t;
   }
-  root.Models = { Builder, furniture, trim, accent, dressed, options, kit: { M, OWN, loft, dye, bottles, glass, bucket, decks, stack, BLK, BR, MAR, WOOD, SOLID }, material, environment, car, iconModel, ICONS: Object.keys(ICONS), RIM, SOLID };
+  root.Models = { Builder, furniture, trim, accent, dressed, options, kit: { M, OWN, loft, dye, bottles, glass, bucket, decks, stack, BLK, BR, MAR, WOOD, SOLID }, material, environment, iconModel, ICONS: Object.keys(ICONS), RIM, SOLID };
 })(this);
