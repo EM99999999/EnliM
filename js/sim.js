@@ -6,6 +6,8 @@
   const { UP, upTime, upCost, adCut, atLevel, ITEMS, SIZES, DRINKS, TINTS, LIGHTS, STYLE, AIR, CLOTHS, METALS, JOBS, PEOPLE, TOP, OPEN, ROLES, GENRES, TRACKS, STARS, CITIES, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, DOOR_X, HYPE, GOALS, isHex } = D;
   const { Grid, rot, footprint, anchors } = G, { TASKS, FEATS, GIFTS, WEEK, WEEKLY, SHELF } = Daily;
   const TICK = .5, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // A drop: seconds of build-up, then of everybody jumping, and who leaves what they are doing for it. ASKS = how long a DJ takes to give in to a request
+  const RISE = 2, DROP = 14, ASKS = 45, CALLED = ['idle', 'pause', 'wander', 'sit', 'table', 'toSeat', 'toTable'];
   const START_ITEMS = [
     { id: 'bar', x: 0, y: 0, r: 0 }, { id: 'dj', x: 5, y: 0, r: 0 }, { id: 'dance', x: 5, y: 3, r: 0 },
     { id: 'plant_fern', x: 9, y: 0, r: 0 }, { id: 'sofa_pallet', x: 7, y: 8, r: 2 }, { id: 'table_barrel', x: 3, y: 6, r: 0 },
@@ -46,7 +48,7 @@
   }
   const STEP = .125, guestStar = s => s.guests.some(g => g.star);
   // What the club counts for targets and medals, for as long as it exists. The last three are the best value so far.
-  const COUNTS = ['drinks', 'guests', 'vips', 'happy', 'earn', 'tips', 'serve', 'clean', 'kicked', 'promo', 'ups', 'built', 'star', 'games', 'hot', 'pop', 'buy', 'look', 'visit', 'tasks', 'viral', 'luxury', 'rating', 'level'], NONE = {};
+  const COUNTS = ['drinks', 'guests', 'vips', 'happy', 'earn', 'tips', 'serve', 'clean', 'kicked', 'promo', 'ups', 'built', 'star', 'games', 'hot', 'pop', 'drops', 'buy', 'look', 'visit', 'tasks', 'viral', 'luxury', 'rating', 'level'], NONE = {};
   let nonce = 0; const boss = id => typeof id === 'string' && id.startsWith('m:') ? id.slice(2) : '';
   class Sim {
     constructor(save, opts = {}) {
@@ -82,7 +84,7 @@
       for (const m of (Array.isArray(s.staff) ? s.staff : [{ role: 'bartender', skillLevel: 1 }]).slice(0, 12))
         if (m && Object.prototype.hasOwnProperty.call(ROLES, m.role)) this.addStaff(m.role, int(m.skillLevel, 1, 5, 1));
       this.guests = []; this.tickets = []; this.coins = []; this.trash = []; this.claims = new Map();
-      this.cool = {}; this.hype = 0; this.promoT = 0; this.sour = 0; this.spawnT = 0; this.acc = 0; this.time = 0;
+      this.cool = {}; this.hype = 0; this.promoT = 0; this.charge = 50; this.dropT = 0; this.dropped = false; this.dropCut = 1; this.ask = -1; this.askT = 0; this.takes = !!s.takes; this.sour = 0; this.spawnT = 0; this.acc = 0; this.time = 0;
       this.crowd = this.track; this.crowdT = 90; this.checkT = 0; this.flow = Math.max(0, Math.min(1e7, +s.flow || 0));
       this.player = this.agent('player', this.avatar, DOOR_X + 1.5, this.grid.size - 1.5); this.player.speed = 2.6;
       this.loadTeam(s); this.rate(); this.best0(s);
@@ -90,7 +92,7 @@
     toJSON() {
       return {
         v: 4, name: this.name, city: this.city, reach: this.reach, cash: Math.round(this.cash), level: this.level, xp: Math.round(this.xp), fame: Math.round(this.fame), viral: this.viral, room: this.room, tips: Math.round(this.tips), goal: this.goal, stats: this.stats,
-        stock: this.stock, track: this.track, flow: Math.round(this.flow), style: this.saveStyle(), owned: this.owned, avatar: this.avatar, archive: this.archive, looks: this.looks,
+        stock: this.stock, track: this.track, takes: this.takes, flow: Math.round(this.flow), style: this.saveStyle(), owned: this.owned, avatar: this.avatar, archive: this.archive, looks: this.looks,
         lv: this.lv, ups: this.ups.map(u => ({ id: u.id, end: Math.round(u.end), of: Math.round(u.total) })),
         items: this.items.map(o => ({ itemID: o.id, gridX: o.x, gridY: o.y, rotation: o.r, color: o.c, ...(o.g && { glow: o.g }), ...(o.f && { cloth: o.f }), ...(o.m && { metal: o.m }), ...(o.v && { design: o.v }), ...(ITEMS[o.id].words && { text: o.t }) })),
         daily: this.daily, life: Object.fromEntries(Object.entries(this.life).map(([k, v]) => [k, Math.round(v)])), feats: this.feats, store: this.store, won: this.won, had: [...this.had],
@@ -369,6 +371,45 @@
     }
     keepLook(name) { if (this.looks.length >= 6) return false; this.looks.push({ name: words(name || 'My look', 18), style: this.saveStyle() }); return true; }
 
+    // ---------- requests and the drop ----------
+    // What the guests inside want to hear, by genre
+    get asks() { const n = GENRES.map(() => 0); for (const g of this.guests) if (g.state !== 'leave' && g.state !== 'queue') n[g.genre]++; return n; }
+    get playing() { return GENRES.indexOf(TRACKS[this.track].genre); }
+    // The crowd asks for other music once clearly more of them want it, and until it is played or they change their mind.
+    listen() {
+      if (!this.has('dj')) { this.ask = -1; return; } const n = this.asks, now = n[this.playing], best = n.indexOf(Math.max(...n));
+      if (this.ask >= 0 && (this.ask === this.playing || n[this.ask] <= now)) this.ask = -1;
+      if (best !== this.playing && n[best] > 2 && (n[best] > now + 1 || this.ask >= 0 && n[best] > n[this.ask])) this.ask = best;
+      this.askT = this.ask < 0 ? 0 : this.askT + TICK;
+      // A DJ who takes requests gets there in the end. You are quicker, and so is a good music manager.
+      if (this.takes && !this.mute && this.askT >= ASKS && !this.boss('music')) { const genre = this.ask; this.play(TRACKS.findIndex(t => t.genre === GENRES[genre])); this.say('toast', { text: `Your DJ plays ${GENRES[genre]}, as requested` }); }
+    }
+    play(i) { if (!TRACKS[i]) return false; this.track = i; this.ask = -1; this.askT = 0; this.rate(); return true; }
+    // Give them what they asked for. Doing it yourself lifts the room at once.
+    playAsked() {
+      const genre = this.ask; if (genre < 0 || !this.play(TRACKS.findIndex(t => t.genre === GENRES[genre]))) return false; const fresh = !(this.cool.ask > 0);
+      if (fresh) { this.cool.ask = 25; this.hype = Math.min(100, this.hype + 12); this.charge = Math.min(100, this.charge + 15); for (const g of this.guests) if (g.genre === genre && g.state !== 'queue') { g.hype = Math.min(100, g.hype + 30); g.patience = Math.min(100, g.patience + 15); } this.addXp(2); } this.say('asked', { genre, fresh }); return true;
+    }
+    get crowdIn() { return this.guests.filter(g => g.state !== 'queue' && g.state !== 'leave').length; }
+    // What a drop earns now: every guest pays for the moment, more in a better club, for a hotter crowd and with a bigger name.
+    get dropPay() { const d = this.dj; if (!d) return 0; const known = 1 + Math.min(2, this.fame / 1500), like = .5 + .5 * this.parts.music / 30; return Math.max(1, Math.round(this.crowdIn * (3 + this.rating / 15) * d.tip * this.sound * this.nice * known * this.mult * like * (this.night.dance || 1))); }
+    get whyNotDrop() { return !this.has('dj') ? 'You need a DJ first' : this.crowdIn < 2 ? 'Wait for a few guests first' : this.dropT > 0 ? 'The bass is already dropping' : this.charge < 100 ? 'The DJ is still building up' : ''; }
+    // Drop the bass: a short build-up while everybody heads for the floor, then it hits. cut = the share a manager gets out of it
+    drop(cut = 1) {
+      const why = this.whyNotDrop; if (why) { if (cut === 1) this.say('toast', { text: why }); return false; } this.charge = 0; this.dropT = RISE + DROP; this.dropped = false; this.dropCut = cut; this.say('rise', {});
+      for (const g of this.guests) if (CALLED.includes(g.state) && !g.star && !g.trouble && g.thirst < 85 && g.bladder < 85) { this.release(g); g.path = null; g.state = 'idle'; g.t = 0; } return true;
+    }
+    get rising() { return this.dropT > DROP; }
+    get bass() { return this.dropT > 0 && this.dropped; }
+    beatDrop() {
+      if (this.dropT <= 0) { if (this.crowdIn > 1 && this.has('dj') && !this.mute) this.charge = Math.min(100, this.charge + TICK * (.8 + .3 * this.tier)); return; }
+      this.dropT = Math.max(0, this.dropT - TICK); if (this.dropped || this.dropT > DROP) return; this.dropped = true;
+      const n = Math.round(this.dropPay * this.dropCut), guests = this.crowdIn, fame = Math.round((1 + guests / 8) * (this.night.fame || 1) * this.dropCut), f = this.kind('dance')[0] || this.kind('dj')[0], it = f && ITEMS[f.id];
+      for (const g of this.guests) if (g.state !== 'queue' && g.state !== 'leave') { g.hype = 100; g.patience = Math.min(100, g.patience + 20); }
+      this.hype = Math.min(100, this.hype + 20 + this.dj.tier * 3); this.fame += fame; this.addXp(3); this.tally('drops');
+      this.earn(n, f ? f.x + it.w / 2 : this.grid.size / 2, f ? f.y + it.d / 2 : this.grid.size / 2); this.say('drop', { n: Math.round(n * this.bonus), fame, guests });
+    }
+
     // ---------- managers ----------
     loadTeam(s) {
       this.team = []; this.duty = null; this.mute = false; this.lastIn = undefined; this.purse = this.visiting ? null : { promo: 0, stars: 0, build: 0 }; this.lag = {}; this.log = { in: 0, xp: 0, drinks: 0, refills: 0, drinkCost: 0, promos: 0, promoCost: 0, tracks: 0, cleaned: 0, kicked: 0, tips: 0, jar: 0, lost: 0, guests: 0, vips: 0, happy: 0, games: 0 };
@@ -400,7 +441,8 @@
     manage() {
       let g; const { purse, guests } = this;
       if (this.gain('bar') && this.stock < Math.max(6, this.maxStock * .3) && this.restock()) this.acted('bar');
-      if ((g = this.gain('music')) && this.has('dj') && guests.length > 3) { const n = this.wants, now = GENRES.indexOf(TRACKS[this.track].genre), best = n.indexOf(Math.max(...n)); if (this.due('music', best !== now && n[best] > n[now], g.wait)) { this.track = TRACKS.findIndex(t => t.genre === GENRES[best]); this.log.tracks++; this.acted('music'); } }
+      if ((g = this.gain('music')) && this.has('dj') && guests.length > 3) { const n = this.wants, now = GENRES.indexOf(TRACKS[this.track].genre), best = n.indexOf(Math.max(...n)); if (this.due('music', best !== now && n[best] > n[now], g.wait)) { this.play(TRACKS.findIndex(t => t.genre === GENRES[best])); this.log.tracks++; this.acted('music'); } }
+      if (g && this.due('drop', !this.whyNotDrop, g.wait + 20) && this.drop(.5)) this.acted('music');
       if (g = this.gain('tips')) { if (this.due('tips', this.tips >= 1 || this.coins.length, g.wait)) { const at = this.coins[0]; this.collectAll(); this.acted('tips', at); } }
       if (g = this.gain('door')) { const bad = guests.find(q => q.trouble && q.state !== 'queue' && q.state !== 'leave'), mess = this.trash[0]; if (this.due('door', bad || mess, g.wait)) { if (bad) this.kick(bad.id); else this.clean(mess.id); this.acted('door', bad || mess); } }
       if (this.gain('promo') && purse.promo >= this.promoCost && this.cash >= this.promoCost) { const c = this.promoCost; if (this.promote()) { purse.promo -= c; this.acted('promo'); } }
@@ -595,6 +637,16 @@
       if (why === 'happy' && !g.star) { this.fame += .6 + this.rating / 80; this.addXp(1); this.log.happy++; this.tally('happy'); }
       this.goTo(g, ...this.grid.door) || (g.gone = true);
     }
+    // A free place on a dance floor, rather one that tips better
+    toFloor(g) {
+      const free = [];
+      for (const o of this.items) if (ITEMS[o.id].zone === (g.vip && !g.star && this.rng() < .4 ? 'VIP' : 'Dance floor'))
+        for (const [x, y] of footprint(o.id, o.x, o.y, o.r)) if (this.grid.walk(x, y) && !this.claims.has('d' + x + ',' + y)) free.push([x, y]);
+      const any = () => free[Math.floor(this.rng() * free.length)], tipAt = q => { const o = this.byUid(this.grid.at(q[0], q[1]).floor); return o && this.stat(o.id).tip || 0; };
+      let c = any(); if (c) { const e = any(); if (tipAt(e) > tipAt(c)) c = e; }
+      if (c && this.goTo(g, c[0], c[1])) { g.claim = 'd' + c[0] + ',' + c[1]; this.claims.set(g.claim, g.id); g.claimUid = this.grid.at(c[0], c[1]).floor; g.state = 'toDance'; return true; }
+      return false;
+    }
     decide(g) {
       if (g.life <= 0) return this.leave(g, 'happy');
       if (g.patience <= 0) return this.leave(g, 'angry');
@@ -604,18 +656,12 @@
       };
       if (g.bladder > 75) { if (tryAnchor('wc', 'toWc')) return; if (!this.has('wc')) { g.patience -= 4; g.bladder = 55; g.want = 'wc'; } }
       if (g.thirst > 70) { if (tryAnchor('bar', 'toBar')) return; g.patience -= 3; g.want = 'drink'; }
+      if (this.dropT > 0 && !g.star && this.toFloor(g)) return;
       if (g.vip && !g.star && this.rng() < .85 && tryAnchor('vip', 'toSeat')) return;
       if (g.drink > 2 && !g.star && this.rng() < .5 && tryAnchor('table', 'toTable')) return;
       if (!g.star && this.has('game') && this.rng() < (this.night.game ? .4 : .2) && tryAnchor('game', 'toGame')) return;
       if (!g.star && this.rng() < .18 && tryAnchor('sofa', 'toSeat')) return;
-      if (g.hype > 50 || g.star) {
-        const free = [];
-        for (const o of this.items) if (ITEMS[o.id].zone === (g.vip && !g.star && this.rng() < .4 ? 'VIP' : 'Dance floor'))
-          for (const [x, y] of footprint(o.id, o.x, o.y, o.r)) if (this.grid.walk(x, y) && !this.claims.has('d' + x + ',' + y)) free.push([x, y]);
-        const any = () => free[Math.floor(this.rng() * free.length)], tipAt = q => { const o = this.byUid(this.grid.at(q[0], q[1]).floor); return o && this.stat(o.id).tip || 0; };
-        let c = any(); if (c) { const e = any(); if (tipAt(e) > tipAt(c)) c = e; }
-        if (c && this.goTo(g, c[0], c[1])) { g.claim = 'd' + c[0] + ',' + c[1]; this.claims.set(g.claim, g.id); g.claimUid = this.grid.at(c[0], c[1]).floor; g.state = 'toDance'; return; }
-      }
+      if (g.hype > 50 || g.star) { if (this.toFloor(g)) return; }
       if (this.rng() < .5 && tryAnchor('sofa', 'toSeat')) return;
       const x = Math.floor(this.rng() * this.grid.size), y = Math.floor(this.rng() * this.grid.size);
       if (this.goTo(g, x, y)) g.state = 'wander';
@@ -658,7 +704,7 @@
         case 'dance':
           if (!g.star) g.hype -= 3.2;
           if (match) g.patience = Math.min(100, g.patience + .5);
-          if (!g.star && this.rng() < .022) this.dropCoin(g);
+          if (!g.star && this.rng() < (this.bass ? .05 : .022)) this.dropCoin(g);
           if (g.life <= 0 || !g.star && (g.hype < 10 || g.thirst > 85 || g.bladder > 85) || g.star && g.t > 14) { this.release(g); g.state = 'idle'; }
       }
     }
@@ -759,9 +805,9 @@
       for (const c of [...this.coins]) { c.t += TICK; if (c.t > 25) { this.coins = this.coins.filter(k => k !== c); this.fillJar(c.v); } }
       if (this.team.length && !this.visiting) this.manage();
       if (!this.mute) { const n = this.log.in - this.log.drinkCost; this.flow += ((n - (this.lastIn ?? n)) / TICK * 60 - this.flow) * .0035; this.lastIn = n; }
-      this.promoT = Math.max(0, this.promoT - TICK); this.rate();
+      this.promoT = Math.max(0, this.promoT - TICK); this.rate(); this.listen(); this.beatDrop();
       // Hype follows how many guests like the music, plus sound upgrades and a star in the room.
-      const was = this.tier, aim = this.has('dj') && inside > 1 ? Math.min(100, this.parts.music / 30 * 74 + Math.min(30, this.dj.hype) + Math.min(18, this.kind('speaker').reduce((s, o) => s + this.stat(o.id).hype, 0)) + Math.min(10, this.kind('act').reduce((s, o) => s + this.stat(o.id).hype, 0)) + (this.gain('music') || { hype: 0 }).hype + (star ? 25 : 0) + (this.night.heat || 0)) : 0;
+      const was = this.tier, aim = this.has('dj') && inside > 1 ? Math.min(100, this.parts.music / 30 * 74 + Math.min(30, this.dj.hype) + Math.min(18, this.kind('speaker').reduce((s, o) => s + this.stat(o.id).hype, 0)) + Math.min(10, this.kind('act').reduce((s, o) => s + this.stat(o.id).hype, 0)) + (this.gain('music') || { hype: 0 }).hype + (star ? 25 : 0) + (this.dropT > 0 ? 15 : 0) + (this.night.heat || 0)) : 0;
       this.hype += (aim - this.hype) * .025; if (this.tier > 1) this.tally('hot', TICK); if (this.fame > this.fameWas) this.tally('pop', this.fame - this.fameWas); this.fameWas = this.fame; if (this.tier > was && this.tier > 1) this.say('hype', { tier: this.tier });
       if (this.ups.length && !this.visiting) this.checkUps(); this.checkGoal(); if (!this.mute && !this.visiting && this.time % 2 < TICK) this.checkFeats();
       if (!this.viral && this.room === SIZES.length - 1 && this.fame >= this.cityInfo.goal) { this.viral = true; this.life.viral++; this.say('viral', {}); }

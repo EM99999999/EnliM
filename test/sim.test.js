@@ -324,9 +324,9 @@ test('medals pay once per step, bring prize pieces, and count what happened whil
   const [a, ac] = club(ALL(4)); a.today(); const had = a.life.guests, open = JSON.stringify(a.daily.tasks); leave(a, ac, 2); assert.ok(a.life.guests > had + 50); assert.ok(a.life.drinks > 50); assert.equal(JSON.stringify(a.daily.tasks), open, 'targets only count while playing');
 });
 test('there are as many medals as the goal says, and every one can be reached', () => {
-  assert.equal(Daily.FEATS.length * 4, 104); assert.ok(D.GOALS.some(g => g.s.includes('104'))); assert.equal(new Set(Daily.FEATS.map(f => f.id)).size, Daily.FEATS.length); const s = daily();
+  assert.equal(Daily.FEATS.length * 4, 108); assert.ok(D.GOALS.some(g => g.s.includes('108'))); assert.equal(new Set(Daily.FEATS.map(f => f.id)).size, Daily.FEATS.length); const s = daily();
   for (const f of Daily.FEATS) { assert.equal(f.at.length, 4); assert.ok(f.at.every((n, i) => !i || n > f.at[i - 1]), f.id); assert.ok(Number.isFinite(f.v(s)), f.id); for (const n of f.at) assert.ok(f.t(n).length < 60, f.t(n)); }
-  assert.ok(Object.values(D.ITEMS).filter(i => !i.prize).length >= 140); const designs = Object.values(D.STYLE).reduce((n, p) => n + Object.values(p.opts).filter(o => o.cost).length, 0); assert.ok(designs >= 60); assert.ok(Daily.SHELF.at(-1)[0] <= 104); assert.ok(D.CITIES.length >= 5);
+  assert.ok(Object.values(D.ITEMS).filter(i => !i.prize).length >= 140); const designs = Object.values(D.STYLE).reduce((n, p) => n + Object.values(p.opts).filter(o => o.cost).length, 0); assert.ok(designs >= 60); assert.ok(Daily.SHELF.at(-1)[0] <= 108); assert.ok(D.CITIES.length >= 5);
   const prizes = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].prize).sort(); assert.deepEqual([...Daily.WEEKLY, ...Daily.SHELF.map(q => q[1])].sort(), prizes);
 });
 test('prize pieces are free to place, never sold, and move along to the next city', () => {
@@ -345,4 +345,27 @@ test('every special night does what it says', () => {
   [a, b] = both('vip', s => { let n = 0; for (let i = 0; i < 1500; i++) { s.guests = []; s.spawn(); if (s.guests[0] && s.guests[0].vip) n++; } return n; }); assert.ok(b > a * 1.6, `${a} ${b}`);
   [a, b] = both('retro', s => { let n = 0; for (let i = 0; i < 400; i++) { s.guests = []; s.spawn(); if (s.guests[0] && s.guests[0].genre === 2) n++; } return n; }); assert.ok(b > a * 1.8, `${a} ${b}`);
   for (const id of ['happy', 'game', 'fever']) { [a, b] = both(id, s => { run(s, 400, () => { s.stock = s.maxStock; s.collectAll(); }); return id === 'fever' ? s.life.hot : s.life.earn; }); assert.ok(b > a * (id === 'fever' ? 1.15 : 1.05), `${id} ${a} ${b}`); }
+});
+
+// ---------- requests and the drop ----------
+const full = (n, genre, extra = {}) => { const s = new Sim({ v: 4, goal: 99, level: 5, room: 1, ...extra }, { rng: seeded(3) }); run(s, 150, () => { s.stock = s.maxStock; }); while (s.crowdIn > n) s.guests.splice(s.guests.findIndex(g => g.state !== 'queue' && g.state !== 'leave'), 1); for (const g of s.guests) g.genre = genre; s.hype = 30; return s; };
+test('the crowd asks for its music, and playing it lifts the room', () => {
+  const s = full(8, 3); s.track = 0; s.ask = -1; s.tick(); assert.equal(s.ask, 3); const h = s.hype, c = s.charge = 20; assert.ok(s.playAsked()); assert.equal(D.TRACKS[s.track].genre, D.GENRES[3]); assert.equal(s.ask, -1); assert.ok(s.hype >= h + 12); assert.ok(s.charge > c); assert.equal(s.playAsked(), false, 'nothing left to play');
+  s.track = 0; s.tick(); const h2 = s.hype; assert.ok(s.playAsked()); assert.equal(s.hype, h2, 'going back and forth earns nothing');
+});
+test('a DJ who takes requests plays them after a while, one who does not never will', () => {
+  for (const takes of [false, true]) { const s = full(8, 2, { takes }); s.track = 0; run(s, 60, () => { for (const g of s.guests) g.genre = 2; }); assert.equal(D.TRACKS[s.track].genre === D.GENRES[2], takes); assert.equal(new Sim(JSON.parse(JSON.stringify(s))).takes, takes); }
+});
+test('dropping the bass fills the floor, lifts the hype and pays once', () => {
+  const s = full(12, 0); s.track = 0; assert.equal(s.drop.call(Object.assign(s, { charge: 60 })), false, 'not ready yet'); s.charge = 100; const h = s.hype, f = s.fame, inn = s.log.in, on = s.guests.filter(g => g.state === 'dance').length; s.events.length = 0;
+  assert.ok(s.drop()); assert.equal(s.drop(), false, 'one at a time'); assert.equal(s.charge, 0); assert.equal(s.log.in, inn); let hits = 0; for (let i = 0; i < 80; i++) { s.step(.05); hits += s.events.splice(0).filter(e => e.type === 'drop').length; }
+  assert.equal(hits, 1); assert.ok(s.log.in > inn); assert.ok(s.hype > h + 15); assert.ok(s.fame > f); assert.equal(s.life.drops, 1); run(s, 4); assert.ok(s.guests.filter(g => ['dance', 'toDance'].includes(g.state)).length > on); run(s, 10); assert.equal(s.dropT, 0); assert.ok(s.charge > 0 && s.charge < 20);
+});
+test('a drop pays more with more guests, a bigger name, a better booth and a hotter crowd', () => {
+  const pay = (n, o = {}, hype = 30) => { const s = full(n, 0, o); s.track = 0; s.hype = hype; s.rate(); return s.dropPay; }, base = pay(8); assert.ok(base > 0); assert.ok(pay(14) > base); assert.ok(pay(8, { fame: 1500 }) > base * 1.6); assert.ok(pay(8, {}, 85) > base * 1.5);
+  const s = full(8, 0); s.track = 0; s.hype = 30; s.rate(); const was = s.dropPay; s.setLevel('dj', 10); s.rate(); assert.ok(s.dropPay > was); s.items = s.items.filter(o => D.ITEMS[o.id].kind !== 'dj'); assert.equal(s.dropPay, 0); s.charge = 100; assert.equal(s.drop(), false);
+});
+test('a music manager drops the bass too, for half the money', () => {
+  const s = full(12, 0, { team: [{ id: 'kofi', lv: 10, job: 'music' }] }); s.charge = 100; let n = 0; for (let i = 0; i < 20 * 70; i++) { s.step(.05); n += s.events.splice(0).filter(e => e.type === 'drop').length; } assert.ok(n >= 1); assert.equal(s.dropCut, .5);
+  const t = full(12, 0); t.charge = 100; run(t, 70); assert.equal(t.life.drops, 0, 'without a manager it is up to you');
 });

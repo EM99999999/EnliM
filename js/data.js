@@ -413,7 +413,7 @@
     { t: 'Win 30 medals', s: 'Every step brings money and a prize piece closer', r: 5000, p: s => s.medals / 30, go: ['rewards', 'medals'] },
     { t: 'Own a five-star bar, booth and floor', s: 'The best there is, all in one club', r: 8000, p: s => ['bar', 'dj', 'dance'].filter(k => s.best(k) > 4).length / 3, go: ['open', 'build'] },
     { t: 'Reach 3,000 luxury', s: 'A club people talk about for years', r: 10000, p: s => s.luxury / 3000, go: ['shop', 'New'] },
-    { t: 'Win 60 medals', s: 'There are 104 of them', r: 15000, p: s => s.medals / 60, go: ['rewards', 'medals'] },
+    { t: 'Win 60 medals', s: 'There are 108 of them', r: 15000, p: s => s.medals / 60, go: ['rewards', 'medals'] },
   ];
   // Where goals of version 3 are in this list
   const GOAL4 = [0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 13, 14, 15, 17, 18, 19, 21, 22, 23];

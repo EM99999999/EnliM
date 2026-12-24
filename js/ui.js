@@ -2,7 +2,7 @@
 {
   const { ITEMS, SIZES, TINTS, LIGHTS, STYLE, AIR, LOOKS, CLOTHS, METALS, JOBS, PEOPLE, TOP, ROLES, GENRES, TRACKS, STARS, CITIES, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, HYPE, GOALS, RANKS } = D, { TASKS, FEATS, GIFTS, WEEK, SHELF, STEPS, STEPPAY } = Daily;
   // The saves keep the name the game had at first, so nobody loses a club.
-  const $ = id => document.getElementById(id), KEY = 'velvet-rope.save.v1', VISITS = 'velvet-rope.visits.v1', QUAL = 'velvet-rope.graphics', SEEN = 'velvet-rope.seen';
+  const $ = id => document.getElementById(id), KEY = 'velvet-rope.save.v1', VISITS = 'velvet-rope.visits.v1', QUAL = 'velvet-rope.graphics', SEEN = 'velvet-rope.seen', TOUR = 'velvet-rope.tour';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const num = n => Math.floor(n).toLocaleString('en-US'), money = n => '$' + num(n), low = () => innerWidth >= 620 && innerHeight < 500, wideScreen = () => innerWidth >= 900 || low();
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
@@ -24,7 +24,7 @@
       items: [row('bar_cocktail', 1, 0, 0, 4), row('dj_vinyl', 9, 0), row('d_piano', 6, 0), row('dance_disco', 6, 5, 0, 4), row('dance_disco', 9, 5, 0, 4), row('c_garden', 8, 5), row('d_fountain', 12, 1), row('d_palm', 5, 0, 0, 4), row('d_palm', 12, 6, 0, 4), row('sofa', 0, 5, 3, 15), row('sofa', 0, 8, 3, 15), row('table', 2, 6), row('table', 2, 9), row('plant_monstera', 0, 4), row('plant_monstera', 0, 11), row('plant_monstera', 15, 15), row('plant_blossom', 15, 0), row('r_pond', 11, 10), row('c_lantern', 3, 7), row('c_lantern', 12, 12), row('w_neon', 0, 6, 3, 4, { design: 2 }), row('g_pool', 4, 11), row('d_wings', 9, 14, 2)] },
   ];
 
-  let home, visit = null, view, menu = '', cat = 'Bars', only = 'all', ghost = null, sel = 0, target = 0, bodyNow = '', codeShown = '', saveOk = true, thumbs = {}, lastT = 0, uiT = 0, saveT = 0, started = 0, shownCash = 0, alarm = { k: '', n: 0 }, sure = 0, gift = 0, done = [], tab = 'c', lamp = 'a', dyed = 'c', teamTab = 'boss', job = 'bar', mixing = null, mixT = 0, behind = null, owed = 0, wall = 0, visitAt = 0, book = 'today', swapping = false, asked = 0, wins = [], where = 'cities';
+  let home, visit = null, view, menu = '', cat = 'Bars', only = 'all', ghost = null, sel = 0, target = 0, bodyNow = '', codeShown = '', saveOk = true, thumbs = {}, lastT = 0, uiT = 0, saveT = 0, started = 0, shownCash = 0, alarm = { k: '', n: 0 }, sure = 0, gift = 0, done = [], tab = 'c', lamp = 'a', dyed = 'c', teamTab = 'boss', job = 'bar', mixing = null, mixT = 0, behind = null, owed = 0, wall = 0, visitAt = 0, book = 'today', swapping = false, asked = 0, wins = [], where = 'cities', tourDue = false;
   const cur = () => visit ? visit.sim : home;
 
   const PHOTO = ['lisbon', 'berlin', 'miami', 'tokyo', 'newyork'], clampRoom = r => Math.max(0, Math.min(SIZES.length - 1, r | 0));
@@ -90,6 +90,9 @@
       else if (e.type === 'star') { Sound.fx('win'); toast(`${e.name} is walking in`); }
       else if (e.type === 'hype') { Sound.fx('win'); toast(`The crowd is ${HYPE[e.tier][0].toLowerCase()}. Tips x${HYPE[e.tier][2]}`); }
       else if (e.type === 'promo') { Sound.fx('win'); toast('Word is out. A crowd is on its way'); }
+      else if (e.type === 'asked') { Sound.fx(e.fresh ? 'win' : 'cash'); toast(e.fresh ? `${GENRES[e.genre]} it is. The crowd loves it` : `Now playing ${GENRES[e.genre]}`, 'vinyl'); }
+      else if (e.type === 'rise') { Sound.rise(2); if (matchMedia('(max-width:619px)').matches) menu = ''; }
+      else if (e.type === 'drop') { Sound.boom(); fly(Array.from({ length: 7 }, (_, i) => [innerWidth / 2 + (i - 3) * 26, innerHeight * .5 + (i % 3) * 16])); toast(`The whole club is jumping: +${money(e.n)}, +${e.fame} popularity`, 'bass'); }
       else if (e.type === 'goal') { Sound.fx('win'); toast(`Done! You earned ${money(e.n)}`); }
       else if (e.type === 'target') { Sound.fx('win'); toast(`Target done: ${TASKS[e.k].t(e.n)}`, 'today'); }
       else if (e.type === 'medal') { Sound.fx('win'); toast(`${STEPS[e.step - 1]} medal: ${FEATS.find(f => f.id === e.id).name}`, 'medal'); }
@@ -104,7 +107,7 @@
   const PARTS = Object.fromEntries(Object.entries(STYLE).map(([k, v]) => [v.name, k]));
   const CATS = { build: ['New', 'Prizes', 'Bars', 'DJ booths', 'Dance floors', 'VIP lounges', 'Sofas', 'Tables', 'Plants', 'Games', 'Decor', 'Wall decor', 'Ceiling', 'Rugs', 'Restrooms'], style: ['Looks', ...Object.keys(PARTS)], dress: [] }, SHORT = { 'DJ booths': 'DJ', 'Dance floors': 'Dance', 'VIP lounges': 'VIP', 'Wall decor': 'Walls' }, SETS = ['bar', 'dj', 'dance', 'vip'], SWAPS = [...SETS, 'sofa', 'table', 'plant', 'speaker'], strip = () => menu in CATS;
   const DOCK = [['build', 'Shop', 'sofaIcon'], ['style', 'Style', 'style'], ['up', 'Upgrade', 'up'], ['staff', 'Team', 'staffIcon'], ['stars', 'Stars', 'star'], ['world', 'World', 'world']];
-  const TITLES = { up: 'Upgrades', rating: 'What guests think', staff: 'Your team', stars: 'Book a look-alike', world: 'Your world', music: 'Pick the music', rewards: 'Goals and rewards', me: 'You and your club' };
+  const TITLES = { up: 'Upgrades', rating: 'What guests think', staff: 'Your team', stars: 'Book a look-alike', world: 'Your world', music: 'The DJ', rewards: 'Goals and rewards', me: 'You and your club' };
   const buy = (act, v, cost, label) => `<button data-act="${act}" data-v="${v}" data-cost="${cost}">${label ? label + ' ' : ''}${money(cost)}</button>`;
   const pips = l => `<div class="pips" role="img" aria-label="Level ${l} of 5">${[1, 2, 3, 4, 5].map(i => `<u class="${i <= l ? 'f' : ''}"></u>`).join('')}</div>`;
   // ---------- upgrade levels ----------
@@ -155,7 +158,10 @@
       }).join('')}${here ? `<div class="btns"><button class="alt" data-act="assign" data-v="">Nobody. ${J.none}</button></div>` : ''}`;
     },
     music() {
-      const s = home, n = s.wants, top = Math.max(1, ...n); return `<p class="dim">${s.boss('music') ? `${D.person(s.boss('music').id).name} picks the music for you.` : 'Play what most guests want.'} The hotter the crowd, the bigger the tips.</p>${TRACKS.map((t, i) => { const w = n[GENRES.indexOf(t.genre)]; return `<div class="row pic ${s.track === i ? 'on' : ''}">${pic('vinyl')}<div><h3>${t.genre}</h3><small>${t.name}, ${t.bpm} BPM</small><small class="${w === top && w ? 'ok' : ''}">${w} ${w === 1 ? 'guest wants' : 'guests want'} this</small><i><b style="width:${w / top * 100}%"></b></i></div>${s.track === i ? '<strong>Playing</strong>' : `<button data-act="track" data-v="${i}">Play</button>`}</div>`; }).join('')}`;
+      const s = home, n = s.asks, top = Math.max(1, ...n), m = s.boss('music'), who = m && D.person(m.id).name, why = s.whyNotDrop;
+      const drop = `<div class="row pic ${why ? '' : 'on'}">${pic('bass')}<div><h3>Drop the bass</h3><small>${why || `Pays about ${money(s.dropPay * s.bonus)} right now`}</small><i><b style="width:${s.dropT > 0 ? 100 : Math.floor(s.charge)}%"></b></i></div><button data-act="bass" ${why ? 'disabled' : ''}>Drop it</button></div><p class="dim">More guests, a hotter crowd, a better DJ booth and more popularity make every drop pay more.${m ? ` ${who} drops it for you if you wait, for half the money.` : ''}</p>`;
+      const takes = m ? `<div class="row pic">${pic('b_' + m.id)}<div><h3>${who} plays requests</h3><small>Your music manager listens to the crowd</small></div></div>` : `<div class="row pic">${pic('dj_club')}<div><h3>DJ plays requests</h3><small>Slower than you, and no extra hype</small></div><button class="tog" role="switch" aria-checked="${s.takes}" aria-label="DJ plays requests" data-act="takes"><u></u></button></div>`;
+      return `${drop}<h3>Music</h3><p class="dim">Play what most guests want. The hotter the crowd, the bigger the tips.</p>${takes}${TRACKS.map((t, i) => { const w = n[GENRES.indexOf(t.genre)]; return `<div class="row pic ${s.track === i ? 'on' : ''}">${pic('vinyl')}<div><h3>${t.genre}</h3><small>${t.name}, ${t.bpm} BPM</small><small class="${w === top && w ? 'ok' : ''}">${w} ${w === 1 ? 'guest wants' : 'guests want'} this</small><i><b style="width:${w / top * 100}%"></b></i></div>${s.track === i ? '<strong>Playing</strong>' : `<button data-act="track" data-v="${i}">Play</button>`}</div>`; }).join('')}`;
     },
     stars() {
       const s = home, busy = s.guests.find(g => g.star); return `<p class="dim">Popularity climbs while they are in your club. Play their music and own their favourite item to get the full amount.</p>${STARS.map(x => { const cd = Math.ceil((s.cool[x.id] || 0) / 10) * 10, lock = s.level < x.lvl, c = s.starCost(x), m = TRACKS[s.track].genre === x.genre, h = s.has(x.item); return `<div class="row pic ${lock ? 'lock' : ''}">${pic(x.id)}<div><h3>${x.name}</h3><small>Up to +${x.fame} popularity</small><small class="${m ? 'ok' : ''}">${x.genre} music${m ? ', playing' : ''}</small><small class="${h ? 'ok' : ''}">${{ plant: 'Any plant', sofa: 'Any sofa', speaker: 'Any speaker' }[x.item] || ITEMS[x.item].name}${h ? ', you have it' : ''}</small></div>${lock ? `<strong>Level ${x.lvl}</strong>` : busy && busy.star === x ? '<strong>Here now</strong>' : busy || cd ? `<strong>${busy ? 'One at a time' : `${cd}s`}</strong>` : buy('star', x.id, c, 'Book')}</div>`; }).join('')}`;
@@ -183,6 +189,7 @@
       return `<div class="me"><img src="${thumbs.me}" alt="Your avatar"><div><label for="cname">Club name</label><input id="cname" maxlength="24" value="${esc(s.name)}" autocomplete="off"></div></div>
       <label>Skin</label>${sw(SKINS, (c, i) => dot('skin', i, c, 'Skin ' + (i + 1)))}<label>Hair</label>${sw(HAIRS, v => word('hs', v))}${sw(HAIRC, (c, i) => dot('hair', c, c, 'Hair colour ' + (i + 1)), 'hair')}<label>Outfit</label>${sw(FITS, v => word('fit', v))}${sw(COLORS, (c, i) => dot('top', c, c, 'Outfit colour ' + (i + 1)), 'top')}<label>Trousers</label>${sw(COLORS, (c, i) => dot('bot', c, c, 'Trouser colour ' + (i + 1)), 'bot')}<label>Accessory</label>${sw(ACCS, v => word('acc', v))}
       <h3>World tour</h3><div class="row pic">${pic('goal')}<div><h3>${s.cityInfo.name}</h3><small>${s.viral ? 'You went viral here' : `Go viral with a mega club and ${num(s.cityInfo.goal)} popularity`}</small><i><b style="width:${Math.min(100, s.fame / s.cityInfo.goal * 100)}%"></b></i></div><button data-act="open" data-v="world">Map</button></div>
+      <h3>How to play</h3><div class="row pic">${pic('friends')}<div><h3>Take the tour</h3><small>Bar, tips, music, bass drops and more, in a minute</small></div><button data-act="tour">Show me</button></div>
       <h3>Graphics</h3><div class="sw">${['Low', 'Medium', 'High'].map((n, i) => `<button data-act="gfx" data-v="${i}" class="${view.q === i ? 'on' : ''}">${n}</button>`).join('')}</div><div class="btns"><button class="alt" data-act="askreset">Start over</button></div>`;
     },
   };
@@ -226,8 +233,12 @@
     dialog(`${pic(R.piece || R.star || (R.hours ? 'builder' : 'cash'))}<h2>${what[0]}</h2><p class="mid">${what.length > 1 ? what.slice(1).join(' and ') + '. ' : ''}${sub}</p>${nightCard()}<h3>Your targets for tonight</h3><ul class="plan">${d.tasks.map(t => `<li>${pic(TASKS[t.k].i)}${TASKS[t.k].t(t.n)}</li>`).join('')}</ul><div class="btns stick"><button data-act="close">Let’s go</button></div>`);
   }
   // Shown by itself once a day, when nothing else is going on. New players first get to know the club.
+  // The tour of the game: by itself for a new player, and again whenever somebody asks for it
+  function tour(first) {
+    tourDue = false; cancel(); target = 0; menu = ''; view.zoom = 1; view.pan = [0, 0]; render(true); Tour.start({ sim: home, pic, arts, end() { store.set(TOUR, 1); save(); render(true); } }, first);
+  }
   function offer() {
-    if ($('dlg').open || visit || behind || owed > 2000 || Ads.busy) return;
+    if ($('dlg').open || visit || behind || owed > 2000 || Ads.busy || Tour.active || !$('trip').hidden) return; if (tourDue) return tour(true);
     if (wins.length) { const l = wins.splice(0); Sound.fx('win'); return dialog(`${l.length > 1 ? `<div class="won">${l.map(pic).join('')}</div>` : pic(l[0])}<h2>You won ${l.length > 1 ? l.length + ' prizes' : `the ${ITEMS[l[0]].name.toLowerCase()}`}</h2><p class="mid">${l.length > 1 ? l.map(id => ITEMS[id].name).join(', ') + '. They are' : 'It is'} yours for good, in every city.</p><div class="btns stick"><button class="alt" data-act="close">Later</button><button data-act="prize" data-v="${l[0]}">Place ${l.length > 1 ? 'the first' : 'it'} now</button></div>`); }
     if (home.giftReady && asked !== home.daily.day && !menu && !ghost && (home.goal > 3 || home.daily.days > 1)) { asked = home.daily.day; giftBox(); }
   }
@@ -308,14 +319,13 @@
   const idleUp = () => home.works.length < home.crew && home.items.some(o => !home.upOf(o.id) && home.cash >= home.upCost(o.id));
   // The one thing worth doing now: an urgent problem, or the next goal.
   function next() {
-    const s = home, n = s.wants, best = n.indexOf(Math.max(...n)), empty = Object.keys(JOBS).find(j => !s.boss(j)), inside = s.guests.filter(g => g.state !== 'queue').length, nx = SIZES[s.room + 1], warn = (k, t, d, b, go, i) => ({ k, warn: 1, t, s: d, b, go, i, p: 0 });
+    const s = home, empty = Object.keys(JOBS).find(j => !s.boss(j)), nx = SIZES[s.room + 1], warn = (k, t, d, b, go, i) => ({ k, warn: 1, t, s: d, b, go, i, p: 0 });
     let a = null; const g = GOALS[s.goal];
     if (g && s.goalDone) return { k: 'g' + s.goal, t: g.t, s: 'Finished', b: '+' + money(s.price(g.r)), go: ['claim'], i: 'goal', p: 1, done: 1 };
     if (s.stock <= Math.max(4, s.maxStock * .15) && !(s.boss('bar') && s.cash >= 20)) a = warn('stock', 'The bar is almost dry', 'No drinks means angry guests', 'Refill', ['restock'], 'drink');
     else if (!s.has('bar')) a = warn('bar', 'You have no bar', 'Drinks are how you make money', 'Build', ['pick', 'bar'], 'bar');
     else if (!s.has('dance')) a = warn('dance', 'You have no dance floor', 'Dancers leave tips', 'Build', ['pick', 'dance'], 'dance');
     else if (!s.has('dj')) a = warn('dj', 'You have no DJ', 'It is very quiet in here', 'Build', ['pick', 'dj'], 'dj');
-    else if (s.goal > 4 && !s.boss('music') && inside > 5 && s.parts.music < 9 && GENRES[best] !== TRACKS[s.track].genre) a = warn('music', `This crowd wants ${GENRES[best]}`, 'Tips drop when the music is wrong', 'Play it', ['track', TRACKS.findIndex(t => t.genre === GENRES[best])], 'vinyl');
     else if (s.goal > 7 && s.tickets.length > 5) a = warn('line', 'Guests are waiting for drinks', 'Hire or train a bartender', 'Staff', ['open', 'crew'], 'r_bartender');
     else if (s.goal > 7 && s.guests.filter(q => q.bladder > 75).length > 5) a = warn('wc', 'Long line for the restroom', 'Add another one', 'Build', ['pick', 'wc'], 'wc');
     if (a && (a.k === 'stock' || alarm.k === a.k && ++alarm.n > 8)) return a; if (!a) alarm = { k: '', n: 0 }; else if (alarm.k !== a.k) alarm = { k: a.k, n: 0 };
@@ -323,6 +333,7 @@
     if (s.all3 && !s.daily.bonus) return { k: 't3', t: 'All three targets done', s: 'Here is something extra', b: '+' + money(s.worth(Daily.ALL)), go: ['all3'], i: 'today', p: 1, done: 1 };
     if (s.canOpen) return { k: 'viral', t: 'You went viral', s: 'Pick your next city', b: 'Choose', go: ['open', 'world'], i: 'world', p: 1, done: 1 };
     if (!s.stats.ups && s.goal > 3) return { k: 'levels', t: 'New: upgrade your bar', s: 'Every piece has levels now', b: 'Go', go: ['piece', 'bar'], i: 'up', p: 0 };
+    if (!s.life.drops && s.goal > 3 && !s.whyNotDrop) return { k: 'bass', t: 'New: drop the bass', s: 'The whole club jumps, and it pays', b: 'Drop it', go: ['bass'], i: 'bass', p: 1 };
     if (g) return { k: 'g' + s.goal, t: g.t, s: g.s, b: 'Go', go: g.go, i: goalArt(g), p: g.p(s) };
     if (empty && s.cash >= s.bossCost) return { k: 'boss', t: `You have no ${JOBS[empty].title.toLowerCase()}`, s: JOBS[empty].text, b: 'Assign', go: ['who', empty], i: 'staffIcon', p: 0 };
     if (idleUp()) return { k: 'idle', t: 'A builder is free', s: 'Pick your next upgrade', b: 'Go', go: ['open', 'up'], i: 'builder', p: 0 };
@@ -339,6 +350,8 @@
     set('pop', num(s.fame)); set('lux', num(s.luxury)); s.lightColors.forEach((c, i) => document.documentElement.style.setProperty(i ? '--b' : '--a', c)); $('rate').firstChild.style.setProperty('--p', s.rating); $('rate').setAttribute('aria-label', (s.rating / 20).toFixed(1) + ' of 5 stars');
     const tr = TRACKS[h.track], T = h.tier; set('trk', tr.name); set('gen', `${tr.genre}, crowd is ${HYPE[T][0].toLowerCase()}`); $('hypeb').style.width = pct(h.hype); set('mult', 'x' + h.mult); $('now').dataset.t = T; $('now').classList.toggle('on', h.has('dj'));
     const cd = h.cool.promo || 0, wait = cd > 0 && !(h.promoT > 0); set('promol', h.promoT > 0 ? 'Running' : 'Promote'); set('promot', h.promoT > 0 ? Math.ceil(h.promoT) + 's' : wait ? clock(cd * 1000) : money(h.promoCost)); $('promo').classList.toggle('run', h.promoT > 0); $('promo').classList.toggle('wait', wait); $('promo').setAttribute('aria-label', wait ? 'Promote your club. Watch an ad to do it right now' : `Promote your club for ${money(h.promoCost)}`);
+    const ask = h.ask, askN = ask < 0 ? 0 : h.asks[ask]; $('ask').hidden = ask < 0; if (ask >= 0) { set('askt', `${askN} guests want ${GENRES[ask]}`); set('asks', h.boss('music') ? `${D.person(h.boss('music').id).name} will play it soon` : h.takes ? 'Your DJ will play it soon' : `Now playing ${tr.genre}`); }
+    const ready = !h.whyNotDrop, on = h.dropT > 0; $('bass').style.setProperty('--p', on ? h.dropT / 16 * 100 : h.charge); $('bass').classList.toggle('ready', ready); $('bass').classList.toggle('on', on); $('bass').hidden = !h.has('dj'); set('bassl', on ? h.rising ? 'Wait…' : 'Boom!' : 'Drop'); set('bassn', on ? '' : ready ? money(h.dropPay * h.bonus) : h.charge < 100 ? Math.floor(h.charge) + '%' : 'Soon'); $('bass').setAttribute('aria-label', ready ? `Drop the bass. Pays about ${money(h.dropPay * h.bonus)}` : `Drop the bass. ${h.whyNotDrop}`);
     todo = next(); set('todot', todo.t); set('todos', todo.s); set('todog', todo.b); $('todob').style.width = pct(todo.p * 100); src($('todoi'), todo.i); $('todo').classList.toggle('warn', !!todo.warn); $('todo').classList.toggle('done', !!todo.done);
     const tip = h.tipTotal; set('tipn', money(tip)); $('tips').classList.toggle('none', tip < 1); $('tips').classList.toggle('full', h.tips >= h.jarMax);
     $('tankb').style.height = pct(h.stock / h.maxStock * 100); set('tankn', h.stock); set('tankc', h.stock < h.maxStock ? money(Math.min(h.restockCost, Math.max(2, h.cash))) : 'Full'); $('tank').classList.toggle('low', h.stock <= h.maxStock * .3); $('tank').setAttribute('aria-label', `Drinks ${h.stock} of ${h.maxStock}. Tap to refill for ${money(h.restockCost)}`);
@@ -476,7 +489,9 @@
     },
     freepromo() { $('dlg').close(); watch('promote', 'Start the promotion', () => home.promote(true)); },
     expand() { if (home.expand()) { cancel(); menu = ''; view.zoom = 1; view.pan = [0, 0]; } }, hire(v) { home.hire(v) && Sound.fx('win'); }, train(v) { home.train(+v) && Sound.fx('cash'); }, restock() { if (home.restock()) Sound.fx('cash'); else toast(home.stock >= home.maxStock ? 'The bar is full' : 'You cannot afford more drinks. Collect your tips'); },
-    track(v) { home.track = +v; home.rate(); if (!wideScreen()) menu = ''; }, star(v) { if (!home.has('dance')) return toast('They want a dance floor first'); if (home.hireStar(v)) menu = ''; },
+    tour() { tour(false); },
+    bass() { if (home.drop()) { cancel(); if (!wideScreen()) menu = ''; } }, playasked() { home.playAsked(); if (!wideScreen()) menu = ''; save(); }, takes() { home.takes = !home.takes; toast(home.takes ? 'Your DJ now plays requests' : 'You pick the music again', 'vinyl'); save(); },
+    track(v) { if (home.ask >= 0 && TRACKS[v].genre === GENRES[home.ask]) return acts.playasked(); home.play(+v); if (!wideScreen()) menu = ''; }, star(v) { if (!home.has('dance')) return toast('They want a dance floor first'); if (home.hireStar(v)) menu = ''; },
     look(v, k) { home.avatar = cleanLook({ ...home.avatar, [k]: v }); home.player.look = home.avatar; look(); },
     mycode() { codeShown = encode(home); const done = navigator.clipboard && navigator.clipboard.writeText(codeShown); done ? done.then(() => toast('Club code copied. Send it to a friend'), () => toast('Select the code below and copy it')) : toast('Select the code below and copy it'); },
     visitcode() { const t = $('code').value; try { const o = decode(t); if (t.replace(/\s/g, '') === encode(home)) return toast('That is your own club'); go(o, String(o.name || 'Club').slice(0, 24)); } catch { toast('That code does not work. Ask your friend to copy it again'); } },
@@ -541,7 +556,7 @@
     if (owed > 2000 && !behind && !visit && !$('dlg').open && $('trip').hidden) { const ms = owed; owed = 0; catchUp(ms); } if (behind) { catching(); if (behind) { view.draw(home, 0); return; } }
     const s = cur(); if (visit) s.stock = s.maxStock;
     if (!$('dlg').open || s.time > 1) for (let left = dt; left > 0; left -= .05) s.step(Math.min(.05, left));
-    drain(s); if (sel && !home.byUid(sel)) cancel(); view.draw(s, dt); if (ghost) spot(); drawNext(); if (mixing && now - mixT > 140) { mixT = now; blend(); } if ($('marks').children.length) marks(); Sound.pump(TRACKS[s.track], s.has('dj'));
+    drain(s); if (sel && !home.byUid(sel)) cancel(); view.draw(s, dt); if (ghost) spot(); if (Tour.active) Tour.tick(); drawNext(); if (mixing && now - mixT > 140) { mixT = now; blend(); } if ($('marks').children.length) marks(); Sound.pump(TRACKS[s.track], s.has('dj'), s.rising ? 'rise' : s.bass ? 'bass' : '');
     shownCash += (home.cash - shownCash) * Math.min(1, dt * 9); if (Math.abs(home.cash - shownCash) < 1) shownCash = home.cash; set('cashn', money(shownCash));
     if (now - uiT > 400) { uiT = now; if (!visit && owed <= 2000) home.today(); offer(); render(); } if (now - saveT > 5000) { saveT = now; save(); }
   }
@@ -561,7 +576,10 @@
     home.step(.001); pointers(); render(true); Object.assign(view.inset, view.want); view.stale = true; requestAnimationFrame(loop);
     requestAnimationFrame(() => requestAnimationFrame(() => { $('boot').classList.add('off'); setTimeout(() => $('boot').remove(), 700); }));
     document.fonts && document.fonts.load('40px "Tilt Neon"').then(() => { view.key = ''; }, () => {}); window.game = { get sim() { return home; }, get shown() { return cur(); }, view };
-    if (!saved && !(d && d.home)) dialog(`<img src="${thumbs.friends}" alt=""><h2>Your club is open</h2><p>Follow the gold card at the top. It always shows your next step, takes you there, and pays you when it is done.</p><div class="btns"><button data-act="close">Open the doors</button></div>`); else if (!(d && d.home) && store.get(SEEN)) owed = Math.max(0, Math.min(30 * 864e5, Date.now() - store.get(SEEN)));
+    // A new club has been open for half a minute when the player walks in, so there is something to see
+    if (!saved && !(d && d.home)) { for (let k = 0; k < 600; k++) home.step(.05); home.events = []; shownCash = home.cash; }
+    if (!(d && d.home) && !home.goal && !store.get(TOUR)) tourDue = true;
+    if (saved && !(d && d.home) && store.get(SEEN)) owed = Math.max(0, Math.min(30 * 864e5, Date.now() - store.get(SEEN)));
   }
   addEventListener('resize', () => home && view && render()); addEventListener('pagehide', () => home && view && save()); document.addEventListener('visibilitychange', () => { if (home && view && document.hidden) save(); });
   const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ home: home.toJSON() })); hot && hot.ready ? hot.ready(start) : start(hot && hot.data);

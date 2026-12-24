@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Nightclub District</title>
-<meta name="claude:search" content="A 3D nightclub management game. The player builds and decorates a club, sells drinks, collects tips and buys from over 160 pieces, cheap to premium: bars, DJ booths, dance floors, lounges, decor. Walls, lights, sign and uniforms can be styled. Managers run the club while the player is away (idle game). Daily gifts, daily targets, special nights, a weekly prize, achievements (medals) and goals. Upgrades take real time, sped up by optional sample ads. Players book celebrity look-alikes, visit friends and own clubs in Lisbon, Berlin, Miami, Tokyo and New York on a world map. Dark and neon-lit.">
+<meta name="claude:search" content="A 3D nightclub management game. The player builds and decorates a club, sells drinks, collects tips and buys from over 160 pieces, cheap to premium: bars, DJ booths, dance floors, lounges, decor. Walls, lights, sign and uniforms can be styled. The player picks music the crowd requests and drops the bass. Managers run the club while away (idle game). Has a tutorial, daily gifts and targets, medals and goals. Upgrades take real time, sped up by optional ads. Players book celebrity look-alikes, visit friends and own clubs in Lisbon, Berlin, Miami, Tokyo and New York. Dark and neon-lit.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira:wght@400;500;600&family=Tilt+Neon&family=Yellowtail&family=Permanent+Marker&family=Monoton&family=Limelight&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -27,9 +27,11 @@
     <div id="cards">
       <button id="now" data-act="open" data-v="music" aria-label="Music and crowd"><img data-i="vinyl" alt=""><span class="t"><strong id="trk"></strong><small id="gen"></small><i><b id="hypeb"></b></i></span><em id="mult"></em><img class="mg" id="m_music" alt="" hidden></button>
       <button id="promo" data-act="promo"><img data-i="promo" alt=""><span><small id="promol"></small><strong id="promot"></strong></span><img class="mg" id="m_promo" alt="" hidden></button>
+      <button id="ask" data-act="playasked" hidden><img data-i="vinyl" alt=""><span class="t"><strong id="askt"></strong><small id="asks"></small></span><em>Play it</em></button>
       <button id="todo" data-act="todo"><img id="todoi" alt=""><span class="t"><strong id="todot"></strong><small id="todos"></small><i><b id="todob"></b></i></span><em id="todog"></em></button>
     </div>
     <button id="tips" data-act="tips"><img data-i="cash" alt=""><span>Tips</span><strong id="tipn"></strong><img class="mg" id="m_tips" alt="" hidden></button>
+    <button id="bass" data-act="bass"><img data-i="bass" alt=""><strong id="bassl"></strong><small id="bassn"></small></button>
     <div id="side">
       <button id="day" data-act="rewards" data-v="today" hidden><img data-i="today" alt=""><strong id="dayn"></strong><u id="dayu" hidden></u></button>
       <button id="tank" data-act="restock"><img data-i="drink" alt=""><span class="tube"><b id="tankb"></b></span><strong id="tankn"></strong><small id="tankc"></small><img class="mg" id="m_bar" alt="" hidden></button>
@@ -69,6 +71,7 @@
 <script src="js/view.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/ads.js"></script>
+<script src="js/tutorial.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

@@ -21,7 +21,8 @@ A 3D nightclub management game for the browser. Open `index.html` to play; there
 | `js/view.js` | Scene, camera, picking, builders at work, pictures for the menus (three.js r128 in `vendor/`) |
 | `js/surfaces.js` | Animated dance floors and LED walls (shaders) |
 | `js/post.js` | Glow, tone curve and vignette; graphics quality steps down by itself on slow devices |
-| `js/audio.js` | Generated music loops, one per genre |
+| `js/audio.js` | Generated music loops, one per genre, and the build-up and bass of a drop |
+| `js/tutorial.js` | The tour that shows a new player how the game works |
 | `js/ads.js` | Ads the player chooses to watch for a reward |
 | `js/ui.js` | Panels, input, saving, club codes and visits |
 
@@ -87,6 +88,21 @@ An ad only plays when the player asks for one, and the button says what it gives
 
 The game ships with a 5-second sample ad. For real ads the game needs its own website and an AdSense account that Google has approved for H5 Games Ads. Then put the publisher id in `CLIENT` at the top of `js/ads.js`. If an ad is blocked or none is available, the game says so and carries on. The Google adapter has only been tested against a stand-in that follows the documented call order, never with real ads.
 
+## The DJ: requests and the drop
+
+Tap the music card to open the DJ screen. The rules are in `js/sim.js`, under "requests and the drop".
+
+- **Requests**: when clearly more guests want other music (`listen`), a card says how many and what. "Play it" (`playAsked`) changes the sound and lifts the hype, the DJ's charge and the mood of those guests at once. That bonus comes at most every 25 seconds.
+- **DJ plays requests**: a switch on the DJ screen. The DJ then changes the music after 45 seconds, without the bonus and only while the player is there. A music manager is quicker and also works while the player is away.
+- **Drop the bass** (`drop`): the ring on the round button fills in one to two minutes, faster with a hotter crowd. A drop has a two-second build-up and 14 seconds of bass. Guests come to the dance floor, whoever finds no room jumps on the spot, hype goes up, dancers tip more often, and the club earns money and popularity.
+- **What it pays** (`dropPay`): guests inside × rating × DJ booth × speakers × popularity (up to three times as much) × hype × how many like the music. A music manager drops the bass too if the player waits, for half the money.
+
+With reduced motion there is no flash, zoom, smoke or confetti.
+
+## The tour
+
+A new player sees the tour when the club opens. It lights up one control at a time, and for refilling, tips, requests and the drop the player uses the real button. It can be skipped at any step (Escape works too) and seen again under "How to play", behind the picture at the top left. The steps are in `STEPS` in `js/tutorial.js`. Saved clubs do not start it by themselves.
+
 ## Goals and daily play
 
 The calendar button on the right opens "Goals and rewards", with three pages: Today, Medals and Goals. The button appears after the third goal, or on the second day. A new day starts at 4 am on the player's own clock. The content is in `js/daily.js` and the score is kept in `js/sim.js` ("every day").
@@ -95,7 +111,7 @@ The calendar button on the right opens "Goals and rewards", with three pages: To
 - **Special nights** (`NIGHTS`): one for each day of the week, such as Happy hour or VIP night. They work while the player is there, not in the time away.
 - **Targets** (`TASKS`): three a day, one quick, one longer and one big, sized to the club. They count while the player is there. One can be changed for free each day, and more by watching an ad. A finished target nobody collected is paid out the next day.
 - **The week** (`WEEK`): finished targets bring rewards at 3, 7 and 11, and a prize piece at 15. The last one can be reached with two whole days off.
-- **Medals** (`FEATS`): 26, each in bronze, silver, gold and diamond. They stay in every city. What a club did before medals existed counts where the save knows it.
+- **Medals** (`FEATS`): 27, each in bronze, silver, gold and diamond. They stay in every city. What a club did before medals existed counts where the save knows it.
 - **Prize pieces**: 12 pieces that cannot be bought (`prize: 1` in `ITEMS`). Six come from medals (`SHELF`) and six from the week (`WEEKLY`). They are put away instead of sold, and move along to the next city.
 - **Goals** (`GOALS` in `js/data.js`): 41 in a fixed order. The first ones teach the game.
 
