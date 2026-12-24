@@ -30,6 +30,12 @@ export const SHAPES = {
     form(p) {
       const y = p.y, t = step(.86, .96, y) * step(1.52, 1.44, y) * step(.27, .2, Math.abs(p.x)); if (t < .001) return; const w = 1 - .13 * bump(y, 1.12, .075) + .05 * bump(y, .93, .06);
       p.x *= 1 + (w - 1) * t; p.z *= 1 + (w - 1) * t; if (p.z > .02) p.z += t * step(.02, .1, p.z) * .02 * bump(Math.abs(p.x), .075, .05) * bump(y, 1.335, .05); } }),
+  // tall and thin, with long arms and legs
+  lean: make({ legs: [1.06, 1.06], arms: [1.04, 1.05], hip: .93, shoulder: .93, torso: 1.01, neck: [0, .006], head: .97, belly: [.86, .86], chest: .9, seat: .9, upper: .84, fore: .86, thigh: .86, shin: .84 }),
+  // small and wiry
+  slight: make({ legs: [.97, .98], arms: [1.02, 1.03], hip: .9, shoulder: .9, torso: .94, neck: [-.01, .014], head: .97, hand: .94, foot: .92, belly: [.84, .86], chest: .88, seat: .88, upper: .84, fore: .86, thigh: .84, shin: .84 }),
+  // an old bull: broad in the chest and shoulders, thick in the middle
+  lord: make({ legs: [1, .99], arms: [1.02, 1.03], hip: 1.1, shoulder: 1.16, torso: 1.03, neck: [.006, .012], head: 1.02, hand: 1.08, foot: 1.08, blade: 1.04, belly: [1.12, 1.16], chest: 1.14, seat: 1.1, upper: 1.14, fore: 1.12, thigh: 1.08, shin: 1.08 }),
   // a mountain: twice as wide, short legs, long heavy arms, a small head that sits low and far forward
   giant: make({ legs: [.95, .93], arms: [1.1, 1.13], hip: 1.4, shoulder: 1.42, torso: 1.03, neck: [-.035, .05], head: .98, hand: 1.38, foot: 1.36, blade: 1.12, belly: [1.45, 1.5], chest: 1.42, seat: 1.42, upper: 1.5, fore: 1.52, thigh: 1.42, shin: 1.46,
     form(p) {

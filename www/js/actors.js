@@ -170,7 +170,7 @@ export async function loadModels(names, step = () => {}) {
   await Promise.all(names.filter(n => !MODELS[n]).map(n => coming[n] ||= fetchModel(n, step).catch(e => { delete coming[n]; throw e; })));
 }
 // pieces of the wardrobe that bring only some of the usual pictures: c colour, n bumps, m shine
-const PLAIN = { suit: 'n', menpo: '', robe: 'c', ragged: 'c', coat: 'c', poncho: 'c', scarf: 'c', skullmask: 'c', kasa: 'c', blades: 'cm' };
+const PLAIN = { suit: 'n', menpo: '', robe: 'c', ragged: 'c', coat: 'c', poncho: 'c', scarf: 'c', skullmask: 'c', kasa: 'c', hood: 'c', fur: 'c', blades: 'cm' };
 // bodies that share a shape and differ only in their paint
 const SAME = { lgolem: 'igolem', hknight: 'iknight' };
 const coming = {}, fetchModel = async (n, step) => {
