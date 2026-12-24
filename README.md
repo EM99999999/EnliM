@@ -12,7 +12,9 @@ A 3D nightclub management game for the browser. Open `index.html` to play; there
 | `js/moves.js` | How people move: 13 dance moves, walking, sitting, talking, drinking, staff and DJ at work |
 | `js/cars.js` | The cars: shapes for each kind (sedan, taxi, bus, tram...), paint, lights |
 | `js/street.js` | The ground, trees, street furniture, and traffic that obeys the lights |
-| `js/city.js` | The five cities: buildings, landmarks, weather, what stands on each street |
+| `js/facade.js` | The houses: four kinds of fronts, lit rooms, glass, shops, roofs (one mesh, one shader) |
+| `js/roofs.js` | Real parts on the houses: cornices, balconies, fire escapes, roof bars, pools, gardens |
+| `js/city.js` | The five cities: which house stands where, skyline, landmarks, sky, weather |
 | `js/world.js`, `img/` | The dots of the world map (Natural Earth, public domain) and one picture of each city, taken in the game |
 | `js/decor.js` | Models of the decoration: standing pieces, wall and ceiling pieces, rugs, games |
 | `js/more.js` | The second line of models: more bars, floors, DJ booths, lounges, sofas, tables, plants, restrooms, decoration and games |
@@ -22,6 +24,7 @@ A 3D nightclub management game for the browser. Open `index.html` to play; there
 | `js/surfaces.js` | Animated dance floors and LED walls (shaders) |
 | `js/post.js` | Glow, tone curve and vignette; graphics quality steps down by itself on slow devices |
 | `js/audio.js` | Generated music loops, one per genre, and the build-up and bass of a drop |
+| `js/frame.js` | The screen: upright, sideways or as the device is held |
 | `js/tutorial.js` | The tour that shows a new player how the game works |
 | `js/ads.js` | Ads the player chooses to watch for a reward |
 | `js/ui.js` | Panels, input, saving, club codes and visits |
@@ -52,10 +55,20 @@ Extras in `ITEMS`: `seats` (`[x, y, quarter turns]` for each seat), `solid` (til
 
 A club that went viral opens the door to one more city, and the player picks which. The new club starts from an empty room and $500. The old one stays owned, and "World" in the dock travels between them.
 
-- Each city in `CITIES` has its goal, prices, light, an advantage (`perk`) and its own streets in `js/city.js` (`PLACE`, `LAND`, `PROPS`, `relief`). The cars of a city are listed in `PLACE`; a new kind of car is one line in `KIND` in `js/cars.js`.
+- Each city in `CITIES` has its goal, prices, light, an advantage (`perk`) and its own streets in `js/city.js` (`PLACE`, `LAND`, `PROPS`). The cars of a city are listed in `PLACE`; a new kind of car is one line in `KIND` in `js/cars.js`.
 - Levels, managers, designs, medals, daily rewards and prize pieces belong to the player and count in every club. Cash, furniture, popularity and club level belong to the club.
 - A parked club earns 3 minutes of its normal income per hour, for 24 hours at most, into its own till (`parked` in `js/sim.js`).
 - Every new city gives 10% more on all sales and one more builder (`reach`). After the fifth city a second tour begins, with higher goals.
+
+## Houses
+
+`Facade.LOOK` lists the kinds of fronts and the wall colours of each city. `Facade.style` fills in one house: kind, colour, whole floors, light on the front. The shader and `Roofs.front` use the same numbers, so sills and balconies sit exactly at the windows.
+`Roofs.cover` decides what is on a roof (gravel, sheets, bar, garden, pool) and `Roofs.roof` builds it. The skyline far down the hill is made of the same houses with smaller windows and more haze; Lisbon has rows of houses that climb the hills.
+
+## Upright or sideways
+
+`js/frame.js` holds the size of the game's screen. The turn button (or You and your club > Screen) chooses `auto`, `tall` or `wide`, saved under `velvet-rope.screen`. On a phone the whole frame turns by 90 degrees, so it also works when the phone's own rotation is locked. On a computer the game becomes a tall or wide window.
+Everything inside must use `Frame.w`, `Frame.h`, `Frame.pt(event)` and `Frame.rect(element)` in place of the window's size and `getBoundingClientRect`, and CSS uses `@container`, `cqw` and `cqh` in place of `@media`, `vw` and `vh`.
 
 ## People
 
