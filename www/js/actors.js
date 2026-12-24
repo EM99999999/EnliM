@@ -48,6 +48,9 @@ uniform float uLimb; uniform vec4 uGait;
 #else
 attribute float limb; attribute float pivot;
 #endif
+#if defined(USE_INSTANCING) && !defined(SKIN)
+attribute vec3 aAct; uniform vec3 uBody;
+#endif
 `;
 const SK1 = `
 #ifdef USE_INSTANCING
@@ -69,7 +72,7 @@ mat4 bm = boneMix(bw.x); if (bw.z > .01) bm = bm*(1.-bw.z) + boneMix(bw.y)*bw.z;
 #endif
 P = (bm*vec4(position,1.)).xyz;
 #else
-float tw = 0., tp = 0., lf = vFx.x > 99. ? vFx.x - (vFx.x > 199. ? 200. : 100.) : 0.;
+float tw = 0., tp = 0., ba = 0., bb = 0., lf = vFx.x > 99. ? vFx.x - (vFx.x > 199. ? 200. : 100.) : 0.;
 {
 #ifdef TEX
 float up1 = max(0., position.y); P.x += sin(vFx.x+position.z*.7)*up1*up1*uLimb; P.z += cos(vFx.x*.8+position.x*.9)*up1*up1*uLimb*.7; float limb = 0., pivot = uGait.y;
@@ -89,6 +92,13 @@ else if (uGait.w > .5) { limb = uGait.x*(position.x > 0. ? 1. : -1.)*smoothstep(
 #endif
 float sw = sin(vFx.x)*limb, hh = pivot-position.y; if (vFx.x > 99. && limb != 0.) { tw = -lf*2.6; tp = pivot; } else { P.z += sw*hh; P.y += abs(sw)*abs(hh)*.25; }
 if (tw != 0.) { float ct = cos(tw), st = sin(tw), dy = P.y-tp; P.y = tp+dy*ct-P.z*st; P.z = dy*st+P.z*ct; } }
+#ifdef USE_INSTANCING
+// the back bends. aAct: [forward or down, to the side, how far it stretches]. uBody: [height, half its length, 1 for whatever stands on four legs or more]
+if (uBody.x > 0. && dot(aAct, aAct) > 1e-6) { float py = uBody.x*.12;
+if (uBody.z > .5) { float zz = position.z/uBody.y, hi = smoothstep(.08, .5, position.y/uBody.x); ba = aAct.x*(smoothstep(-.1, .75, zz)-.4*smoothstep(.1, -.8, zz))*hi; bb = aAct.y*zz*.8*hi; py = uBody.x*.5; P.z += aAct.z*uBody.y*zz*(.35+.65*hi); }
+else { float yy = clamp(position.y/uBody.x, 0., 1.2); ba = aAct.x*yy*(.45+.55*yy); bb = aAct.y*yy; P.z += aAct.z*uBody.x*.3*yy; }
+float ca = cos(ba), sa = sin(ba), cb = cos(bb), sb = sin(bb), dy = P.y-py, qz = dy*sa+P.z*ca; P.y = py+dy*ca-P.z*sa; P.z = qz*cb-P.x*sb; P.x = P.x*cb+qz*sb; }
+#endif
 #endif
 `;
 const FR0 = `
@@ -135,19 +145,19 @@ glowOf += diffuseColor.rgb * texture2D(metalnessMap, vMapUv).r * uLit;
 const patch = (m, skin, fx, depth, tex) => {
   m.defines = { ...m.defines }; if (skin) m.defines.SKIN = 1; if (tex) m.defines.TEX = 1;
   m.onBeforeCompile = s => {
-    s.uniforms.uBones = motion(m.userData.shape).u; s.uniforms.uLimb = m.userData.limb || (m.userData.limb = { value: 0 }); s.uniforms.uGait = m.userData.gait || (m.userData.gait = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uGlow = m.userData.glow || (m.userData.glow = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uTone = m.userData.tone || (m.userData.tone = { value: new T.Vector4(0, 1, 1, 0) }); s.uniforms.uFx = { value: fx || new T.Vector4(0, 0, 0, 0) }; s.uniforms.uPop = m.userData.pop ||= { value: 0 }; if (m.userData.dye) { s.uniforms.uDye = m.userData.dye; s.uniforms.uLit = m.userData.lit; s.uniforms.uEdge = m.userData.edge; }
+    s.uniforms.uBones = motion(m.userData.shape).u; s.uniforms.uLimb = m.userData.limb || (m.userData.limb = { value: 0 }); s.uniforms.uGait = m.userData.gait || (m.userData.gait = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uBody = m.userData.body ||= { value: new T.Vector3() }; s.uniforms.uGlow = m.userData.glow || (m.userData.glow = { value: new T.Vector4(0, 0, 0, 0) }); s.uniforms.uTone = m.userData.tone || (m.userData.tone = { value: new T.Vector4(0, 1, 1, 0) }); s.uniforms.uFx = { value: fx || new T.Vector4(0, 0, 0, 0) }; s.uniforms.uPop = m.userData.pop ||= { value: 0 }; if (m.userData.dye) { s.uniforms.uDye = m.userData.dye; s.uniforms.uLit = m.userData.lit; s.uniforms.uEdge = m.userData.edge; }
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SK0).replace('#include <begin_vertex>', (depth ? SK1 : '') + 'vec3 transformed = P;')
-      .replace('#include <beginnormal_vertex>', SK1 + (skin ? 'vec3 objectNormal = mat3(bm)*normal;' : 'vec3 objectNormal = normal; if (tw != 0.) { float ct = cos(tw), st = sin(tw); objectNormal.yz = vec2(normal.y*ct-normal.z*st, normal.y*st+normal.z*ct); }'));
+      .replace('#include <beginnormal_vertex>', SK1 + (skin ? 'vec3 objectNormal = mat3(bm)*normal;' : 'vec3 objectNormal = normal; if (tw != 0.) { float ct = cos(tw), st = sin(tw); objectNormal.yz = vec2(normal.y*ct-normal.z*st, normal.y*st+normal.z*ct); } if (ba != 0. || bb != 0.) { float ca = cos(ba), sa = sin(ba), cb = cos(bb), sb = sin(bb); objectNormal.yz = vec2(objectNormal.y*ca-objectNormal.z*sa, objectNormal.y*sa+objectNormal.z*ca); objectNormal.xz = vec2(objectNormal.x*cb+objectNormal.z*sb, objectNormal.z*cb-objectNormal.x*sb); }'));
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FR0).replace('#include <clipping_planes_fragment>', FR1);
     if (!depth && !tex) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;');
     if (tex && !depth) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef LEAFY\nnormal = normalize(vNormal);\n#endif').replace('#include <map_fragment>', TONE);
     if (!depth) s.fragmentShader = s.fragmentShader
       .replace('#include <emissivemap_fragment>', `if (uPop <= 0.) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11))), diffuseColor.rgb, uWear);\n${tex ? 'totalEmissiveRadiance += glowOf;' : 'totalEmissiveRadiance += diffuseColor.rgb*vSurf.z;'} if (uShine < 1. && uPop <= 0.) { float eg = dot(totalEmissiveRadiance, vec3(.3,.59,.11)); totalEmissiveRadiance = mix(vec3(eg), totalEmissiveRadiance, .4+.6*uShine)*uShine; } if (dis < .09 && vFx.w > 0.) totalEmissiveRadiance += vec3(3.,.55,.12);
-        totalEmissiveRadiance += lip*uLip; totalEmissiveRadiance += vFx.y >= 0. ? vec3(1.,.42,.28)*vFx.y*.9 : vec3(.12,.4,.7)*-vFx.y;`)
-      .replace('#include <opaque_fragment>', `float rim = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 3.), softRim = 1., leafRim = 1.;\n#ifdef LEAFY\nleafRim = .12;\n#endif\n#ifdef KEEP\nsoftRim = mix(.3, 1., smoothstep(0., .1, dot(diffuseColor.rgb, vec3(.33))));\n#endif\noutgoingLight += rim*uRim*(.35+.65*saturate(normal.y*.6+.5))${tex ? '*(gl_FrontFacing ? .55 : 0.)*softRim*leafRim' : ''}; outgoingLight += max(vFx.y,0.)*rim*vec3(1.4,.5,.3); if (uPop > 0.) { float pr = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 2.4)${tex ? '*(gl_FrontFacing ? 1. : .2)' : ''}; vec3 pc = max(vec3(0.), mix(vec3(dot(diffuseColor.rgb, vec3(.33))), diffuseColor.rgb, 1.5)); float pk = 1.-smoothstep(.05, .34, max(pc.r, max(pc.g, pc.b))); outgoingLight += uPop*(pc*1.35*pk + pr*(pc*3.*pk + vec3(.12,.085,.055)*(.3+pk))); }\n#include <opaque_fragment>`)
+        totalEmissiveRadiance += lip*uLip; totalEmissiveRadiance += vFx.y >= 0. ? vec3(1.,.16,.06)*vFx.y*.035 : vec3(.12,.4,.7)*-vFx.y;`)
+      .replace('#include <opaque_fragment>', `float rim = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 3.), softRim = 1., leafRim = 1.;\n#ifdef LEAFY\nleafRim = .12;\n#endif\n#ifdef KEEP\nsoftRim = mix(.3, 1., smoothstep(0., .1, dot(diffuseColor.rgb, vec3(.33))));\n#endif\noutgoingLight += rim*uRim*(.35+.65*saturate(normal.y*.6+.5))${tex ? '*(gl_FrontFacing ? .55 : 0.)*softRim*leafRim' : ''}; outgoingLight += max(vFx.y,0.)*pow(1.-saturate(dot(normal, normalize(vViewPosition))), 2.6)*vec3(1.5,.16,.05); if (uPop > 0.) { float pr = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 2.4)${tex ? '*(gl_FrontFacing ? 1. : .2)' : ''}; vec3 pc = max(vec3(0.), mix(vec3(dot(diffuseColor.rgb, vec3(.33))), diffuseColor.rgb, 1.5)); float pk = 1.-smoothstep(.05, .34, max(pc.r, max(pc.g, pc.b))); outgoingLight += uPop*(pc*1.35*pk + pr*(pc*3.*pk + vec3(.12,.085,.055)*(.3+pk))); }\n#include <opaque_fragment>`)
       .replace('void main() {', 'uniform vec3 uRim; uniform vec4 uGlow; uniform vec4 uTone; uniform vec3 uDye[3]; uniform float uLit; uniform vec3 uEdge; uniform float uPop; uniform vec3 uLip; uniform float uShine, uWear;\nvoid main() {'); s.uniforms.uRim = uRim; s.uniforms.uLip = uLip; s.uniforms.uShine = uShine; s.uniforms.uWear = uWear;
   };
-  m.customProgramCacheKey = () => 'ink21' + !!skin + !!depth + !!tex + !!m.alphaTest; return m;
+  m.customProgramCacheKey = () => 'ink23' + !!skin + !!depth + !!tex + !!m.alphaTest; return m;
 };
 export const uRim = { value: new T.Color('#6a7890') };
 // the edge of something that was cut in two
@@ -157,7 +167,7 @@ export const uShine = { value: 1 };
 export const uWear = { value: 1 };
 export const uLip = { value: new T.Vector3(5, .7, .2) };
 export const solid = (skin, fx) => patch(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, shadowSide: T.DoubleSide }), skin, fx);
-export const shadowMat = (skin, tex, u) => { const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); if (u?.leafy) { m.map = u.leafy; m.alphaTest = .42; } if (u) { m.userData.limb = u.limb; m.userData.gait = u.gait; } return patch(m, skin, null, true, tex); };
+export const shadowMat = (skin, tex, u) => { const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); if (u?.leafy) { m.map = u.leafy; m.alphaTest = .42; } if (u) { m.userData.limb = u.limb; m.userData.gait = u.gait; m.userData.body = u.body; } return patch(m, skin, null, true, tex); };
 
 /* ---------- textured models from www/models ---------- */
 export const MODELS = {}; const loader = new T.TextureLoader(), F0 = T.ClampToEdgeWrapping;
@@ -341,15 +351,17 @@ export class Cast {
 
 /* the same for things without bones: legs and tails swing in the shader */
 export class Crowd {
-  constructor(scene, parts, max, { shadow = true, receive = true, body } = {}) {
+  constructor(scene, parts, max, { shadow = true, receive = true, body, act } = {}) {
     const g = this.geo = body ? bodyOf(body.name, body.hi) : sculpt(parts), mat = body ? skinOf(body.name, body) : solid(false); this.max = max; this.n = 0; this.scene = scene; this.fx = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.fx.setUsage(T.DynamicDrawUsage); g.setAttribute('aFx', this.fx);
-    const m = this.mesh = new T.InstancedMesh(g, mat, max); m.customDepthMaterial = shadowMat(false, !!body, body && mat.userData); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = receive; m.count = 0; scene.add(m);
+    // act: it can bend its back. The first layer of a body says how tall and long it is, the others follow
+    if (act) { this.act = new T.InstancedBufferAttribute(new Float32Array(max * 3), 3); this.act.setUsage(T.DynamicDrawUsage); g.setAttribute('aAct', this.act); if (!act.value) { g.computeBoundingBox(); const b = g.boundingBox, w = body?.gait?.[3] || 0; act.value = new T.Vector3(b.max.y, Math.max(b.max.z, -b.min.z), w > .5 && w < 2.5 || w > 9.5 ? 1 : 0); } mat.userData.body = act; }
+    const m = this.mesh = new T.InstancedMesh(g, mat, max); m.customDepthMaterial = shadowMat(false, !!body, (body || act) && mat.userData); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = receive; m.count = 0; scene.add(m);
   }
   begin() { this.n = 0; }
-  add(x, y, z, ry, s, phase = 0, flash = 0, cut = 0, gone = 0, rx = 0, rz = 0, sy = 1) {
-    if (this.n >= this.max) return; const i = this.n++, F = this.fx.array, k = i * 4; _m.compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(s, s * sy, s)); _e.order = 'XYZ'; _m.toArray(this.mesh.instanceMatrix.array, i * 16); F[k] = phase; F[k + 1] = flash; F[k + 2] = cut; F[k + 3] = gone;
+  add(x, y, z, ry, s, phase = 0, flash = 0, cut = 0, gone = 0, rx = 0, rz = 0, sy = 1, bend) {
+    if (this.n >= this.max) return; const i = this.n++, F = this.fx.array, k = i * 4; _m.compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(s, s * sy, s)); _e.order = 'XYZ'; _m.toArray(this.mesh.instanceMatrix.array, i * 16); F[k] = phase; F[k + 1] = flash; F[k + 2] = cut; F[k + 3] = gone; if (this.act) { const A = this.act.array, j = i * 3; A[j] = bend ? bend.x : 0; A[j + 1] = bend ? bend.y : 0; A[j + 2] = bend ? bend.z : 0; }
   }
-  end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = this.fx.needsUpdate = true; }
+  end() { if (this.act) this.act.needsUpdate = true; this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = this.fx.needsUpdate = true; }
   dispose() { this.scene.remove(this.mesh); this.geo.dispose(); this.mesh.material.dispose(); this.mesh.customDepthMaterial.dispose(); this.mesh.dispose(); }
 }
 /* jointed things made of rigid parts */

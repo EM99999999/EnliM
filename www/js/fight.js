@@ -8,12 +8,14 @@ const turn = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d
 /* ---------- combos, one for every kind of sword ----------
    [pose, from, to, seconds, when it lands (0 to 1), weight, how wide (times the width of the sword), longest step, side it comes from, what it does to light enemies] */
 const SETS = {
-  katana:  [['cutA', .12, 1, .5, .37, 1, 1, 1.9, 1], ['cutB', .08, 1, .47, .38, 1, 1, 1.7, -1], ['reap', .1, 1, .56, .42, 1.3, 1.4, 1.8, 1], ['heavy', .08, 1, .8, .46, 2.4, .85, 2.4, 0, 'up']],
-  twin:    [['cutA', .16, 1, .34, .34, 1, 1, 1.6, 1], ['cutB', .12, 1, .32, .35, 1, 1, 1.4, -1], ['cutA', .16, 1, .32, .34, 1, 1, 1.4, 1], ['reap', .15, 1, .38, .4, 1.25, 1.2, 1.4, 1], ['spin', .1, .95, .5, .45, 2.4, 2, .9, 1, 'out']],
-  nodachi: [['reap', .04, 1, .84, .44, 1, 1, 2, 1], ['cutB', .04, 1, .76, .42, 1, 1, 1.7, -1], ['heavy', .04, 1, 1.05, .48, 2, .7, 2.6, 0, 'up']],
+  katana:  [['cutA', .06, 1, .5, .4, 1, 1, 1.9, 1], ['cutB', .04, 1, .47, .4, 1, 1, 1.7, -1], ['twirl', .02, 1, .62, .54, 1.4, 1.7, 1.9, 1], ['crash', .04, 1, .86, .5, 2.4, .9, 2.8, 0, 'up']],
+  twin:    [['cutA', .16, 1, .34, .34, 1, 1, 1.6, 1], ['cutB', .12, 1, .32, .35, 1, 1, 1.4, -1], ['cutA', .16, 1, .32, .34, 1, 1, 1.4, 1], ['reap', .15, 1, .38, .4, 1.25, 1.2, 1.4, 1], ['twirl', .1, 1, .52, .54, 2.4, 2, 1.2, 1, 'out']],
+  nodachi: [['reap', .04, 1, .8, .46, 1, 1, 2, 1], ['twirl', .02, 1, .86, .54, 1.15, 1.2, 1.7, 1], ['crash', .04, 1, 1.08, .5, 2, .75, 2.8, 0, 'up']],
   spear:   [['lunge', .1, 1, .42, .4, 1, 1, 1.6, 0], ['lunge', .16, 1, .4, .38, 1, 1, 1.6, 0], ['reap', .1, 1, .56, .42, 1.1, 4, 1.2, 1], ['lunge', 0, 1, .7, .42, 2.3, 1.6, 2.8, 0, 'out']],
   chain:   [['spin', .08, .95, .62, .45, 1, 1, .9, 1], ['cutB', .08, 1, .56, .4, 1.05, .6, 1.5, -1], ['reap', .08, 1, .6, .42, 1.2, .8, 1.5, 1], ['heavy', .08, 1, .86, .46, 2.1, .4, 2.1, 0, 'up']],
 };
+// a strike is not played evenly: it gathers slowly, snaps through, and settles. h: when it lands
+const snapOf = (k, h) => { if (k < h) { const u = k / h; return h * (.4 * u + .6 * u ** 4); } const v = (k - h) / (1 - h); return h + (1 - h) * (1 - (1 - v) ** 2.7); };
 const LINK = .74, LAST = .9; // how much of a strike must pass before the next one may start
 
 /* ---------- finishing moves ----------
@@ -86,15 +88,21 @@ export class Fight {
   }
   land(A) {
     const g = this.g, p = g.p, m = A.m, big = !!m[9], w = m[5]; A.hit = 1; this.i = big ? 0 : this.i + 1; if (A.sharp) this.sharp = 0;
-    this.now = { w, how: m[9], sharp: A.sharp, a: A.a }; const n = g.blow(A.a, m[8] || 1, big, w * this.unit * (A.auto ? .85 : 1 + this.flow * .08) * (A.sharp ? 2.2 : 1) * A.power, Math.min(360, g.st.arc * m[6]), { flat: m[8], sharp: A.sharp, pose: m[0] }); this.now = null;
+    this.marks = 0; this.now = { w, how: m[9], sharp: A.sharp, a: A.a, side: m[8] }; const n = g.blow(A.a, m[8] || 1, big, w * this.unit * (A.auto ? .85 : 1 + this.flow * .08) * (A.sharp ? 2.2 : 1) * A.power, Math.min(360, g.st.arc * m[6]), { flat: m[8], sharp: A.sharp, pose: m[0] }); this.now = null;
     if (big && m[8] === 0 && g.sword.style !== 'spear') { const x = p.x + Math.sin(A.a) * 2, z = p.z + Math.cos(A.a) * 2; g.fx.dust(x, z, 1.4, 4); g.shake = Math.max(g.shake, .3); if (n) sfx('thud'); }
-    if (n) { this.flowT = 2.6; g.stop = Math.max(g.stop, A.auto ? .02 : A.sharp ? .11 : big ? .075 : .04); g.shake = Math.max(g.shake, A.auto ? .06 : big ? .42 : .16); g.kick(big ? .3 : .12); g.buzz?.(big ? 18 : 8); }
+    if (n) { this.flowT = 2.6; g.stop = Math.max(g.stop, A.auto ? .03 : A.sharp ? .14 : big ? .115 : .055); g.shake = Math.max(g.shake, A.auto ? .06 : big ? .42 : .16); g.kick(big ? .3 : .12); g.buzz?.(big ? 18 : 8); }
   }
   // an enemy has felt one of your blows. It staggers, and what it was about to do is off
   struck(e, src, crit) {
-    const N = this.now; if (src === 'dot' || src === 'orb') return; if (e.elite || e.boss || e.tough) { if (N) this.lean(e, N.w * (e.boss ? .018 : e.elite ? .05 : .09) * (N.sharp ? 3 : 1)); if (e.tough && !e.open && N?.how) e.hitT = Math.max(e.hitT || 0, .3); return; }
+    const N = this.now; if (src === 'dot' || src === 'orb') return; if (e.elite || e.boss || e.tough) { if (N) this.gash(e, N); if (N) this.lean(e, N.w * (e.boss ? .018 : e.elite ? .05 : .09) * (N.sharp ? 3 : 1)); if (e.tough && !e.open && N?.how) e.hitT = Math.max(e.hitT || 0, .3); return; }
+    if (N) this.gash(e, N);
     if (!N && !/skill|ult|slash|mark|burst/.test(src)) return; // stars, sparks and shadows only scratch
     e.hitT = Math.max(e.hitT || 0, N?.how ? .5 : N ? .3 : .2); this.stopTell(e); if (N) { e.how = N.sharp || crit ? 'two' : N.how; if (N.how === 'up' && e.hp > 0) g_lift(this.g, e, .55); }
+  }
+  // what a blade leaves in the air: a short white cut across the body, and dark drops that fly the way it went
+  gash(e, N) {
+    if (this.marks++ > 3) return; const g = this.g, y = Math.min(1.9, .95 * (e.size || 1)) * (e.boss ? 1.3 : 1), w = N.a + (N.side || 0) * 1.25, big = N.how || N.sharp ? 1 : 0, L = 1.5 + big * .9 + Math.min(1, e.r) * .5, x = e.x - Math.sin(N.a) * e.r * .5, z = e.z - Math.cos(N.a) * e.r * .5;
+    if (N.side) g.fx.line(x - Math.sin(w) * L / 2, z - Math.cos(w) * L / 2, w, L, .1 + big * .07, { col: '#fff6e6', d: .13, y: y + .15 }); for (let i = 0; i < 5 + big * 5; i++) { const q = w + rnd(-.45, .45), v = rnd(4, 9 + big * 4); g.fx.puff(x, y + rnd(-.2, .3), z, Math.sin(q) * v, rnd(1, 4 + (N.side ? 0 : 3)), Math.cos(q) * v, i % 3 ? '#8e0f16' : '#0c0a0c', rnd(.05, .13), rnd(.28, .5), 16); }
   }
   stopTell(e) { if (!(e.tell > 0) && !e.leap) return; e.tell = 0; e.blow = 0; e.aim = undefined; e.cd = Math.max(e.cd, .7); if (e.leap) { e.leap = null; e.y = 0; } for (const z of this.g.zones) if (z.own === e && z.t < z.dl) z.off = 1; }
   // big ones lose their balance bit by bit. When it is gone they stand open
@@ -156,7 +164,7 @@ export class Fight {
     if (this.up) { if (!this.want && this.upT > .45) { this.up = false; this.lastUp = this.clock; } const e = this.risk(.8) || g.near(p.x, p.z, 1, 6)[0]; if (e && !(this.act?.k === 'parry')) { const a = Math.atan2(e.x - p.x, e.z - p.z); p.f += turn(p.f, a) * Math.min(1, me * 16); p.faceT = .1; } }
     if (!busy && this.free()) { if (this.buf > 0) { const e = this.open(); this.up = this.want = false; if (e) this.finish(e); else this.cut(); } else if (g.set.strike === 'auto' && !this.up && !this.act) { const e = g.set.skills === 'auto' && this.open(2.6); if (e) this.finish(e); else this.cut(true); } } if (this.buf > 0) this.buf -= me;
     const A = this.act; if (!A) return; A.t += me; const k = A.t / A.T;
-    if (A.k === 'cut') { const w = A.go * ease(clamp(k / A.m[4], 0, 1)), d = w - A.went; A.went = w; p.x += Math.sin(A.a) * d; p.z += Math.cos(A.a) * d; p.f += turn(p.f, A.a) * Math.min(1, me * 26); if (!A.said && k > A.m[4] - .16) { A.said = 1; sfx(A.m[9] ? 'heave' : 'whoosh'); } if (!A.hit && k >= A.m[4]) { this.land(A); if (A.kill && !A.kill.dead && A.kill.hp > 0) { A.kill.how = 'two'; this.did.quick = 1; g.stop = .1; g.hurtFoe(A.kill, A.kill.hp + 1, { src: 'end', a: A.a, exact: 1, noNum: 1 }); g.heal(p.max * .025); p.focus = Math.min(D.HERO.focus, p.focus + D.HERO.focus * .1); } } }
+    if (A.k === 'cut') { const w = A.go * clamp(k / A.m[4], 0, 1) ** 2.2, d = w - A.went; A.went = w; p.x += Math.sin(A.a) * d; p.z += Math.cos(A.a) * d; p.f += turn(p.f, A.a) * Math.min(1, me * 26); if (!A.said && k > A.m[4] - .16) { A.said = 1; sfx(A.m[9] ? 'heave' : 'whoosh'); } if (!A.hit && k >= A.m[4]) { this.land(A); if (A.kill && !A.kill.dead && A.kill.hp > 0) { A.kill.how = 'two'; this.did.quick = 1; g.stop = .1; g.hurtFoe(A.kill, A.kill.hp + 1, { src: 'end', a: A.a, exact: 1, noNum: 1 }); g.heal(p.max * .025); p.focus = Math.min(D.HERO.focus, p.focus + D.HERO.focus * .1); } } }
     if (A.k === 'dodge') { const w = (A.back ? 3.4 : 4.7) * ease(Math.min(1, k * 1.1)), d = w - A.went; A.went = w; p.x += Math.sin(A.a) * d; p.z += Math.cos(A.a) * d; if (A.ram && A.t < .4) this.ram(A); if (Math.random() < .5) g.fx.puff(p.x, rnd(.3, 1.4), p.z, 0, .6, 0, '#1a1620', .4, .3, 0); }
     if (A.k === 'end') { const w = ease(clamp((A.t - (A.from || 0)) / (A.quick ? .16 : .18), 0, 1)); p.x = A.x + (A.X - A.x) * w; p.z = A.z + (A.Z - A.z) * w; p.f = A.a; p.faceT = .2; if (this.cine) this.cine.t = A.t; for (const [t, f] of A.M.beats.slice(A.i)) if (A.t >= t) { A.i++; this.beatOf(A, f); if (g.state !== 'play') return; } }
     if (A.t >= A.T) this.done1(A);
@@ -168,7 +176,7 @@ export class Fight {
   // the pose to stand in: [clip, how far through it, legs (0 the walking ones, 1 those of the pose), number, light behind the blade]
   pose(moving) {
     const A = this.act; if (!A) return this.up ? ['ward', this.clock / 1.8, 1 - moving, 'ward'] : null; const k = clamp(A.t / A.T, 0, 1), n = A.k + A.n;
-    if (A.k === 'cut') { const [c, a, b] = A.m; return [c, a + (b - a) * k, A.auto ? 1 - moving * .8 : 1, n, A.sharp ? 2 : 1]; } if (A.k === 'dodge') return [A.back ? this.g.who.moves?.back || 'hopback' : this.g.who.moves?.dodge || 'slip', k, 1, n]; if (A.k === 'sheath') return ['noto', k, 1 - moving, n];
+    if (A.k === 'cut') { const [c, a, b] = A.m; return [c, a + (b - a) * snapOf(k, A.m[4]), A.auto ? 1 - moving * .8 : 1, n, A.sharp ? 2 : 1]; } if (A.k === 'dodge') return [A.back ? this.g.who.moves?.back || 'hopback' : this.g.who.moves?.dodge || 'slip', k, 1, n]; if (A.k === 'sheath') return ['noto', k, 1 - moving, n];
     if (A.k === 'end') { const s = A.M.poses.find(s => A.t < s[1]) || A.M.poses.at(-1), q = clamp((A.t - s[0]) / (s[1] - s[0]), 0, 1); return [s[2], s[3] + (s[4] - s[3]) * q, 1, n + s[2], 2]; } return [A.k, k, A.k === 'flinch' ? 1 - moving * .6 : 1, n];
   }
 

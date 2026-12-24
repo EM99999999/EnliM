@@ -183,44 +183,68 @@ Object.assign(LOOKS, {
   magmabeast: { m: [['kaiju', { gait: [.42, .6, .46, 6.13], lit: 2.2, tone: [0, 1.1, 1.3, 1], hi: true }], { fire: [1.7, .1, .6] }], move: 'march', raise: .6, max: 24 },
   ryu: { m: [['ryu', { gait: [0, 0, .25, 10], lit: 1.8, tone: [0, 1.12, 1.15, 1], hi: true }], { fire: [.02, .1, .6, .3] }, { fire: [.02, .1, .6, -.3] }], max: 9 },
 });
-const layer = (S, d, max) => {
-  if (Array.isArray(d)) return new Crowd(S, null, max, { body: { name: d[0], ...d[1] } }); if (d.tails) { tails(); return new Crowd(S, null, max * d.tails, { body: d.o }); } if (d.parts) return new Crowd(S, d.parts(), max, { shadow: d.shadow !== false }); if (d.cast) return new Cast(S, d.hold?.() || null, max, typeof d.cast === 'function' ? d.cast() : d.cast); return null;
+const layer = (S, d, max, act) => {
+  if (Array.isArray(d)) return new Crowd(S, null, max, { body: { name: d[0], ...d[1] }, act: d[1]?.on === undefined && act }); if (d.tails) { tails(); return new Crowd(S, null, max * d.tails, { body: d.o }); } if (d.parts) return new Crowd(S, d.parts(), max, { shadow: d.shadow !== false, act }); if (d.cast) return new Cast(S, d.hold?.() || null, max, typeof d.cast === 'function' ? d.cast() : d.cast); return null;
+};
+/* ---------- how a body gives way ----------
+   Every enemy hangs on three springs: forward, to the side, and long or short. What it does pulls at them, and so does every blow it takes. */
+const GIVE = { x: 0, y: 0, z: 0 };
+// what it wants to do with its back right now
+const posture = (g, e, four) => {
+  const t = e.tell > 0 ? (1 - e.tell / (e.tellD || .8)) ** .6 : 0, T1 = g.time + e.ph0, P = GIVE, s = e.side || 1; P.k = 170; P.c = 15; P.x = P.y = P.z = 0;
+  if (e.stun > 0) { P.x = four ? .3 : .34; P.y = Math.sin(T1 * 4) * .22; } else if (e.hitT > 0) P.k = 120;
+  else if (t) { P.k = 260; P.c = 26; P.x = four ? .42 * t : -.5 * t; P.y = four ? 0 : .5 * s * t; P.z = -.24 * t; if (t > .8) P.y += Math.sin(g.time * 55) * .035; }
+  else if (e.lunge > 0 || e.sw > .16) { P.k = 900; P.c = 38; P.x = four ? -.3 : .72; P.y = four ? 0 : -.55 * s; P.z = .42; }
+  else if (e.leap) { P.k = 500; P.c = 32; P.x = four ? -.42 + e.leap.k * .8 : .5 - e.leap.k * .3; P.z = .34 - e.leap.k * .3; }
+  else if (e.halt) { P.x = Math.sin(T1 * 2.3) * .045; P.y = Math.sin(T1 * .9) * .2; } else { P.x = (four ? .1 : .13) + Math.sin(e.ph * (four ? 1 : 2)) * (four ? .11 : .05); P.y = Math.max(-.4, Math.min(.4, (e.turn || 0) * .28)) + (four ? 0 : Math.sin(e.ph) * .13); P.z = four ? Math.cos(e.ph) * .07 : 0; }
+  return P;
+};
+export const sway = (g, e, four, want) => {
+  const S = e.give ||= { x: 0, y: 0, z: 0, u: 0, v: 0, w: 0, t: g.time, hit: -9 }, P = want || posture(g, e, four), d = Math.min(.05, Math.max(0, g.time - S.t)), n = d > .02 ? 2 : 1, h = d / n; S.t = g.time;
+  for (let i = 0; i < n; i++) { S.u += ((P.x - S.x) * P.k - S.u * P.c) * h; S.v += ((P.y - S.y) * P.k - S.v * P.c) * h; S.w += ((P.z - S.z) * P.k - S.w * P.c) * h; S.x += S.u * h; S.y += S.v * h; S.z += S.w * h; } return S;
+};
+// a blow: a: which way it drives. v: how hard, 1 is an ordinary cut. side: where the blade goes, -1 or 1
+export const jolt = (g, e, a, v = 1, side = 0) => {
+  const S = e.give ||= { x: 0, y: 0, z: 0, u: 0, v: 0, w: 0, t: g.time, hit: -9 }, q = v / (1 + Math.max(0, e.r - .5) * (e.boss ? 2.6 : 1.5)), f = Math.cos(a - e.f), s = Math.sin(a - e.f) + side * .7; S.hit = g.time;
+  S.x = Math.max(-.85, Math.min(.85, S.x + f * .42 * q)); S.y = Math.max(-.9, Math.min(.9, S.y + s * .4 * q)); S.z = Math.max(-.4, S.z - .16 * q); S.u += f * 5 * q; S.v += s * 6 * q; S.w -= 2 * q;
 };
 export class Kind {
-  constructor(S, k, id) { const L = this.L = k === 'rival' && RIVALS[id] || LOOKS[k]; this.max = L.max || 170; this.c = withDetail(.5, () => L.m.map(d => layer(S, d, this.max))); this.human = L.m.some(d => d.cast && !d.mask); }
+  constructor(S, k, id) { const act = this.act = {}, L = this.L = k === 'rival' && RIVALS[id] || LOOKS[k]; this.max = L.max || 170; this.c = withDetail(.5, () => L.m.map(d => layer(S, d, this.max, act))); this.human = L.m.some(d => d.cast && !d.mask); this.four = act.value?.z > .5; }
   begin() { for (const c of this.c) c?.begin(); } end() { for (const c of this.c) c?.end(); } dispose() { for (const c of this.c) c?.dispose(); }
-  put(g, x, y, z, ry, s, ph, fl, cut, gone, rx = 0, rz = 0, a, b, up, low, sy = 1, tl) {
+  put(g, x, y, z, ry, s, ph, fl, cut, gone, rx = 0, rz = 0, a, b, up, low, sy = 1, tl, bend) {
     this.L.m.forEach((d, i) => { const c = this.c[i];
       if (d.bone) { if (cut || gone > .5) return; jointAt(d.bone, a, b, up, _v, _q2); _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')); for (const k of d.along) { _w.set(0, 0, k).applyQuaternion(_q2).add(_v).multiplyScalar(s).applyQuaternion(_q); g.fx.world.moving.push([x + _w.x, y + _w.y - .12 * s, z + _w.z, d.size * s * (1.2 - k * .35), ...(d.col || g.stage.look.fire)]); } return; }
       if (d.whip) return;
-      if (d.fire) { if (!cut) { const n = Math.sin(ry), q = Math.cos(ry), X = d.fire[3] || 0; g.fx.world.moving.push([x + (n * d.fire[1] + q * X) * s, y + d.fire[0] * s, z + (q * d.fire[1] - n * X) * s, d.fire[2] * s * (1 - Math.abs(gone)), ...(d.col || g.stage.look.fire)]); } return; }
+      if (d.fire) { if (!cut) { const n = Math.sin(ry), q = Math.cos(ry); let [Y, Z, , X = 0] = d.fire; const V = this.act.value; if (bend && V) { // the flame goes where the back goes
+        const H = V.x, o = this.four, u = o ? Z / V.y : Math.min(1.2, Math.max(0, Y / H)), w = o ? bend.x * Math.min(1, Math.max(-.4, u)) : bend.x * u * (.45 + .55 * u), v = bend.y * u * (o ? .8 : 1), p = H * (o ? .5 : .12), c = Math.cos(w), i = Math.sin(w); Z += bend.z * (o ? V.y * u : H * .3 * u); const h = Y - p, r = h * i + Z * c; Y = p + h * c - Z * i; Z = r * Math.cos(v) - X * Math.sin(v); X = X * Math.cos(v) + r * Math.sin(v); }
+        g.fx.world.moving.push([x + (n * Z + q * X) * s, y + Y * s, z + (q * Z - n * X) * s, d.fire[2] * s * (1 - Math.abs(gone)), ...(d.col || g.stage.look.fire)]); } return; }
       if (d.tails) { if (cut) return; const n = tl?.n ?? d.tails, fan = tl?.fan ?? this.L.fan ?? .6, lift = tl?.lift ?? 0, beat = tl?.beat ?? 1; _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')); _v.set(...d.at).multiplyScalar(s).applyQuaternion(_q); for (let j = 0; j < n; j++) { const w = n > 1 ? j / (n - 1) * 2 - 1 : 0; _q2.setFromEuler(_e.set(-.5 + Math.abs(w) * .16 + lift + Math.sin(g.time * 2.1 * beat + j * 1.3) * .08, 0, -w * fan + Math.sin(g.time * 1.5 * beat + j * 2) * .07, 'ZXY')); _e.setFromQuaternion(_q2.premultiply(_q), 'YXZ'); c.add(x + _v.x + Math.cos(ry) * w * .07 * s, y + _v.y, z + _v.z - Math.sin(ry) * w * .07 * s, _e.y, s * d.size * (1 - Math.abs(w) * .1), g.time * 2.4 + ph * .2 + j * 1.3, fl, 0, gone, _e.x, _e.z); } return; }
       const o = d[1]; if (o?.on !== undefined) { if (cut) return; jointAt(o.on, a, b, up, _v, _q2); _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')); if (o.rot) _q2.multiply(_q3.setFromEuler(_e.set(...o.rot, 'XYZ'))); const k = o.size || 1; _w.set(...o.pin).multiplyScalar(-k).applyQuaternion(_q2).add(_v); _v.set(...o.at); if (o.rot) _q2.multiply(_q3.invert()); _w.add(_v.applyQuaternion(_q2)).multiplyScalar(s).applyQuaternion(_q); if (o.rot) _q2.multiply(_q3.invert()); _e.setFromQuaternion(_q.multiply(_q2), 'YXZ'); c.add(x + _w.x, y + _w.y, z + _w.z, _e.y, s * k, o.beat ? g.time * o.beat : ph, fl, 0, gone, _e.x, _e.z); return; }
       // a mask is made for a head: it is lifted out of the place where that head would be
       if (d.mask) { if (cut && s < .01) return; const k = s * d.mask; jointAt(BONES.head, REST, REST, 0, _w, _q2); _w.y += .04; _v.copy(_w).multiplyScalar(-k).applyQuaternion(_q.setFromEuler(_e.set(rx, ry, rz, 'YXZ'))); c.add(x + _v.x, y + _v.y + .36 * s, z + _v.z, ry, k, REST, REST, 0, 0, fl, 0, gone, rx, rz); return; }
-      if (d.cast) c.add(x, y, z, ry, s, a, b, up, low, fl, cut, gone, rx, rz); else c.add(x, y, z, ry, s, ph, fl, cut, gone, rx, rz, sy); });
+      if (d.cast) c.add(x, y, z, ry, s, a, b, up, low, fl, cut, gone, rx, rz); else c.add(x, y, z, ry, s, ph, fl, cut, gone, rx, rz, sy, bend); });
   }
   draw(g, e) {
-    const L = this.L, t = e.tell > 0 ? e.tell : 0, wide = e.tellD || .8, k = t ? 1 - t / wide : 0, s = e.size * 1.08, gone = Math.max(0, 1 - e.born * 1.7) || (e.veil > .02 ? -e.veil : 0), fl = e.stun > 0 ? g.fight ? -.1 : -.75 : e.slowT > 0 && e.slow > .2 ? g.fight ? -.05 : -.35 : t ? (Math.sin(t * 30) > 0 ? .5 : 0) : Math.max(e.fl * (g.fight ? .11 : 1), e.elite ? .1 : 0), lu = e.lunge > 0 ? e.lunge * 2 : 0, x = e.x + Math.sin(e.f) * lu, z = e.z + Math.cos(e.f) * lu, up = (e.air > 0 ? Math.sin(e.air / e.airD * Math.PI) * 2.1 : 0) + (e.y || 0), T1 = g.time, m = L.move, hit = e.lunge > 0 ? Math.sin((1 - e.lunge / .25) * 3.1) : 0, sore = e.hitT > 0 ? Math.min(1, e.hitT * 5) : 0; if (L.duel) return this.duel(g, e, s, gone, x, up, z);
-    if (m === 'hop') { const fly = e.leap ? 1 : 0; return this.put(g, x, up + (fly ? 0 : Math.abs(Math.sin(e.ph)) * .13) - (t ? k * .1 * s : 0), z, e.f, s, L.flap ? T1 * L.flap * (fly ? 1.8 : 1) + e.ph : e.ph, fl, 0, gone, fly ? -.35 + e.leap.k * .9 : t ? -.16 * k : Math.sin(e.ph) * .1 + hit * .25 - sore * .5, sore * .16 * e.side, 0, 0, 0, 0, t ? 1 - k * .14 : 1 - sore * .06); }
-    if (m === 'crawl') { const fly = e.leap ? 1 : 0; return this.put(g, x, up - (t ? k * .08 * s : 0), z, e.f, s, e.ph * 1.4, fl, 0, gone, fly ? -.3 + e.leap.k * .6 : t ? -.22 * k : hit * .3, 0, 0, 0, 0, 0, t ? 1 - k * .1 : 1); }
-    if (m === 'float') return this.put(g, x, up + (L.y ?? .55) + Math.sin(T1 * 3 + e.ph) * .13, z, e.f, s * (t ? 1 + k * .22 + Math.sin(t * 40) * .04 : 1), T1 * 3 + e.ph, fl, 0, gone, t ? -.3 * k : .12 + hit * .3 - sore * .6, Math.sin(T1 * 1.9 + e.ph) * .09);
-    if (m === 'fly') return this.put(g, x, up + (L.y ?? 1) * (e.leap ? 1 - e.leap.dive * .75 : 1) + Math.sin(T1 * 3 + e.ph) * .16, z, e.f, s, T1 * (L.beat || 13) * (e.leap ? .3 : 1) + e.ph, fl, 0, gone, (e.leap ? .45 : t ? -.4 * k : .12) + (L.tilt || 0), Math.sin(T1 * 2.2 + e.ph) * .12);
-    if (m === 'glide') return this.put(g, x, up + (L.y ?? .1) + Math.sin(T1 * 2.6 + e.ph) * .07, z, e.f + Math.sin(T1 * 2 + e.ph) * .07 - hit * .6, s, T1 * 2.4 + e.ph, fl, 0, gone, t ? -.2 * k : .13 + hit * .4, Math.sin(T1 * 1.7 + e.ph) * .045);
+    const L = this.L, t = e.tell > 0 ? e.tell : 0, wide = e.tellD || .8, k = t ? 1 - t / wide : 0, s = e.size * 1.08, gone = Math.max(0, 1 - e.born * 1.7) || (e.veil > .02 ? -e.veil : 0), fl = e.stun > 0 ? g.fight ? -.025 : -.75 : e.slowT > 0 && e.slow > .2 ? g.fight ? -.035 : -.35 : t ? .08 + .5 * k * k : Math.max(e.fl * .13, e.elite ? .14 : 0), lu = e.lunge > 0 ? e.lunge * 2 : 0, shiver = g.stop > 0 && !g.still && e.give && g.time - e.give.hit < .03 ? Math.sin(performance.now() * .11) * .055 : 0, x = e.x + Math.sin(e.f) * lu + shiver, z = e.z + Math.cos(e.f) * lu, up = (e.air > 0 ? Math.sin(e.air / e.airD * Math.PI) * 2.1 : 0) + (e.y || 0), T1 = g.time, m = L.move, hit = e.lunge > 0 ? Math.sin((1 - e.lunge / .25) * 3.1) : 0, sore = e.hitT > 0 ? Math.min(1, e.hitT * 5) : 0, S = sway(g, e, this.four); if (L.duel) return this.duel(g, e, s, gone, x, up, z);
+    if (m === 'hop') { const fly = e.leap ? 1 : 0; return this.put(g, x, up + (fly ? 0 : Math.abs(Math.sin(e.ph)) * .13) - (t ? k * .1 * s : 0), z, e.f, s, L.flap ? T1 * L.flap * (fly ? 1.8 : 1) + e.ph : e.ph, fl, 0, gone, fly ? -.35 + e.leap.k * .9 : t ? 0 : Math.sin(e.ph) * .07 + hit * .1 - sore * .12, sore * .1 * e.side, 0, 0, 0, 0, t ? 1 - k * .16 : 1 - sore * .06, undefined, S); }
+    if (m === 'crawl') { const fly = e.leap ? 1 : 0; return this.put(g, x, up - (t ? k * .08 * s : 0), z, e.f, s, e.ph * 1.4, fl, 0, gone, fly ? -.3 + e.leap.k * .6 : t ? 0 : hit * .12, 0, 0, 0, 0, 0, t ? 1 - k * .14 : 1, undefined, S); }
+    if (m === 'float') return this.put(g, x, up + (L.y ?? .55) + Math.sin(T1 * 3 + e.ph) * .13, z, e.f, s * (t ? 1 + k * .22 + Math.sin(t * 40) * .04 : 1), T1 * 3 + e.ph, fl, 0, gone, t ? -.3 * k : .12 + hit * .3 - sore * .6, Math.sin(T1 * 1.9 + e.ph) * .09 - S.y * .4, 0, 0, 0, 0, 1, undefined, S);
+    if (m === 'fly') return this.put(g, x, up + (L.y ?? 1) * (e.leap ? 1 - e.leap.dive * .75 : 1) + Math.sin(T1 * 3 + e.ph) * .16, z, e.f, s, T1 * (L.beat || 13) * (e.leap ? .3 : 1) + e.ph, fl, 0, gone, (e.leap ? .45 : t ? -.4 * k : .12) + (L.tilt || 0) + Math.min(0, S.x) * .5, Math.sin(T1 * 2.2 + e.ph) * .12 - S.y * .5, 0, 0, 0, 0, 1, undefined, S);
+    if (m === 'glide') return this.put(g, x, up + (L.y ?? .1) + Math.sin(T1 * 2.6 + e.ph) * .07, z, e.f + Math.sin(T1 * 2 + e.ph) * .07 - hit * .6, s, T1 * 2.4 + e.ph, fl, 0, gone, t ? 0 : .08, Math.sin(T1 * 1.7 + e.ph) * .045 - S.y * .1, 0, 0, 0, 0, 1, undefined, S);
     // on two legs, with a weapon or bare fists. one: only the right arm strikes
-    if (m === 'march') { const w = L.one ? 200 : 100, lift = (L.raise ?? 1) * (t ? k ** .6 : e.sw > 0 ? Math.max(0, (e.sw / .42 - .62) / .38) : hit), busy = t > 0 || e.sw > 0 || e.lunge > 0, st = Math.sin(e.ph); return this.put(g, x, up + Math.abs(Math.cos(e.ph)) * .07 * s * (busy ? 0 : 1), z, e.f, s, busy ? w + Math.min(.99, lift) : e.leap ? w + .8 * (1 - e.leap.k) : e.ph, fl, 0, gone, e.leap ? .25 : t ? -.2 * k : e.sw > 0 ? .3 * (1 - lift) : .07 + hit * .12, busy ? 0 : st * (L.sway ?? .06)); }
-    if (m === 'slide') return this.put(g, x, up, z, e.f + Math.sin(e.ph * .8) * .16, s, e.ph * .7 + T1 * 2, fl, 0, gone, e.leap ? .5 : t ? -.32 * k : hit * .55, Math.sin(e.ph * .8 + 1) * .05, 0, 0, 0, 0, t ? 1 + k * .12 : 1 - hit * .12);
+    if (m === 'march') { const w = L.one ? 200 : 100, lift = (L.raise ?? 1) * (t ? k ** .6 : e.sw > 0 ? Math.max(0, (e.sw / .42 - .62) / .38) : hit), busy = t > 0 || e.sw > 0 || e.lunge > 0, st = Math.sin(e.ph); return this.put(g, x, up + Math.abs(Math.cos(e.ph)) * .07 * s * (busy ? 0 : 1), z, e.f, s, busy ? w + Math.min(.99, lift) : e.leap ? w + .8 * (1 - e.leap.k) : e.ph, fl, 0, gone, e.leap ? .25 : t || e.sw > 0 ? 0 : .04, busy ? 0 : st * (L.sway ?? .06), 0, 0, 0, 0, 1, undefined, S); }
+    if (m === 'slide') return this.put(g, x, up, z, e.f + Math.sin(e.ph * .8) * .16, s, e.ph * .7 + T1 * 2, fl, 0, gone, e.leap ? .5 : 0, Math.sin(e.ph * .8 + 1) * .05, 0, 0, 0, 0, t ? 1 + k * .12 : 1 - hit * .12, undefined, S);
     if (m === 'sit') { const q = e.life > 0 ? 1 - Math.min(1, e.life / 2) : 0; return this.put(g, x, up, z, e.f0 ??= Math.random() * 6, s * (1 + Math.sin(T1 * (4 + q * 26) + e.ph) * (.025 + q * .05)), 0, q > 0 && Math.sin(T1 * 30) > .3 ? .5 : fl, 0, gone, 0, Math.sin(T1 * (3 + q * 30) + e.ph) * (.02 + q * .08)); }
     // bodies with bones
     const big = L.big, stand = L.stand, shot = L.shoots; let a = big ? at('walk', e.ph * .145) : stand ? at('float', T1 * .6 + e.ph * .02) : at('run', e.ph * .145), b = a, u = 0, w = 0; if (e.halt) a = at('rest', T1 + e.ph);
     if (e.leap) { b = at(L.dash || 'stab', .6); u = 1; w = .8; } else if (e.stun > 0) { b = at('hit', .4); u = w = 1; } else if (t) { b = shot ? at(shot, .1 + k * .3) : at('chop', k * .4); u = 1; w = shot ? 0 : .8; } else if (e.sw > 0) { b = shot ? at(shot, .8 - e.sw * .8) : at('chop', .4 + (1 - e.sw / .42) * .32); u = Math.min(1, e.sw * 8); w = shot ? 0 : u * .7; } else if (e.lunge > 0) { b = at(L.hit || 'cut1', .3 + (1 - e.lunge / .25) * .4); u = 1; } else if (e.fl > 0) { b = at('hit', .3); u = e.fl * .7; }
-    this.put(g, x, up + (stand ? .2 + Math.sin(T1 * 3 + e.ph) * .1 : 0), z, e.f, s, 0, fl, 0, gone, stand ? .14 : 0, 0, a, b, u, w);
+    this.put(g, x, up + (stand ? .2 + Math.sin(T1 * 3 + e.ph) * .1 : 0), z, e.f, s, 0, fl, 0, gone, (stand ? .14 : 0) + S.x * .3, -S.y * .2, a, b, u, w);
   }
   // somebody with a sword, who moves like you do
   duel(g, e, s, gone, x, y, z) {
     const t = e.tell > 0 ? 1 - e.tell / e.tellD : 0, M = MOVES[(e.step1 || 0) % MOVES.length], go = Math.min(1, e.pace || 0), run = at('sprint', e.ph * .13), stand = at('guard', g.time / 2.6 + e.ph0); let a = go > .5 ? run : stand, b = stand, up = 0, low = 0;
     if (e.greet > 0) { a = b = at('greet', Math.min(.999, 1 - e.greet / 1.75)); up = low = 1; } else if (e.leap) { b = at('draw', Math.min(.99, .1 + e.leap.k * .8)); up = low = 1; } else if (e.open > 0) { b = at('flinch', .42 + .1 * Math.sin(g.time * 5)); up = low = 1; } else if (e.rest > .12) { b = at('brace', .3 + .12 * Math.sin(g.time * 7)); up = low = Math.min(1, e.rest * 4); } else if (t && e.iai) { b = at('iai', g.time / 1.2); up = low = Math.min(1, t * 7); } else if (e.stun > 0 || e.hitT > 0) { b = at('flinch', .5 - Math.min(.45, e.hitT || .2)); up = low = 1; } else if (e.wardT > 0) { b = at('ward', g.time); up = 1; low = 1 - go; } else if (t) { b = at(M[0], M[1] * Math.min(1, t * 1.5) ** .7); up = Math.min(1, t * 6); low = up; } else if (e.sw > 0) { b = at(M[0], M[1] + (1 - M[1]) * (1 - e.sw / .42) ** .8); up = low = Math.min(1, e.sw * 9); } else { a = stand; b = run; up = low = go; }
-    this.put(g, x, y, z, e.f, s, 0, Math.max(g.fight?.ending ? 0 : Math.min(.03, e.fl * .03), t > .55 ? .04 : 0), 0, gone, 0, 0, a, b, up, low);
+    this.put(g, x, y, z, e.f, s, 0, Math.max(g.fight?.ending ? 0 : Math.min(.03, e.fl * .03), t > 0 ? t * t * .7 : 0), 0, gone, e.give.x * .3, -e.give.y * .22, a, b, up, low);
   }
   // thrown through the air or knocked over, then it lies still for a while
   drop(g, q) {
@@ -233,6 +257,8 @@ export class Kind {
   fall(g, q) { if (q.how) return this.drop(g, q); const k = q.t / q.d, o = k * 1.15, w = at('hit', k * .5), h = /fly|float/.test(this.L.move) ? (this.L.y || .6) * (1 - k) : 0; for (const s of [1, -1]) this.put(g, q.x + Math.cos(q.f) * s * -o * .6, h + (s > 0 ? Math.max(0, .55 * Math.sin(k * 3)) * q.size : -.02), q.z - Math.sin(q.f) * s * -o * .6, q.f, q.size * 1.08, 1, k < .15 && !g.fight ? 1 : 0, s, Math.max(0, k * 1.5 - .5), s > 0 ? -k * 1.1 : k * .4, s * k * .8, w, w, 0, 0); }
 }
 
+// how close it comes to you: nobody walks through anybody
+export const keep = e => e.r * 1.25 + .6;
 /* ---------- what they do. Each returns how fast to walk: 1 towards you, 0 stand still, -1 away ---------- */
 const tell = (e, t, cd) => { e.tell = e.tellD = t; e.cd = cd; };
 // flies at you in an arc or a straight dive, and hurts what it lands on
@@ -246,7 +272,7 @@ const circle = (g, e, q, dt) => {
   const s = (e.r < .6 ? .9 : .5) * e.side * dt, a = Math.atan2(g.p.x - e.x, g.p.z - e.z); e.x += Math.cos(a) * s; e.z -= Math.sin(a) * s; e.ph += dt * 5; return q < near - .4 ? -.7 : 0;
 };
 // a blow with teeth or claws: a short jump at you, and it only hurts if you are still there
-const snap = (g, e, q) => { const m = Math.min(1.7, Math.max(0, q - e.r - .45)); e.blow = 0; e.lunge = .25; e.kx += Math.sin(e.f) * m * 9; e.kz += Math.cos(e.f) * m * 9; g.later.push([.08, () => { const p = g.p; if (!e.dead && !(e.hitT > 0) && !(e.stun > 0) && Math.hypot(p.x - e.x, p.z - e.z) < e.r + 1.5) { g.hurt(e.dmg, e); const d = D.FOES[e.k]; if (d.chill && g.state === 'play') g.chill(d.chill); } }]); };
+const snap = (g, e, q) => { const m = Math.min(1.7, Math.max(0, q - keep(e) - .05)); e.blow = 0; e.lunge = .25; e.kx += Math.sin(e.f) * m * 9; e.kz += Math.cos(e.f) * m * 9; g.later.push([.08, () => { const p = g.p; if (!e.dead && !(e.hitT > 0) && !(e.stun > 0) && Math.hypot(p.x - e.x, p.z - e.z) < e.r + 1.5) { g.hurt(e.dmg, e); const d = D.FOES[e.k]; if (d.chill && g.state === 'play') g.chill(d.chill); } }]); };
 // how a swordsman strikes: [pose, how much of it is winding up]
 const MOVES = [['cutA', .3], ['cutB', .26], ['reap', .3], ['heavy', .36]];
 export const HABITS = {
@@ -287,7 +313,7 @@ export function think(g, e, dt) {
   if (e.tell > 0) { e.tell -= dt; if (e.tell > 0) return false; e.sw = .42; e.turnN++;
     if (e.iai) { e.iai = 0; e.sw = 0; const L = Math.min(11, q + 2.6); spring(g, e, e.aim, L, .2, 0, true); e.aim = undefined; e.rest = 1.25; g.fx.line(e.x, e.z, e.f, L + 1, .5, { col: '#fff', d: .4, y: 1.1 }); sfx('draw'); return false; }
     if (e.blow && !sword) { e.turnN--; e.sw = 0; snap(g, e, q); return false; }
-    if (sword) { e.blow = 0; const w = MOVES[e.step1 % 4], wide = e.step1 % 4 === 3 ? .7 : 1.25, m = Math.min(1.9, Math.max(0, q - 1.7)); e.kx += Math.sin(e.f) * m * 9; e.kz += Math.cos(e.f) * m * 9; if (!(e.more > 0)) { e.cd = rnd(1.2, 2.2) * (e.tough ? .8 : 1.2); if (habit === 'rival') { e.rest = 1.05; e.cd = rnd(1.5, 2.1); } } sfx('swing'); g.later.push([.07, () => { const p = g.p; if (e.dead || e.stun > 0 || e.hitT > 0) return; g.fx.arc(e.x, e.z, e.f, { arc: wide * 2, r0: 1.5, r1: 2.7 * e.size, col: d.light || '#fff', dir: w[0] === 'cutB' ? -1 : 1, d: .2 }); const a = Math.atan2(p.x - e.x, p.z - e.z), o = Math.abs((a - e.f + 9.4248) % 6.2832 - 3.1416); if (Math.hypot(p.x - e.x, p.z - e.z) < e.r + 2.3 && o < wide) g.hurt(e.dmg * (e.step1 % 4 === 3 ? 1.4 : 1), e); }]); return false; }
+    if (sword) { e.blow = 0; const w = MOVES[e.step1 % 4], wide = e.step1 % 4 === 3 ? .7 : 1.25, m = Math.min(1.9, Math.max(0, q - 1.7)); e.kx += Math.sin(e.f) * m * 9; e.kz += Math.cos(e.f) * m * 9; if (!(e.more > 0)) { e.cd = rnd(1.2, 2.2) * (e.tough ? .8 : 1.2); if (habit === 'rival') { e.rest = 1.05; e.cd = rnd(1.5, 2.1); } } sfx('swing'); g.later.push([.07, () => { const p = g.p; if (e.dead || e.stun > 0 || e.hitT > 0) return; g.fx.arc(e.x, e.z, e.f, { arc: wide * 2, r0: 1.5, r1: 2.7 * e.size, col: d.light || '#fff', dir: w[0] === 'cutB' ? -1 : 1, d: .2, lamp: 5 }); const a = Math.atan2(p.x - e.x, p.z - e.z), o = Math.abs((a - e.f + 9.4248) % 6.2832 - 3.1416); if (Math.hypot(p.x - e.x, p.z - e.z) < e.r + 2.3 && o < wide) g.hurt(e.dmg * (e.step1 % 4 === 3 ? 1.4 : 1), e); }]); return false; }
     if (habit === 'leap') { spring(g, e, e.f, Math.min(6.4, q + 1), .46, 1.25); return false; }
     if (habit === 'dive') { spring(g, e, e.aim, q + 4, .5, 0, true); e.aim = undefined; e.side = -e.side; return false; }
     if (habit === 'charge') { spring(g, e, e.aim, 7, .36, 0, true); e.aim = undefined; return false; }

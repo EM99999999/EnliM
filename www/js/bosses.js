@@ -1,6 +1,7 @@
 // The bosses: how each one stands and moves, and what its abilities do. Names and numbers are in data.js.
-import { Kind } from './foes.js';
+import { Kind, sway } from './foes.js';
 import { at } from './actors.js';
+const REST = { x: 0, y: 0, z: 0, k: 130, c: 13 }; // a boss only bends where you strike it
 
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), ease = k => 1 - (1 - Math.min(1, Math.max(0, k))) ** 3, pulse = k => Math.sin(Math.min(1, Math.max(0, k)) * Math.PI);
 const mix = a => { a = [...a]; for (let i = a.length; i-- > 1;) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -167,7 +168,7 @@ export class Body {
   dispose() { this.K.dispose(); }
   draw(g, b, dt, rise, gone) {
     const s = b.s, T1 = b.t, act = s === 'act', intro = g.state === 'intro', up = s === 'tell' ? ease(b.k) : intro ? pulse((g.introT - 1.5) / 1.2) : 0, hit = act ? pulse(b.k * 1.6) : 0; b.w = (b.w || 0) + ((b.sp || 0) - (b.w || 0)) * Math.min(1, dt * 8); b.st = (b.st || 0) + ((s === 'stun' ? 1 : 0) - (b.st || 0)) * Math.min(1, dt * 9); b.step = (b.step || 0) + dt * (2 + (b.dash ? 15 : b.w * 9)); if (intro) b.pose = this.d.greet || 'howl'; else if (s === 'walk') b.pose = '';
-    const P = this.pose(g, b, { up, hit, w: b.w, st: b.st, T1, k: b.k, act, dt }), S = this.d.scale, y = b.y + P.y * (S / 2.5) - (1 - rise) * (this.d.tall || 5), fl = b.hp > 0 ? b.fl * .32 + (rise < 1 ? (1 - rise) * .8 : 0) : 0, K = this.K, put = (x, z, f, gn, fl2 = fl) => K.put(g, x, y, z, f, S, P.ph || 0, fl2, 0, gn, P.rx || 0, P.rz || 0, P.a, P.b, P.u, P.l, P.sy || 1, P.tail);
+    const P = this.pose(g, b, { up, hit, w: b.w, st: b.st, T1, k: b.k, act, dt }), S = this.d.scale, y = b.y + P.y * (S / 2.5) - (1 - rise) * (this.d.tall || 5), fl = b.hp > 0 ? b.fl * .32 + (rise < 1 ? (1 - rise) * .8 : 0) : 0, K = this.K, S1 = sway(g, b, K.four, REST), put = (x, z, f, gn, fl2 = fl) => K.put(g, x, y, z, f, S, P.ph || 0, fl2, 0, gn, (P.rx || 0) + (P.a === undefined ? 0 : S1.x * .22), (P.rz || 0) - (P.a === undefined ? 0 : S1.y * .15), P.a, P.b, P.u, P.l, P.sy || 1, P.tail, S1);
     if (!(gone >= 1)) put(b.x, b.z, P.f, gone); for (const q of b.trail) { q.t += dt; if (q.t < .34) put(q.x, q.z, q.f, -(.4 + q.t * 1.5), this.d.ghost ?? -1.1); } b.trail = b.trail.filter(q => q.t < .34); if (P.y2 !== undefined) b.high = P.y2;
     for (const c of b.clones || []) if (c.t > 0) put(c.x, c.z, Math.atan2(g.p.x - c.x, g.p.z - c.z), -Math.max(.36, 1 - c.born * 2.4, 1 - c.t * 3), -.16);
     // a ring of flames while it burns

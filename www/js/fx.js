@@ -73,9 +73,9 @@ export class FX {
   pool(n, f) { return Array.from({ length: n }, () => { const m = f(); m.visible = false; m.frustumCulled = false; m.userData = { t: 0, d: 1 }; this.scene.add(m); return m; }); }
   take(p) { return p.find(m => !m.visible) || p.reduce((a, b) => (a.userData.t / a.userData.d > b.userData.t / b.userData.d ? a : b)); }
   light(x, y, z, col, k = 30) { this.flash.position.set(x, y, z); this.flash.color.set(col); this.fl = Math.max(this.fl, k * this.flashK); }
-  arc(x, z, ang, { arc = 2.4, r0 = .8, r1 = 3, col = '#fff', dir = 1, d = .24, y = 1, tilt = 0, vx = 0, vz = 0, delay = 0 } = {}) {
+  arc(x, z, ang, { arc = 2.4, r0 = .8, r1 = 3, col = '#fff', dir = 1, d = .24, y = 1, tilt = 0, vx = 0, vz = 0, delay = 0, lamp = 26 } = {}) {
     const m = this.take(this.arcs), u = m.material.uniforms; m.visible = true; m.position.set(x, y, z); m.rotation.set(tilt, ang, tilt * .6, 'YXZ');
-    u.uA.value = arc; u.uR.value.set(r0, r1); vivid(col, u.uC.value); u.uDir.value = dir; u.uP.value = 0; u.uS.value = Math.random() * 50; m.userData = { t: -delay, d, vx, vz }; if (!vx) this.light(x + Math.sin(ang) * r1 * .5, 1.6, z + Math.cos(ang) * r1 * .5, col, 26); return m;
+    u.uA.value = arc; u.uR.value.set(r0, r1); vivid(col, u.uC.value); u.uDir.value = dir; u.uP.value = 0; u.uS.value = Math.random() * 50; m.userData = { t: -delay, d, vx, vz }; if (!vx) this.light(x + Math.sin(ang) * r1 * .5, 1.6, z + Math.cos(ang) * r1 * .5, col, lamp); return m;
   }
   line(x, z, ang, len, w, { col = '#d3222a', d = .4, y = 1, delay = 0 } = {}) {
     const m = this.take(this.lines), u = m.material.uniforms; m.visible = delay <= 0; m.position.set(x + Math.sin(ang) * len / 2, y, z + Math.cos(ang) * len / 2); m.rotation.set(0, ang, 0); m.scale.set(w, 1, len); vivid(col, u.uC.value); u.uP.value = 0; u.uS.value = Math.random() * 60; m.userData = { t: -delay, d }; if (delay > 0) m.visible = true; return m;
