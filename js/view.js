@@ -1,6 +1,6 @@
 // Draws a Sim with three.js. Reads simulation state, never changes it.
 (function (root) {
-  const T = THREE, { ITEMS, SIZES, DOOR_X } = D, { Builder, person, pose, furniture, dressed, material, environment, car, iconModel, RIM, GLASS, HAMMER, FR } = Models;
+  const T = THREE, { ITEMS, SIZES, DOOR_X } = D, { Builder, person, pose, animate, TOOLS, furniture, dressed, material, environment, car, iconModel, RIM, HAMMER, FR } = Models;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const { lin, canvas, radial, mirror } = Surfaces, mixc = (a, b, t) => '#' + new T.Color(a).lerp(new T.Color(b), t).getHexString();
   const free = o => { o.parent && o.parent.remove(o); o.traverse(m => { if (m.geometry && !m.userData.shared) m.geometry.dispose(); if (m.skeleton) m.skeleton.dispose(); if (m.userData.own) { if (!m.userData.keep) for (const k of ['map', 'bumpMap']) m.material[k] && m.material[k].dispose(); m.material.dispose(); } }); };
@@ -23,7 +23,7 @@
   }
   // A shaft of light in haze: a strip that always faces the camera, soft at the sides and thinning out towards the floor
   const beamMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false, uniforms: { a: { value: new T.Vector3() }, e: { value: new T.Vector3() }, w: { value: new T.Vector2(.05, .6) }, c: { value: new T.Color() }, k: { value: .2 }, t: { value: 0 } },
-    vertexShader: 'uniform vec3 a, e; uniform vec2 w; varying vec2 u; varying vec3 q; void main(){ float s = position.y; q = mix(a, e, s); vec3 v = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); q += normalize(cross(normalize(e - a), v)) * position.x * mix(w.x, w.y, s); u = vec2(position.x, s); gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); }',
+    vertexShader: 'uniform vec3 a, e; uniform vec2 w; varying vec2 u; varying vec3 q; void main(){ float s = position.y; q = mix(a, e, s); vec3 v = cameraPosition - q; q += normalize(cross(normalize(e - a), v)) * position.x * mix(w.x, w.y, s); u = vec2(position.x, s); gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); }',
     fragmentShader: `uniform vec3 c; uniform float k, t; varying vec2 u; varying vec3 q; ${Surfaces.NOISE} void main(){ float x = clamp(abs(u.x), 0., 1.), s = clamp(u.y, 0., 1.), body = pow(1. - x * x, 2.2), core = exp(-x * x * 26.) * (1. - s); float ribs = .8 + .2 * cos(u.x * 11. + t * .6);
       float air = .55 + .65 * noise(q.xz * 1.5 + vec2(t * .16, -t * .1)) * noise(q.xy * 2.2 + 9. - t * .12) * 2.; gl_FragColor = vec4(c * k * air * (body * ribs * (pow(1. - s, 1.1) * .9 + .1) * (1. - smoothstep(.82, 1., s)) + core * 1.1), 1.); }` });
   // Light shows: where lamp i points at time t (seconds) and beat ph, and how bright it is. F = middle of the dance floor
@@ -39,7 +39,7 @@
   class View {
     constructor(cv) {
       this.canvas = cv; const r = this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); r.outputEncoding = T.sRGBEncoding; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
-      this.scene = new T.Scene(); this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 200); this.rcam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 200);
+      this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(); this.rcam = new T.PerspectiveCamera(); for (const c of [this.cam, this.rcam]) c.updateProjectionMatrix = () => {}; // the lens is set in frame()
       this.scene.add(this.hemi = new T.HemisphereLight('#9fb0e0', '#1a1014', .2)); this.sun = new T.DirectionalLight('#c3cdf5', .42); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -.0012; this.sun.shadow.normalBias = .02; this.sun.shadow.radius = 4; this.scene.add(this.sun, this.sun.target);
       this.lamps = Array.from({ length: 6 }, () => { const l = new T.PointLight('#fff', 0, 7, 1.6); this.scene.add(l); return l; });
       for (const k of ['outside', 'traffic', 'world', 'things', 'folk', 'bits', 'fx']) this.scene.add(this[k] = new T.Group());
@@ -50,10 +50,14 @@
       // moving heads: a lamp body that turns towards its target, and the shaft of light it throws
       const body = new Builder().cyl(.1, .07, .1, 0, .07, 0, '#17161c', 'gloss', { seg: 16 }).cyl(.075, .085, .2, 0, -.13, 0, '#0f0e13', 'satin', { seg: 16 }).geometry(), lens = new T.CircleGeometry(.082, 20).rotateX(-Math.PI / 2).translate(0, .172, 0); this.rig = new T.Group(); this.scene.add(this.rig);
       this.beams = Array.from({ length: 7 }, (_, i) => { const b = new T.Mesh(strip, beamMat()), p = new T.Mesh(pool, add({ map: radial })), h = new T.Group(), l = new T.Mesh(lens, new T.MeshBasicMaterial()); b.frustumCulled = false; b.renderOrder = 3; p.renderOrder = 2; this.fx.add(b, p); if (i < 6) { h.add(new T.Mesh(body, Models.SOLID), l); this.rig.add(h); } return { b, p, h, l, a: new T.Vector3() }; });
+      this.shine = this.beams.map(() => ({ p: new T.Vector3(), d: new T.Vector3(0, 1, 0), c: new T.Color(), k: 0 }));
+      // Mist lying over the dance floor
+      this.mist = [.3, .62].map((y, i) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, uniforms: { t: { value: 0 }, F: { value: new T.Vector2() }, A: { value: new T.Color() }, B: { value: new T.Color() }, k: { value: 0 }, n: { value: 10 }, s: { value: i * 17 } }, vertexShader: 'varying vec2 p; void main(){ vec4 w = modelMatrix * vec4(position, 1.); p = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: `uniform float t, k, s, n; uniform vec2 F; uniform vec3 A, B; varying vec2 p; ${Surfaces.NOISE} void main(){ vec2 q = p * .55 + s; float m = noise(q + vec2(t * .12, -t * .07)) * .6 + noise(q * 2.4 - vec2(t * .1, -t * .16)) * .4, d = length(p - F) / (n * .42); vec2 e = smoothstep(0., .9, min(p, n - p)); gl_FragColor = vec4(mix(A, B, noise(p * .3 + t * .1 + s)) * smoothstep(.38, .85, m) * exp(-d * d * 1.6) * k * e.x * e.y, 1.); }` })); m.position.y = y; m.renderOrder = 2; this.fx.add(m); return m; });
       this.mirror = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), add({ map: dots })); this.mirror.position.y = .14; this.fx.add(this.mirror);
       const LN = 12, lp = [], li = [], lg = new T.BufferGeometry(); for (let i = 0; i < LN; i++) { lp.push(-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0); li.push(...[0, 1, 2, 0, 2, 3].map(k => i * 4 + k)); } lg.setAttribute('position', new T.Float32BufferAttribute(lp, 3)); lg.setIndex(li); for (const k of ['p0', 'p1']) lg.setAttribute(k, new T.BufferAttribute(new Float32Array(LN * 12), 3)); this.lasers = LN;
-      this.laser = new T.Mesh(lg, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false, uniforms: { c: { value: new T.Color() } }, vertexShader: 'attribute vec3 p0, p1; varying vec2 u; void main(){ vec3 q = mix(p0, p1, position.y), v = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); q += normalize(cross(normalize(p1 - p0), v)) * position.x * .035; u = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); }', fragmentShader: 'uniform vec3 c; varying vec2 u; void main(){ gl_FragColor = vec4(c * (exp(-u.x * u.x * 30.) + .25 * exp(-u.x * u.x * 5.)) * (1. - u.y * .75), 1.); }' })); this.laser.frustumCulled = false; this.laser.renderOrder = 3; this.fx.add(this.laser);
-      this.feet = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false }), 110); this.feet.frustumCulled = false; this.feet.renderOrder = 1; this.scene.add(this.feet); this.uAO = { value: null }; this.uT = { value: 3 }; this.parts = {}; this.fonts = 0; this.moves = []; this.gap = 0; Decor.onfont = () => { this.fonts++; }; this.bursts = [];
+      this.laser = new T.Mesh(lg, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false, uniforms: { c: { value: new T.Color() } }, vertexShader: 'attribute vec3 p0, p1; varying vec2 u; void main(){ vec3 q = mix(p0, p1, position.y), v = cameraPosition - q; q += normalize(cross(normalize(p1 - p0), v)) * position.x * .035; u = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); }', fragmentShader: 'uniform vec3 c; varying vec2 u; void main(){ gl_FragColor = vec4(c * (exp(-u.x * u.x * 30.) + .25 * exp(-u.x * u.x * 5.)) * (1. - u.y * .75), 1.); }' })); this.laser.frustumCulled = false; this.laser.renderOrder = 3; this.fx.add(this.laser);
+      this.feet = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false }), 110); this.feet.frustumCulled = false; this.feet.renderOrder = 1; this.scene.add(this.feet); this.uAO = { value: null }; this.uT = { value: 3 }; this.parts = {}; this.fonts = 0; this.moves = []; this.gap = 0; Decor.onfont = () => { this.fonts++; }; this.bursts = []; this.confetti = []; this.puffs = [];
       this.uRef = { tRef: { value: null }, uTex: { value: new T.Matrix4() }, uRef: { value: 0 } }; this.city = new City(this);
       this.post = r.capabilities.isWebGL2 && T.WebGLMultisampleRenderTarget ? new Post(r) : null;
       this.setQuality(this.post ? 2 : 0); new ResizeObserver(() => this.resize()).observe(cv.parentElement);
@@ -66,25 +70,32 @@
       if (this.rt) { this.rt.dispose(); this.rt2.dispose(); this.rt = null; } if (this.q === 2) { const o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }; this.rt = new T.WebGLRenderTarget(w / 3 | 0, h / 3 | 0, o); this.rt2 = new T.WebGLRenderTarget(w / 3 | 0, h / 3 | 0, { ...o, depthBuffer: false }); }
       this.uRef.tRef.value = this.rt && this.rt.texture; this.uRef.uRef.value = this.rt ? 1 : 0; if (this.n) this.frame();
     }
+    // Where the camera stands for a zoom: close up it comes nearer and lower, so the people stand tall.
+    stand(z, sway = 0) { const n = this.n, k = Math.max(0, Math.min(1, (z - 1) / 3)), k2 = Math.min(0, z - 1); return { pitch: this.tip - (this.tip - .37) * k * (2 - k) - k2 * .3, D: n * 3.3 / Math.pow(Math.max(z, .6), .62), yaw: Math.PI / 4 + sway }; }
+    aim(c, { pitch, D, yaw }, t) { c.position.set(t.x + Math.sin(yaw) * Math.cos(pitch) * D, t.y + Math.sin(pitch) * D, t.z + Math.cos(yaw) * Math.cos(pitch) * D); c.up.set(0, 1, 0); c.lookAt(t); c.updateMatrixWorld(); }
     // Fit the room to the free part of the canvas, then apply zoom and pan. The mirrored camera is used for floor reflections.
     frame() {
-      const n = this.n, c = this.cam, t = new T.Vector3(n / 2, 0, n / 2); c.position.set(t.x + 50, 44, t.z + 50); c.lookAt(t); c.updateMatrixWorld();
-      let a = 1e9, b = -1e9, e = 1e9, f = -1e9;
-      for (const p of [[n, 0, 0], [n, 0, n + 1.5], [0, 0, n + 1.5], [0, 3, 0], [n, 3.7, 0], [n * .5, 3.9, 0], [0, 3, n]]) { const v = new T.Vector3(...p).applyMatrix4(c.matrixWorldInverse); a = Math.min(a, v.x); b = Math.max(b, v.x); e = Math.min(e, v.y); f = Math.max(f, v.y); }
-      const { top, bottom, right } = this.inset, u = this.upp = Math.max((b - a) / Math.max(80, this.W - 12 - right), (f - e) / Math.max(80, this.H - top - bottom - 12)) / this.zoom;
-      const cx = (a + b) / 2 + right / 2 * u - this.pan[0], cy = (e + f) / 2 + (top - bottom) / 2 * u - this.pan[1], L = cx - this.W / 2 * u, R = cx + this.W / 2 * u, U = cy + this.H / 2 * u, B = cy - this.H / 2 * u;
-      Object.assign(c, { left: L, right: R, top: U, bottom: B }); c.updateProjectionMatrix();
-      const m = this.rcam; Object.assign(m, { left: -R, right: -L, top: U, bottom: B }); m.position.set(c.position.x, -c.position.y, c.position.z); m.up.set(0, -1, 0); m.lookAt(t); m.updateMatrixWorld(); m.updateProjectionMatrix();
+      const n = this.n, c = this.cam, { top, bottom, right } = this.inset, w = Math.max(80, this.W - 12 - right), h = Math.max(80, this.H - top - bottom - 12), key = [n, w, h].join(), v = new T.Vector3(), mid = new T.Vector3(n / 2, .8, n / 2);
+      if (key !== this.fitted) { // how large the whole room can be: s = pixels for a slope of 1, x y = its middle
+        this.fitted = key; this.tip = .54 - .11 * Math.max(0, Math.min(1, w / h - .6)); const st = this.stand(1); this.aim(c, st, mid); let a = 1e9, b = -1e9, e = 1e9, f = -1e9;
+        for (const p of [[n, 0, 0], [n, 0, n + 1], [0, 0, n + 1.5], [0, 3, 0], [n, 3.7, 0], [n * .5, 3.9, 0], [0, 3, n], [0, 3 + n * .15 * Math.max(0, Math.min(1, w / h - .9)), 0]]) { v.set(...p).applyMatrix4(c.matrixWorldInverse); const x = -v.x / v.z, y = -v.y / v.z; a = Math.min(a, x); b = Math.max(b, x); e = Math.min(e, y); f = Math.max(f, y); }
+        this.fit = { s: Math.min(w / (b - a), h / (f - e)), x: (a + b) / 2, y: (e + f) / 2, D: st.D };
+      }
+      const z = this.zoom, st = this.stand(z, this.sway || 0), F = this.fit, s = F.s * z * st.D / F.D, off = 1 / (z * z), u = this.upp = st.D / s, q = Math.SQRT1_2, up = this.pan[1] / Math.sin(st.pitch); this.pitch = st.pitch; this.lens = s;
+      mid.x += (-this.pan[0] + up) * q; mid.z += (this.pan[0] + up) * q; this.aim(c, st, mid); this.dist = st.D;
+      const near = Math.max(.4, st.D * .12), far = n * 26, X = F.x * off, Y = F.y * off, px = (this.W - right) / 2, py = top + (this.H - top - bottom) / 2, l = (X - px / s) * near, r = (X + (this.W - px) / s) * near, t = (Y + py / s) * near, b = (Y - (this.H - py) / s) * near;
+      c.near = near; c.far = far; c.projectionMatrix.makePerspective(l, r, t, b, near, far); c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+      const m = this.rcam; m.position.set(c.position.x, -c.position.y, c.position.z); m.up.set(0, -1, 0); m.lookAt(mid.x, -mid.y, mid.z); m.updateMatrixWorld(); m.projectionMatrix.makePerspective(-r, -l, t, b, near, far); m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
       this.uRef.uTex.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
     }
-    panBy(dx, dy) { const L = this.n; this.pan[0] = Math.max(-L, Math.min(L, this.pan[0] + dx * this.upp)); this.pan[1] = Math.max(-L, Math.min(L, this.pan[1] - dy * this.upp)); this.frame(); }
+    panBy(dx, dy) { const L = this.n * .75; this.pan[0] = Math.max(-L, Math.min(L, this.pan[0] + dx * this.upp)); this.pan[1] = Math.max(-L, Math.min(L, this.pan[1] - dy * this.upp)); this.frame(); }
     zoomBy(k) { this.zoom = Math.max(.7, Math.min(6, this.zoom * k)); if (this.zoom <= 1) this.pan = [0, 0]; this.frame(); }
 
     // The room is built in parts. Only the parts whose design, size or colours changed are built again.
     room(sim) {
       const n = SIZES[sim.room].n, city = sim.cityInfo, [A, B] = sim.lightColors, d = k => sim.design(k), base = [n, A, B, sim.nonce], look = this.gap; this.n = n; this.light = [A, B];
       const part = (k, need, build, home = this.world) => { const key = JSON.stringify([base, need]), was = this.parts[k]; if (was && was.key === key) return; if (was) free(was.g); const out = { move: [] }, g = build(out) || new T.Group(); home.add(g); this.parts[k] = { key, g, out }; };
-      part('env', sim.city, () => { if (this.scene.environment) this.scene.environment.dispose(); this.scene.environment = environment(this.r, A, B); this.scene.background = lin(city.sky); RIM.value.copy(lin(mixc(A, B, .35), .55)); for (const g of [this.outside, this.traffic]) while (g.children.length) free(g.children[0]); this.city.build(n, city, A, B); });
+      const wide = this.W > this.H; part('env', [sim.city, wide], () => { if (this.scene.environment) this.scene.environment.dispose(); this.scene.environment = environment(this.r, A, B); this.scene.background = null; RIM.value.copy(lin(mixc(A, B, .35), .55)); for (const g of [this.outside, this.traffic]) while (g.children.length) free(g.children[0]); this.city.build(n, city, A, B, wide); });
       part('floor', d('floor'), () => this.floorMesh = Style.floor(this, n, d('floor'), A, B));
       part('walls', [d('wall'), d('line').id === 'none', city.wall, d('wall').id === 'graffiti' && sim.name], () => Style.walls(this, n, d('wall'), A, B, city, sim.name, d('line').id === 'none' ? .5 : 1));
       part('panel', d('panel'), () => Style.panel(n, d('panel'), A, B)); this.gap = d('panel').id === 'none' ? 0 : .055; part('line', d('line'), () => Style.lines(n, d('line'), A, B));
@@ -139,16 +150,17 @@
     }
 
     lights(sim, t, bpm, music) {
-      const n = this.n, ph = t * bpm / 60, hot = sim.hot, pulse = music && !still ? .82 + .18 * Math.cos(ph * Math.PI * 2) : .9, [A, B] = this.light, up = new T.Vector3(0, 1, 0), v = new T.Vector3(), heads = this.heads(n), star = sim.guests.find(g => g.star), k = (music ? 1 : .3) * (hot ? 1.7 : 1), tt = still ? 3 : t, show = sim.design('show').id, haze = [0, .45, 1, 1.7][sim.air.haze], F = this.focus, C = Math.max(.8, Math.min(n - .6, 99)), keep = q => Math.max(.8, Math.min(C, q)); this.uT.value = still ? 3 : t;
+      const n = this.n, ph = this.beat || 0, hot = sim.hot, pulse = music && !still ? .82 + .18 * Math.cos(ph * Math.PI * 2) : .9, [A, B] = this.light, up = new T.Vector3(0, 1, 0), v = new T.Vector3(), heads = this.heads(n), star = sim.guests.find(g => g.star), k = (music ? 1 : .3) * (hot ? 1.4 : 1), tt = still ? 3 : t, show = sim.design('show').id, haze = [0, .45, 1, 1.7][sim.air.haze], F = this.focus, C = Math.max(.8, Math.min(n - .6, 99)), keep = q => Math.max(.8, Math.min(C, q)), near = 1 - .5 * Math.max(0, Math.min(1, (this.zoom - 1) / 2)); this.uT.value = still ? 3 : t;
       const mood = sim.air.mood; this.bright = [.78, 1, 1.2][mood]; this.hemi.intensity = [.1, .2, .55][mood]; this.sun.intensity = [.28, .42, .8][mood]; if (!this.q) this.r.toneMappingExposure = 1.15 * this.bright;
       this.beams.forEach((o, i) => {
-        const h = heads[i], on = h || star; o.b.visible = !!on && (haze > 0 || !h); o.p.visible = !!on; if (!on) return; let x, z, e = 1, c;
+        this.shine[i].k = 0;         const h = heads[i], on = h || star; o.b.visible = !!on && (haze > 0 || !h); o.p.visible = !!on; if (!on) return; let x, z, e = 1, c;
         if (h) { o.a.set(h[1] ? .36 : h[0], 2.62, h[1] ? h[0] : .36); [x, z, e] = (SHOW[show] || SHOW.sweep)(i, tt, still ? 2 : ph, F, n, h); x = keep(x); z = keep(z); }
         else { o.a.set(star.x - 2, 7, star.y - 2); x = star.x; z = star.y; }
         const U = o.b.material.uniforms, r = h && show === 'rainbow'; c = r ? new T.Color().setHSL((tt * .06 + i / 6) % 1, 1, .52).convertSRGBToLinear() : lin(h ? (Math.floor(i + tt * .12) % 2 ? A : B) : '#ffe8c0'); v.set(x, .05, z).sub(o.a).normalize(); if (h) { o.h.position.copy(o.a); o.h.quaternion.setFromUnitVectors(up, v); o.l.material.color.copy(c).multiplyScalar(2.4 * k * pulse * (.12 + .88 * e)); o.a.addScaledVector(v, .16); }
-        U.a.value.copy(o.a); U.e.value.set(x, .05, z); U.w.value.set(h ? .07 : .1, h ? .62 : .8); U.c.value.copy(c); U.k.value = h ? .62 * k * pulse * e * haze : .5; U.t.value = tt; o.p.position.set(x, .13, z); o.p.scale.setScalar(h ? 2.9 : 2.6); o.p.material.color.copy(c).multiplyScalar(h ? .5 * k * pulse * e : .55);
+        U.a.value.copy(o.a); U.e.value.set(x, .05, z); U.w.value.set(h ? .07 : .1, h ? .62 : .8); U.c.value.copy(c); U.k.value = h ? .62 * k * pulse * e * haze * near : .5; U.t.value = tt; o.p.position.set(x, .13, z); o.p.scale.setScalar(h ? 2.9 : 2.6); o.p.material.color.copy(c).multiplyScalar(h ? .5 * k * pulse * e : .55); const S = this.shine[i]; S.p.copy(o.a); S.d.copy(v); S.c.copy(c); S.k = h ? 1.25 * k * pulse * e : 1.6;
       });
       for (const l of this.lamps) if (l.userData.base) l.intensity = l.userData.base * (l.userData.beat ? pulse * k : 1);
+      for (const m of this.mist) { const U = m.material.uniforms; m.visible = this.q > 0 && music && haze > 0; m.scale.set(n, 1, n); m.position.x = m.position.z = n / 2; U.n.value = n; U.t.value = tt; U.F.value.set(...F); U.A.value.copy(lin(A)); U.B.value.copy(lin(B)); U.k.value = haze * (hot ? .2 : .1) * pulse * near; }
       const ball = this.balls[0]; this.mirror.visible = !!ball && music; if (ball) { this.mirror.position.x = ball.position.x; this.mirror.position.z = ball.position.z; this.mirror.scale.setScalar(Math.min(12, n * .8)); this.mirror.rotation.y = still ? 0 : t * .09; this.mirror.material.color.copy(lin('#dfe6ff', .3 * k)); }
       const dj = this.djs[0]; this.laser.visible = !!dj && music && sim.air.laser > 0 && (sim.air.laser > 1 || dj.tier > 3 || dj.tier > 1 && hot); if (this.laser.visible) { const { p0, p1 } = this.laser.geometry.attributes, r = dj.g.rotation.y, f = still ? 0 : Math.sin(t * .5) * .5, G = dj.g.position; for (let i = 0; i < this.lasers; i++) { // each ray stops at the edge of the room
           const a = r + f + (i - (this.lasers - 1) / 2) * .12, dx = Math.sin(a), dz = Math.cos(a), x0 = G.x + Math.sin(r) * .7, z0 = G.z + Math.cos(r) * .7, L = Math.max(0, Math.min(dx > .01 ? (n - x0) / dx : dx < -.01 ? -x0 / dx : 99, dz > .01 ? (n - z0) / dz : dz < -.01 ? -z0 / dz : 99)), y1 = .55 + (still ? 0 : Math.sin(t * .8 + i * .3) * .5);
@@ -156,26 +168,31 @@
       const beat = still ? 2.3 : ph, set = (m, on) => { if (m) { m.material.uniforms.t.value = beat; m.material.uniforms.on.value = on; } };
       for (const f of this.floors) set(f.m, music ? (hot ? 1.5 : 1) * pulse : 0); for (const d of this.djs) set(d.screen, music ? (hot ? 1.4 : .9) : .05); if (!still) { const on = music ? (hot ? 1.4 : 1) * pulse : .35; for (const f of this.moves) f(t, ph, on); for (const f of this.parts.door.out.move) f(t, ph, on); for (const f of this.flames) f.scale.set(1 + Math.sin(t * 9) * .015, 1 + Math.sin(t * 7.3) * .02, 1); }
     }
+    // Hands the moving heads to the materials, seen from the camera that is about to draw
+    lit(cam) { const { p, d, c, n } = Surfaces.BEAMS, M = cam.matrixWorldInverse; n.value = this.q ? 7 : 0; this.shine.forEach((s, i) => { p.value[i].copy(s.p).applyMatrix4(M); d.value[i].copy(s.d).transformDirection(M); c.value[i].copy(s.c).multiplyScalar(s.k); }); }
     draw(sim, dt) {
-      for (const k in this.want) { const d = this.want[k] - this.inset[k]; if (d) { this.inset[k] = Math.abs(d) < 1 || still ? this.want[k] : this.inset[k] + d * Math.min(1, dt * 9); this.stale = true; } } if (this.stale && this.n) { this.stale = false; this.frame(); }
+      for (const k in this.want) { const d = this.want[k] - this.inset[k]; if (d) { this.inset[k] = Math.abs(d) < 1 || still ? this.want[k] : this.inset[k] + d * Math.min(1, dt * 9); this.stale = true; } } const calm = !still && !this.ghost && !this.pick; this.drift = Math.max(0, Math.min(1, (this.drift || 0) + (calm ? dt : -dt) * .5)); if (this.n && (this.stale || this.drift)) { this.sway = Math.sin(this.t * .13) * .035 * this.drift; this.stale = false; this.frame(); }
       this.t += dt; const t = this.t, bpm = D.TRACKS[sim.track].bpm, music = sim.has('dj'), r = this.r;
-      const key = [sim.room, sim.city, sim.styleKey, sim.name, sim.nonce, this.fonts].join('|'); if (key !== this.key) { this.key = key; this.room(sim); }
+      const key = [sim.room, sim.city, this.W > this.H, sim.styleKey, sim.name, sim.nonce, this.fonts].join('|'); if (key !== this.key) { this.key = key; this.room(sim); }
       const ik = [sim.nonce, sim.city, sim.grid.version, this.light, sim.look || 0, this.gap, sim.name, this.fonts].join('|'); if (ik !== this.ikey) { this.ikey = ik; this.furnish(sim); }
-      const ph = t * bpm / 60 * Math.PI; for (const d of this.djs) pose(d.p, music && !still ? 'dj' : '', ph, 0); for (const a of this.acts) pose(a.p, music && !still ? 'dance' : '', ph, a.id); this.lights(sim, t, bpm, music); this.city.move(t); this.sparks(dt); this.crew(sim, t); if (this.pick) this.pick.children[0].material.opacity = still ? .9 : .7 + .3 * Math.sin(t * 4); let foot = 0; const M4 = new T.Matrix4();
+      const beat = this.beat = (this.beat || 0) + dt * bpm / 60, hot = sim.hot && music, drop = hot && beat % 32 < 8, live0 = music && !still, style = D.TRACKS[sim.track].genre, tt = still ? 3 : t; if (hot && !this.wasHot && !still) { this.cheer = 2.4; this.party(sim); } this.wasHot = hot; this.cheer = Math.max(0, (this.cheer || 0) - dt); if (drop && !this.dropped && !still) this.jets(); this.dropped = drop;
+      for (const d of this.djs) animate(d.p, { mode: live0 ? 'dj' : 'idle', t: tt, beat, id: 3, hot, dt }); for (const a of this.acts) animate(a.p, { mode: live0 ? 'dance' : 'idle', move: live0 && drop ? 'jump' : '', style, t: tt, beat, id: a.id, hype: 3, energy: 1.15, dt }); this.lights(sim, t, bpm, music); this.city.move(t); this.sparks(dt); this.fall(dt); this.crew(sim, t); if (this.pick) this.pick.children[0].material.opacity = still ? .9 : .7 + .3 * Math.sin(t * 4); let foot = 0; const M4 = new T.Matrix4();
 
       const seen = new Set();
       const suit = sim.design('team'); for (const a of sim.guests.concat(sim.staff, sim.hands, sim.player)) {
         seen.add(a.id); let p = this.people.get(a.id); const look = a.kind === 'staff' ? Style.outfit(a.look, suit) : a.look;
         if (!p || p.look !== look) {
-          if (p) { if (p.s) p.g.remove(p.s); free(p.g); } p = { g: person(look, a.kind === 'player' || !!a.star), look, face: a.face }; const k = a.kind === 'player' ? 1.04 : (Models.FEM[a.look.fit] ? .95 : 1) + (a.id * 7 % 5 - 2) * .013; p.g.scale.setScalar(k * (a.look.big ? 1.06 : 1)); this.people.set(a.id, p); this.folk.add(p.g);
+          if (p) { if (p.s) p.g.remove(p.s); free(p.g); } p = { g: person(look, a.kind === 'player' || !!a.star), look, face: a.face, star: a.star }; if (a.role === 'cleaner') { const b = p.g.userData.broom = new T.Mesh(TOOLS.broom, Models.SOLID); b.userData.shared = true; b.castShadow = true; p.g.add(b); } const k = a.kind === 'player' ? 1.04 : (Models.FEM[a.look.fit] ? .95 : 1) + (a.id * 7 % 5 - 2) * .013; p.g.scale.setScalar(k * (a.look.big ? 1.06 : 1)); this.people.set(a.id, p); this.folk.add(p.g);
           if (a.kind === 'player' || a.kind === 'boss') { const ring = new T.Mesh(new T.RingGeometry(...(a.kind === 'boss' ? [.24, .255] : [.3, .325]), 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: lin('#e3c07a', 1.4) })); ring.position.y = .13; ring.userData.own = true; p.g.add(ring); }
         }
         const g = p.g, sit = a.sit, on = sim.grid.at(Math.floor(a.x), Math.floor(a.y)), lift = a.state === 'queue' ? -.28 : this.level(sim, a.x, a.y, sit), P = g.position, X = sit ? sit[0] : a.x, Z = sit ? sit[1] : a.y;
         // Glide on to a seat or up a step instead of jumping there.
-        const far = !p.seen || still || Math.hypot(X - P.x, Z - P.z) > 3, ease = far ? 1 : Math.min(1, dt * (sit || p.sat > 0 ? 7 : 30)); p.sat = sit ? .6 : Math.max(0, (p.sat || 0) - dt); p.seen = 1; P.set(P.x + (X - P.x) * ease, P.y + (lift - P.y) * (far ? 1 : Math.min(1, dt * 12)), P.z + (Z - P.z) * ease); if (!sit && foot < 110) this.feet.setMatrixAt(foot++, M4.makeScale(.72, 1, .72).setPosition(P.x, P.y + .014, P.z)); let df = a.face - p.face; df = Math.atan2(Math.sin(df), Math.cos(df)); p.face += df * Math.min(1, dt * 8); g.rotation.y = p.face;
-        const mode = sit ? 'sit' : a.moving ? 'walk' : (a.state === 'dance' || a.state === 'game' && a.moves) && music ? 'dance' : a.busy || a.state === 'game' ? 'work' : a.kind === 'player' && on && on.roomZone === 'Dance floor' && music ? 'dance' : '', hold = a.drink > 0;
-        pose(g, still && mode !== 'sit' ? '' : mode, mode === 'walk' ? t * 7.5 + a.id : ph + (mode === 'dance' ? a.id % 2 * Math.PI + (a.id * 13 % 7) * .06 : 0), a.id, hold);
-        if (hold !== !!p.glass) { if (hold) { p.glass = new T.Mesh(GLASS, Models.SOLID); p.glass.userData.shared = true; p.glass.position.set(0, -.28, .02); p.glass.rotation.x = 1.5; g.userData.bones[FR].add(p.glass); } else { p.glass.parent.remove(p.glass); p.glass = null; } }
+        const far = !p.seen || still || Math.hypot(X - P.x, Z - P.z) > 3, ease = far ? 1 : Math.min(1, dt * (sit || p.sat > 0 ? 7 : 30)); p.sat = sit ? .6 : Math.max(0, (p.sat || 0) - dt); p.seen = 1; P.set(P.x + (X - P.x) * ease, P.y + (lift - P.y) * (far ? 1 : Math.min(1, dt * 12)), P.z + (Z - P.z) * ease); if (!sit && foot < 110) this.feet.setMatrixAt(foot++, M4.makeScale(.72, 1, .72).setPosition(P.x, P.y + .014, P.z)); const to = a.state === 'dance' && music && !a.moving && this.djs[0] ? Math.atan2(this.djs[0].g.position.x - P.x, this.djs[0].g.position.z - P.z) + ((a.id * 37 % 20) / 10 - 1) * .75 : a.face; let df = to - p.face; df = Math.atan2(Math.sin(df), Math.cos(df)); p.face += df * Math.min(1, dt * 8); g.rotation.y = p.face;
+        const moved = far ? 0 : Math.hypot(P.x - p.x0, P.z - p.z0); p.x0 = P.x; p.z0 = P.z; p.v = (p.v || 0) + ((dt ? moved / dt : 0) - (p.v || 0)) * Math.min(1, dt * 10); const stride = Math.max(.1, Math.min(.3, .09 + p.v * .115)); p.step = (p.step || a.id) + moved / (3.33 * stride) * 6.283;
+        const o = this.acting(sim, a, p, sit, on, music), hold = a.drink > 0; Object.assign(o, { t: tt + a.id * .7, ph: p.step, stride, id: a.id, hold, style, hype: sim.tier, energy: .75 + sim.tier * .12 + (a.star ? .15 : 0), hot, dt: still ? undefined : dt }); if (music && !still) o.beat = beat;
+        if (this.cheer > 0 && !sit && a.kind === 'guest' && a.state !== 'queue' && o.mode !== 'walk') o.mode = 'cheer'; else if (o.mode === 'dance') { if (still) o.mode = 'idle'; else if (drop) o.move = 'jump'; }
+        const aim = o.mode === 'walk' || sit ? 0 : this.look(a, p, dt); p.gaze = (p.gaze || 0) + (aim - (p.gaze || 0)) * Math.min(1, dt * 3); o.gaze = Math.abs(p.gaze) > .04 ? p.gaze : 0; animate(g, o);
+        const tool = hold && o.mode !== 'bar' ? 'glass' : { bar: 'shaker', sing: 'mic', phone: 'phone' }[o.mode] || ''; if (tool !== (p.tool || '')) { p.tool = tool; if (p.held) { p.held.parent.remove(p.held); p.held = null; } if (tool) { p.held = new T.Mesh(TOOLS[tool], Models.SOLID); p.held.userData.shared = true; p.held.position.set(0, -.28, .02); p.held.rotation.x = 1.5; g.userData.bones[FR].add(p.held); } }
         const want = a.kind !== 'guest' ? '' : a.trouble && a.state !== 'queue' ? 'trouble' : a.state === 'leave' ? (a.why === 'angry' ? 'angry' : a.why === 'happy' ? 'love' : '') : a.state === 'waitDrink' ? 'drink' : a.bladder > 75 ? 'wc' : a.patience < 25 ? 'angry' : '';
         if (want !== p.want) { p.want = want; if (p.s) { g.remove(p.s); p.s = null; } if (want) { p.s = new T.Sprite(icon(want)); const z = want === 'trouble' ? .5 : .38; p.s.scale.set(z, z, 1); p.s.position.y = 1.78; p.s.renderOrder = 5; g.add(p.s); } }
       }
@@ -188,12 +205,44 @@
       for (const [id, m] of this.props) if (!live.has(id)) { free(m); this.props.delete(id); }
 
       r.shadowMap.needsUpdate = true;
-      if (this.q === 2) { const hide = [this.floorMesh, this.city.floor, this.feet, this.fx, ...this.floors.map(f => f.g).filter(g => g.visible)]; hide.forEach(o => { o.visible = false; }); const bg = this.scene.background; this.scene.background = null; r.setClearColor(0, 1); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.rcam); this.post.soften(this.rt, this.rt2); this.scene.background = bg; hide.forEach(o => { o.visible = true; }); }
-      if (this.q) { r.setRenderTarget(this.post.main); r.clear(); r.render(this.scene, this.cam); this.calls = r.info.render.calls; this.post.render(t, this.bright); } else { r.setRenderTarget(null); r.render(this.scene, this.cam); }
+      if (this.q === 2) { const hide = [this.floorMesh, this.city.floor, this.city.sky, ...(this.city.air ? [this.city.air] : []), this.feet, this.fx, ...this.floors.map(f => f.g).filter(g => g.visible)]; hide.forEach(o => { o.visible = false; }); const bg = this.scene.background; this.scene.background = null; r.setClearColor(0, 1); this.lit(this.rcam); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.rcam); this.post.soften(this.rt, this.rt2); this.scene.background = bg; hide.forEach(o => { o.visible = true; }); }
+      this.lit(this.cam); if (this.q) { r.setRenderTarget(this.post.main); r.clear(); r.render(this.scene, this.cam); this.calls = r.info.render.calls; this.post.render(t, this.bright, this.blurs()); } else { r.setRenderTarget(null); r.render(this.scene, this.cam); }
       // Step the effects down if this device cannot keep up.
       if (this.auto && this.q && ++this.frames > 40) { this.slow += dt > .045 ? 1 : -.6; this.slow = Math.max(0, this.slow); if (this.slow > 45) this.setQuality(this.q - 1); }
     }
 
+    // Soft focus: everything well behind and in front of the club loses its edge, more so close up
+    blurs() { const n = this.n, Y = (x, y, z) => 1 - this.project(x, z, y)[1] / this.H, z = Math.max(0, Math.min(1, (this.zoom - 1.2) / 1.5)); return z > .6 ? [.5 + .2, 1.12, .5 - .24, -.1, z] : [Y(0, 3.4, 0) + .06, Y(0, 3.4, 0) + .4, Y(n, 0, n) - .04, Y(n, 0, n) - .34, .5]; }
+
+    // What somebody is doing right now, as a mode for Models.animate
+    acting(sim, a, p, sit, on, music) {
+      if (sit) return { mode: 'sit' }; const sour = a.trouble || a.state === 'leave' && a.why === 'angry'; if (a.moving && p.v > .12) return { mode: 'walk', mood: sour ? 'angry' : '' };
+      if (a.kind === 'staff') return a.role === 'bouncer' ? { mode: 'guard' } : a.busy ? { mode: a.role === 'bartender' ? 'bar' : 'clean' } : { mode: 'idle' };
+      if (a.kind === 'boss') return { mode: a.busy ? 'phone' : a.job === 'door' ? 'guard' : 'idle', mood: a.busy ? '' : 'cross' };
+      if (a.kind === 'player') return { mode: music && on && on.roomZone === 'Dance floor' ? 'dance' : 'idle' };
+      if (a.trouble && a.state !== 'queue') return { mode: 'rage' }; if (a.state === 'dance') return { mode: music ? 'dance' : 'idle' };
+      if (a.state === 'game') { const o = sim.byUid(a.claimUid); return { mode: !a.moves ? 'work' : o && o.id === 'g_karaoke' ? 'sing' : music ? 'dance' : 'idle' }; }
+      if (a.state === 'waitDrink') return { mode: 'order', mood: a.patience < 40 || a.wait > 8 ? 'late' : '' }; if (a.state === 'table') return { mode: 'chat' };
+      return { mode: p.pal && a.state !== 'queue' ? 'chat' : 'idle' };
+    }
+    // Heads turn to a star who is in the room, or to whoever stands next to you
+    look(a, p, dt) {
+      p.see = (p.see || 0) - dt; if (p.see <= 0) { p.see = .4 + (a.id % 5) * .08; p.pal = null; p.at = null; if (a.kind !== 'guest' || a.state === 'dance') return 0; let bd = 1.5; for (const [id, q] of this.people) { if (id === a.id || !q.seen) continue; const d = Math.hypot(q.g.position.x - p.g.position.x, q.g.position.z - p.g.position.z); if (q.star && !a.star && d < 6) { p.at = q; break; } if (d < bd && !(q.v > .3)) { bd = d; p.at = p.pal = q; } } }
+      if (!p.at) return 0; const f = Math.atan2(p.at.g.position.x - p.g.position.x, p.at.g.position.z - p.g.position.z) - p.face, d = Math.atan2(Math.sin(f), Math.cos(f)); return Math.abs(d) > 2.2 ? 0 : d;
+    }
+    // Paper confetti over the dance floor when the party peaks
+    party() {
+      const N = 240, [A, B] = this.light, C = [A, B, '#ffd27a', '#ffffff'].map(c => lin(c, 1.6)), m = new T.InstancedMesh(new T.PlaneGeometry(.085, .05), new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .4, metalness: .5, envMapIntensity: 1.5 }), N), F = this.focus, L = []; m.userData.own = true; m.frustumCulled = false;
+      for (let i = 0; i < N; i++) { const a = Math.random() * 6.283, s = Math.sqrt(Math.random()) * this.n * .36; m.setColorAt(i, C[i % 4]); L.push({ x: F[0], z: F[1], dx: Math.sin(a) * s, dz: Math.cos(a) * s, up: 1.2 + Math.random() * 1.9, w: 2 + Math.random() * 4, s: 4 + Math.random() * 8, f: .6 + Math.random() * .5, at: Math.random() * .3 }); } this.fx.add(m); this.confetti.push({ m, L, t: 0 });
+    }
+    fall(dt) {
+      const M = this.m4 || (this.m4 = new T.Matrix4()), Q = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), S = new T.Vector3(); for (const c of this.confetti) { c.t += dt; c.L.forEach((l, i) => { const t = Math.max(0, c.t - l.at), k = 1 - Math.exp(-2.4 * t), y = 1.6 + l.up * k - l.f * Math.max(0, t - k / 2.4), on = y > .16, q = on ? t : (1.6 + l.up) / l.f + .4, fade = Math.max(0, Math.min(1, 7 - c.t)); P.set(l.x + l.dx * k + Math.sin(q * l.w + i) * .13, Math.max(.16, y), l.z + l.dz * k + Math.cos(q * l.w * .8 + i) * .13); on ? E.set(i + t * l.s, i * 2 + t * l.s * .7, t * l.w) : E.set(-Math.PI / 2, 0, i); Q.setFromEuler(E); S.setScalar(t ? fade : 0); c.m.setMatrixAt(i, M.compose(P, Q, S)); }); c.m.instanceMatrix.needsUpdate = true; if (c.t > 7) { free(c.m); c.m.dispose(); } } this.confetti = this.confetti.filter(c => c.t <= 7);
+      for (const j of this.puffs) { j.t += dt; const u = j.b.material.uniforms, y = 3 * (1 - Math.pow(1 - Math.min(1, j.t * 2.4), 2)); u.e.value.set(j.x, .1 + y, j.z); u.w.value.set(.05 + j.t * .22, .3 + y * .13 + j.t * .45); u.k.value = 1.5 * Math.pow(Math.max(0, 1 - j.t / 1.5), 1.6); u.t.value = j.t * 6 + j.x; if (j.t > 1.5) free(j.b); } this.puffs = this.puffs.filter(j => j.t <= 1.5);
+    }
+    // Cold smoke shoots up at the corners of the dance floor
+    jets() {
+      const f = this.floors[0]; if (!f) return; const box = new T.Box3().setFromObject(f.g); for (const [x, z] of [[box.min.x, box.min.z], [box.max.x, box.min.z], [box.min.x, box.max.z], [box.max.x, box.max.z]]) { const b = new T.Mesh(this.beams[0].b.geometry, beamMat()), u = b.material.uniforms; u.a.value.set(x, .1, z); u.e.value.set(x, .2, z); u.c.value.copy(lin('#cfd8ff')); b.userData.shared = b.userData.own = true; b.frustumCulled = false; b.renderOrder = 4; this.fx.add(b); this.puffs.push({ b, x, z, t: 0 }); }
+    }
     // One builder hammers away beside each piece that is being upgraded.
     crew(sim, t) {
       const key = [this.ikey, ...sim.works.map(u => u.id)].join(); if (key !== this.crewKey) {
@@ -250,6 +299,7 @@
 
     // ---------- thumbnails for the shop ----------
     thumb(make, size = 192, exposure = 1.3) {
+      Surfaces.BEAMS.n.value = 0;
       if (!this.tr) {
         const r = this.tr = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.3;
         this.ts = new T.Scene(); this.ts.environment = environment(r, '#ff1f3d', '#2f6bff'); this.ts.add(new T.HemisphereLight('#cdd6ff', '#1a1416', .3)); for (const [c, k, x, y, z] of [['#fff1e0', 1.25, 3, 5, 7], ['#ff1f3d', 1, -7, 2, -2], ['#2f6bff', 1.1, 7, 3, -4]]) { const l = new T.DirectionalLight(c, k); l.position.set(x, y, z); this.ts.add(l); } this.tc = new T.OrthographicCamera(-1, 1, 1, -1, .1, 60);

@@ -20,7 +20,7 @@
   function material(opts = {}, rim = .5) {
     const m = new T.MeshStandardMaterial({ vertexColors: true, envMapIntensity: .6, ...opts });
     m.onBeforeCompile = s => {
-      s.uniforms.uRim = RIM; s.uniforms.uRimK = { value: rim };
+      Surfaces.beams(s); s.uniforms.uRim = RIM; s.uniforms.uRimK = { value: rim };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aM; varying vec4 vM; varying vec3 vL, vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM = aM; vL = position; vO = normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vM; varying vec3 vL, vO; uniform vec3 uRim; uniform float uRimK;\n' + Surfaces.NOISE)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vM.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vM.x;')

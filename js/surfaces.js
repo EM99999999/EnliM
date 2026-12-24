@@ -12,6 +12,12 @@
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uTex; varying vec4 vRef; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 atW = modelMatrix * vec4(position, 1.); vW = atW.xyz; vRef = uTex * atW;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRef; uniform float uRef; varying vec4 vRef; varying vec3 vW;\n' + declare + NOISE).replace('#include <lights_physical_fragment>', always + (code ? 'if (uRef > .5) { ' + code + ' }' : '') + '\n#include <lights_physical_fragment>');
   }
+  // The moving heads light up whatever they sweep across. Positions are relative to the camera that is drawing; see lit() in view.js
+  const BEAMS = { p: { value: Array.from({ length: 7 }, () => new T.Vector3()) }, d: { value: Array.from({ length: 7 }, () => new T.Vector3(0, 1, 0)) }, c: { value: Array.from({ length: 7 }, () => new T.Color(0, 0, 0)) }, n: { value: 7 } };
+  function beams(s) {
+    s.uniforms.uBp = BEAMS.p; s.uniforms.uBd = BEAMS.d; s.uniforms.uBc = BEAMS.c; s.uniforms.uBn = BEAMS.n;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uBp[7], uBd[7], uBc[7]; uniform int uBn;').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n{ vec3 sum = vec3(0.); for (int i = 0; i < 7; i++) { if (i >= uBn) break; vec3 L = uBp[i] + vViewPosition; float d = length(L); L /= d; float a = smoothstep(.975, .9965, -dot(L, uBd[i])); sum += uBc[i] * a * (.18 + .82 * max(dot(normal, L), 0.)); } totalEmissiveRadiance += material.diffuseColor * sum; }');
+  }
   // Each body sets c (light given off) and k (how mirror-like it is). t counts beats.
   const FLOOR = {
     // Big frosted tiles that switch colour on the beat
@@ -35,7 +41,7 @@
       float s1 = pow(max(dot(R, normalize(vec3(-.5, .75, .35))), 0.), 14.), s2 = pow(max(dot(R, normalize(vec3(.75, .5, -.45))), 0.), 9.), fr = pow(1. - max(dot(n, V), 0.), 3.);
       c = A * (.05 + .16 * h * h) + mix(A, vec3(1.), .35) * s1 * 1.5 + B * s2 * .55 + A * fr * .5; k = .42;`,
   };
-  const VS = 'uniform mat4 uTex; uniform float S, Z; varying vec2 p; varying vec4 vRef; varying vec3 vV; void main(){ p = uv * vec2(S, Z); vec4 w = modelMatrix * vec4(position, 1.); vRef = uTex * w; vec3 v = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); vV = v * mat3(modelMatrix); gl_Position = projectionMatrix * viewMatrix * w; }';
+  const VS = 'uniform mat4 uTex; uniform float S, Z; varying vec2 p; varying vec4 vRef; varying vec3 vV; void main(){ p = uv * vec2(S, Z); vec4 w = modelMatrix * vec4(position, 1.); vRef = uTex * w; vec3 v = normalize(cameraPosition - w.xyz); vV = v * mat3(modelMatrix); gl_Position = projectionMatrix * viewMatrix * w; }';
   const own = m => { m.userData.own = true; return m; };
   function floor(id, size, A, B, ref, deep = size) {
     const S = size - .12, Z = deep - .12, un = { t: { value: 3.2 }, on: { value: ref ? 1 : 1.7 }, S: { value: S }, Z: { value: Z }, A: { value: lin(A) }, B: { value: lin(B) }, ...(ref || { tRef: { value: null }, uTex: { value: new T.Matrix4() }, uRef: { value: 0 } }) };
@@ -72,5 +78,5 @@
     out.move = []; if (root.Decor && Decor.LIVE[id]) Decor.LIVE[id](g, u, out, ref);
     return out;
   }
-  root.Surfaces = { FLOOR, SHOWS, dress, lin, canvas, radial, mirror, floor, screen, own, NOISE };
+  root.Surfaces = { beams, BEAMS, FLOOR, SHOWS, dress, lin, canvas, radial, mirror, floor, screen, own, NOISE };
 })(this);

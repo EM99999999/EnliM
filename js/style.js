@@ -81,7 +81,7 @@
   const srgb = c => new T.Color(c), PAINT = `vec3 mk = texture2D(map, vUv).rgb; { vec3 q = mix(mix(uBase, uAcc, mk.g), uInk, mk.b * uInky); q = mk.r < .5 ? q * mk.r * 2. : mix(q, vec3(1.), (mk.r - .5) * 1.7); diffuseColor.rgb *= pow(max(q, 0.), vec3(2.2)); }`;
   function surface(F, base, A, B, tag, more, before, code, declare, ref) {
     const bump = F.bump || (tag[0] === 'w' ? .03 : 0), m = new T.MeshStandardMaterial({ roughness: F.rough, metalness: F.metal || (tag[0] === 'w' ? .05 : 0) }), un = { uBase: { value: srgb(base) }, uAcc: { value: srgb(F.acc ? F.acc(base, A, B) : base) }, uInk: { value: srgb(F.ink ? F.ink(base, A, B) : base) }, uInky: { value: F.ink ? 1 : 0 }, ...more };
-    m.onBeforeCompile = s => { mirror(s, ref, code, before.replace('//FX', F.fx || ''), un, 'uniform vec3 uBase, uAcc, uInk, cA, cB; uniform float uInky, tm;' + declare); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', PAINT); }; m.customProgramCacheKey = () => tag; return { m, bump };
+    m.onBeforeCompile = s => { mirror(s, ref, code, before.replace('//FX', F.fx || ''), un, 'uniform vec3 uBase, uAcc, uInk, cA, cB; uniform float uInky, tm;' + declare); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', PAINT); Surfaces.beams(s); }; m.customProgramCacheKey = () => tag; return { m, bump };
   }
   const repeat = (t, x, y) => { t.repeat.set(x, y); return t; };
   // The mask is shared, so each use gets a light copy with its own repeat

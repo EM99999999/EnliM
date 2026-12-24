@@ -162,35 +162,14 @@
     const bones = Array.from({ length: 11 }, () => new T.Bone()), at = [[0, .76, 0], [0, .92, 0], [0, 1.2, 0], [-sh, 1.11, 0], [-sh, .93, 0], [sh, 1.11, 0], [sh, .93, 0], [-.062 * w, .74, 0], [-.062 * w, .39, 0], [.062 * w, .74, 0], [.062 * w, .39, 0]], up = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9];
     bones.forEach((k, i) => { const p = up[i] < 0 ? [0, 0, 0] : at[up[i]]; k.position.set(at[i][0] - p[0], at[i][1] - p[1], at[i][2] - p[2]); if (up[i] >= 0) bones[up[i]].add(k); });
     const mesh = new T.SkinnedMesh(b.geometry(true), SKIN), g = new T.Group(); mesh.add(bones[0]); mesh.updateMatrixWorld(true); mesh.bind(new T.Skeleton(bones)); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; g.add(mesh);
-    g.userData = { bones, mesh, h0: bones[0].position.clone() }; return g;
+    g.userData = { bones, mesh, fem: !!FEM[look.fit], h0: bones[0].position.clone() }; return g;
   }
   // Fair hair gets darker brows
   function dimmer(c) { const l = new T.Color(c).getHSL({ h: 0, s: 0, l: 0 }).l; return l > .5 ? .5 : l > .2 ? .7 : 1; }
 
   const GLASS = new Builder().cyl(.026, .018, .06, 0, 0, 0, '#ff9a3c', 'soft', { seg: 8 }).geometry();
+  // Small things in the right hand, and the broom
+  const TOOLS = { glass: GLASS, mic: new Builder().cyl(.011, .009, .12, 0, -.06, 0, '#16151a', 'satin', { seg: 7 }).ball(.021, .024, .021, 0, .075, 0, '#8d929c', 'steel', { seg: 8, rows: 6 }).geometry(), phone: new Builder().box(.045, .09, .008, 0, -.02, 0, '#0c0c10', 'gloss').box(.039, .08, .004, 0, -.015, -.006, '#bfe0ff', 'soft').geometry(), shaker: new Builder().cyl(.026, .032, .09, 0, -.07, 0, '#cfd3dc', 'steel', { seg: 10 }).cyl(.016, .027, .05, 0, .02, 0, '#e6e9f0', 'steel', { seg: 10 }).geometry(), broom: new Builder().cyl(.011, .011, 1.15, 0, .1, 0, '#8a6a44', 'wood', { seg: 6 }).box(.26, .1, .06, 0, 0, 0, '#2c2a30', 'matte').box(.24, .03, .05, 0, .09, 0, '#b8231a', 'satin').geometry() };
   const HAMMER = new Builder().cyl(.0115, .0135, .24, 0, 0, 0, '#8a5a2c', 'wood', { seg: 8 }).box(.04, .042, .125, 0, .225, .012, '#c9ccd4', 'steel').geometry();
-  function pose(g, mode, ph, id, holding) {
-    const { bones: B, h0 } = g.userData, s = Math.sin(ph), c = Math.cos(ph), s2 = Math.sin(ph * 2), R = (i, x = 0, y = 0, z = 0) => B[i].rotation.set(x, y, z);
-    let dx = 0, dy = 0, knee = 0, hz = 0, hy = 0, cz = 0, cy = 0, cx = 0, nx = 0, ny = 0, aL = [.02, 0, -.05], aR = [.02, 0, .05], fL = -.18, fR = -.18, tL = 0, tR = 0, kL = 0, kR = 0;
-    if (mode === 'walk') { tL = -s * .48; tR = s * .48; kL = Math.max(0, c) * .75 + .06; kR = Math.max(0, -c) * .75 + .06; aL[0] = s * .4; aR[0] = -s * .4; fL = fR = -.35; dy = -Math.abs(s) * .025; cy = s * .1; hy = -s * .08; }
-    else if (mode === 'sit') { B[0].position.set(0, .5, -.12); R(0, -.12); R(1, .02); R(2, .06, Math.sin(ph * .25) * .3); R(TL, -1.4, 0, -.06); R(TR, -1.4, 0, .06); R(SL, 1.42); R(SR, 1.42); R(AL, -.5, 0, -.12); R(AR, -.45, 0, .12); R(FL, -.75); R(FR, holding ? -1.5 : -.75); return; }
-    else if (mode === 'dance' || mode === 'dj') {
-      knee = .16 + s2 * .13; nx = .08 + s2 * .09;
-      switch (mode === 'dj' ? 9 : id % 5) {
-        case 0: dx = s * .035; hz = s * .1; cz = -s * .13; aL = [-.55 + c * .2, 0, -.25]; aR = [-.55 - c * .2, 0, .25]; fL = -1.5 - s * .25; fR = -1.5 + s * .25; break;
-        case 1: dx = s * .025; hz = s * .07; cz = -s * .08; aR = [-2.65 + s2 * .12, 0, .15]; fR = -.35 - s2 * .15; aL = [-.35, 0, -.18]; fL = -1.2; ny = s * .2; break;
-        case 2: dx = s * .075; hy = s * .22; cy = -s * .3; tL = s * .12; tR = -s * .12; aL = [-.3 + s * .4, 0, -.2]; aR = [-.3 - s * .4, 0, .2]; fL = fR = -1.05; break;
-        case 3: dx = s * .045; hz = s * .13; cz = -s * .16; aL = [-2.35, 0, -.35 + s * .1]; aR = [-2.35, 0, .35 + s * .1]; fL = fR = -1.25; ny = c * .25; break;
-        case 4: cy = s * .32; hy = -s * .12; cx = .1; aL = [-.7, 0, -.35]; aR = [-.7, 0, .35]; fL = fR = -1.35 + s2 * .15; break;
-        default: cx = .16; nx = .16 + s2 * .12; aL = [-.85, 0, -.08]; aR = [-.8 + s * .05, 0, .08]; fL = -.75 + s * .1; fR = -.75 - s * .1; if (Math.sin(ph / 16) > .5) { aR = [-2.7 + s2 * .1, 0, .1]; fR = -.25; } knee *= .6;
-      }
-    } else if (mode === 'work') { aL = [-.8 + s * .12, 0, -.05]; aR = [-.8 - s * .12, 0, .05]; fL = -1.2; fR = -1.2 + Math.sin(ph * 3) * .25; nx = .22; }
-    else if (mode === 'hammer') { const k = Math.pow(.5 + .5 * Math.cos(ph), 2); knee = .2; cx = .2; nx = .3; aR = [-.75 - k * 1.15, 0, .1]; fR = -.75 - k * .6; aL = [-.7, 0, -.12]; fL = -.9; dy = 0; }
-    else { const q = Math.sin(ph * .22 + id); dx = q * .015; hz = q * .035; cz = -q * .035; ny = Math.sin(ph * .13 + id * 2) * .5; }
-    if (holding && mode !== 'work') { aR = [-.35, 0, .12]; fR = -1.55 - (Math.sin(ph * .3 + id) > .85 ? .7 : 0); }
-    B[0].position.set(h0.x + dx, h0.y + dy - .7 * (1 - Math.cos(knee)), h0.z);
-    R(0, 0, hy, hz); R(1, cx, cy, cz); R(2, nx - cx, ny, -cz * .5); R(AL, ...aL); R(AR, ...aR); R(FL, fL); R(FR, fR);
-    R(TL, tL - knee, 0, -hz * .9 - dx * .9); R(TR, tR - knee, 0, -hz * .9 - dx * .9); R(SL, kL + knee * 2); R(SR, kR + knee * 2);
-  }
-  Object.assign(Models, { person, pose, GLASS, HAMMER, FR, FEM, tube });
+  Object.assign(Models, { person, GLASS, TOOLS, HAMMER, FR, FEM, tube });
 })(this);
