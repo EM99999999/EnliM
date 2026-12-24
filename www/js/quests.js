@@ -9,27 +9,28 @@ import { sfx, setMusic } from './audio.js';
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => 1 - (1 - k) ** 3;
 const turn = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 const CUT = .08, WARM = ['#ff7a1e', '#ffe0a0']; // how much of the boss's health each finished goal takes away
-const MATES = [{ name: 'Genzo', does: 'Genzo fights at your side', hit: .62, every: 1.25, kb: 7 }, { name: 'Mei', does: 'Mei fights at your side', hit: .4, every: .72, kb: 2 }, { name: 'Jun', does: 'Jun fights at your side and tends your wounds', hit: .42, every: 1.05, kb: 3, heals: 1 }];
-// who comes when a fire is lit, and who guards a prisoner: the first, the second, the third
-const AMBUSH = [['kit', 'kit', 'kit', 'kit', 'redkit'], ['redkit', 'redkit', 'redkit', 'kit', 'kit'], ['foxblade', 'foxblade', 'redkit', 'redkit']], GUARDS = [['foxblade', 'foxblade', 'redkit', 'redkit'], ['foxblade', 'foxblade', 'foxblade', 'redkit', 'greykit'], ['foxblade', 'foxblade', 'foxblade', 'bluekit', 'greykit']]; // the first of the last group is their captain
+// the three of your clan on each map: a strong one, a quick one and a healer. Their names are in data.js
+const MATES = [{ does: 'fights at your side', hit: .62, every: 1.25, kb: 7 }, { does: 'fights at your side', hit: .4, every: .72, kb: 2 }, { does: 'fights at your side and tends your wounds', hit: .42, every: 1.05, kb: 3, heals: 1 }];
+// who comes when a fire is lit, and who guards a prisoner: the first, the second, the third. Numbers stand for the crew of the map, from light to heavy
+const AMBUSH = [[0, 0, 0, 0, 1], [1, 1, 1, 0, 0], [2, 2, 1, 1]], GUARDS = [[2, 2, 1, 1], [2, 2, 2, 1, 3], [2, 2, 2, 4, 3]]; // the first of the last group is their captain
 export const GOALS = {
-  fires: { name: 'Light the shrine fires', done: 'The shrine burns again', of: 4 },
+  fires: { of: 4 },
   men: { name: 'Free your clan', done: 'Your clan stands with you', of: 3, from: [45, 130, 185] },
-  duel: { name: 'Duel the Red Mask', done: 'The Red Mask is beaten', of: 1, from: 105 },
+  duel: { of: 1, from: 105 },
 };
 
 export class Quests {
   constructor(g, S, hunt) {
-    const W = this.W = g.fx.world; this.g = g; this.S = S; this.id = g.stage.id; this.P = W.lay.spots; const C = (k, n) => { const c = new Crowd(S, null, n, { body: { name: YARD[k][0], ...YARD[k][1] } }); c.begin(); c.end(); return c; };
-    this.C = { crate: C('crate', 40), barrel: C('barrel', 40), plank: C('plank', 120) }; this.kinds = { clan: new Kind(S, 'clan'), tied: new Kind(S, 'tied') }; for (const k in this.kinds) { this.kinds[k].begin(); this.kinds[k].end(); } this.start(hunt);
+    const W = this.W = g.fx.world; this.g = g; this.S = S; this.id = g.stage.id; const Q = this.Q = g.stage.quests, foe = Q.duel.replace(/^The/, 'the'); this.text = { fires: Q.fires, men: [GOALS.men.name, GOALS.men.done], duel: [`Duel ${foe}`, `${Q.duel} is beaten`] }; this.P = W.lay.spots; const C = (k, n) => { const c = new Crowd(S, null, n, { body: { name: YARD[k][0], ...YARD[k][1] } }); c.begin(); c.end(); return c; };
+    this.C = { crate: C('crate', 60), barrel: C('barrel', 70), plank: C('plank', 120) }; this.kinds = { clan: new Kind(S, 'clan'), tied: new Kind(S, 'tied') }; for (const k in this.kinds) { this.kinds[k].begin(); this.kinds[k].end(); } this.start(hunt);
   }
   dispose() { for (const o of [...Object.values(this.C), ...Object.values(this.kinds)]) o.dispose(); }
   // as it is when a run begins. On a hunt there is only the boss: things to break and fire to throw, but no goals
   start(hunt) {
     const P = this.P, W = this.W, list = W.fires.list; Object.assign(this, { t: 0, done: new Set(), n: { fires: 0, men: 0, duel: 0 }, bits: [], waves: [], goal: null, rival: null, man: null, did: { light: 0, free: 0, smash: 0, spill: 0, duel: 0 }, beat: 0 });
     this.things = ['crate', 'barrel'].flatMap(k => (P[k] || []).map(o => { o.solid[2] = .47 * o[2]; return { k, x: o[0], z: o[1], s: o[2] * 1.06, f: o[3], o, whole: 1, see: 0, lean: 0 }; }));
-    this.bowls = (W.lay.items.bowl || []).map(([x, z, s]) => { const f = list.find(f => Math.abs(f[0] - x) < .02 && Math.abs(f[2] - z) < .02); if (f) f[3] = f.full ??= f[3]; return { x, z, s, f, out: 0 }; });
-    this.fires = (!hunt && P.fire || []).map(([x, z, s]) => ({ x, z, s, k: 0, lit: 0 })); this.men = (!hunt && P.captive || []).map(([x, z, , f], i) => ({ ...MATES[i % MATES.length], i, x, z, f, state: 'tied', t: 0, guards: null })); this.mates = [];
+    this.bowls = ['bowl', 'stand', 'pillar', 'hexfire'].flatMap(k => W.lay.items[k] || []).map(([x, z, s]) => { const f = list.find(f => Math.abs(f[0] - x) < .02 && Math.abs(f[2] - z) < .02); if (f) f[3] = f.full ??= f[3]; return { x, z, s, f, out: 0 }; });
+    this.fires = (!hunt && P.fire || []).map(([x, z, s]) => ({ x, z, s, k: 0, lit: 0 })); this.men = (!hunt && P.captive || []).map(([x, z, , f], i) => ({ ...MATES[i % MATES.length], name: this.Q.men[i % 3], i, x, z, f, state: 'tied', t: 0, guards: null })); this.mates = [];
     const d = P.duel?.[0]; this.place = d && !hunt ? { x: d[0], z: d[1], R: d[2], f: d[3], state: '' } : null;
   }
 
@@ -45,7 +46,7 @@ export class Quests {
     for (const k of ['fires', 'men']) { if (this.done.has(k) || (k === 'men' && g.time < GOALS.men.from[this.n.men])) continue; const s = this.spotOf(k); if (!s) continue; const q = Math.hypot(s.x - p.x, s.z - p.z) - (k === this.goal ? 6 : 0); if (q < v) { v = q; best = k; } } return best;
   }
   finish(k, x, z) {
-    if (this.done.has(k)) return; const g = this.g; this.done.add(k); this.beat = 1.6; g.heal(g.p.max * .25); g.item('chest', x, z); for (let i = 0; i < 6; i++) g.item('coin', x + rnd(-1.4, 1.4), z + rnd(-1.4, 1.4), 4); sfx('evolve'); g.ui.say(GOALS[k].done, 2); g.shake = Math.max(g.shake, .3);
+    if (this.done.has(k)) return; const g = this.g; this.done.add(k); this.beat = 1.6; g.heal(g.p.max * .25); g.item('chest', x, z); for (let i = 0; i < 6; i++) g.item('coin', x + rnd(-1.4, 1.4), z + rnd(-1.4, 1.4), 4); sfx('evolve'); g.ui.say(this.text[k][1], 2); g.shake = Math.max(g.shake, .3);
   }
   // she arrives weaker, the more you have done
   weaken(b) { const n = this.done.size; b.hp = b.max * (1 - CUT * n); this.rival = null; if (this.place) this.place.state = 'over'; if (n) this.word = `Weakened by ${Math.round(CUT * n * 100)}%`; }
@@ -85,13 +86,13 @@ export class Quests {
   light(f) {
     const g = this.g, n = ++this.n.fires, c = this.fires.reduce((a, q) => [a[0] + q.x / this.fires.length, a[1] + q.z / this.fires.length], [0, 0]); f.lit = 1e-3; this.did.light++; this.beat = .8; sfx('flare'); g.fx.light(f.x, 1.6, f.z, WARM[0], 34); g.fx.burst(f.x, 1.1, f.z, 26, WARM[0], 8, .1, 1); g.fx.arc(f.x, f.z, 0, { arc: TAU, r0: .8, r1: 4.6, col: WARM[0], d: .5, y: .3 }); g.heal(g.p.max * .06); g.shake = Math.max(g.shake, .25);
     for (const e of g.foes) { const q = Math.hypot(e.x - f.x, e.z - f.z); if (e.dead || q > 4.8) continue; const a = Math.atan2(e.x - f.x, e.z - f.z); e.kx += Math.sin(a) * 12; e.kz += Math.cos(a) * 12; g.hurtFoe(e, g.dmgBase() * 1.6, { src: 'skill', a, col: '#ffc08a' }); }
-    if (n >= this.fires.length) return this.finish('fires', ...c); AMBUSH[n - 1]?.forEach((k, i, L) => { const w = i / L.length * TAU + rnd(0, .6); g.spawn(k, c[0] + Math.sin(w) * 8.5, c[1] + Math.cos(w) * 8.5); }); g.ui.say(n === 1 ? 'The foxes smell the smoke' : `${n} of ${this.fires.length} fires burn`, n === 1 ? 1 : 2);
+    if (n >= this.fires.length) return this.finish('fires', ...c); AMBUSH[n - 1]?.forEach((q, i, L) => { const k = this.Q.crew[q], w = i / L.length * TAU + rnd(0, .6); g.spawn(k, c[0] + Math.sin(w) * 8.5, c[1] + Math.cos(w) * 8.5); }); g.ui.say(n === 1 ? this.Q.fires[2] : `${n} of ${this.fires.length} fires burn`, n === 1 ? 1 : 2);
   }
   menStep(dt) {
     const g = this.g, p = g.p; for (const m of this.men) {
       if (m.state === 'tied') {
-        const q = Math.hypot(m.x - p.x, m.z - p.z); if (!m.guards) { if (q < 19 && !g.duel) m.guards = GUARDS[Math.min(GUARDS.length - 1, this.n.men)].map((k, i, L) => { const w = m.f + (i - (L.length - 1) / 2) * 1.25, e = g.spawn(k, m.x + Math.sin(w) * 2.5, m.z + Math.cos(w) * 2.5, L.length > 4 && this.n.men > 1 && !i); if (e) { e.post0 = m; e.f = w; } return e; }).filter(Boolean); continue; }
-        if (m.guards.some(e => !e.dead && e.hp > 0)) continue; m.open = 1; if (q < 1.9 && !g.duel) { m.k = (m.k || 0) + dt / .55; if (m.k >= 1) { m.state = 'freed'; m.t = 0; this.did.free++; this.n.men++; this.beat = .8; sfx('rope'); for (let i = 0; i < 10; i++) g.fx.puff(m.x, 1.1, m.z, rnd(-3, 3), rnd(1, 4), rnd(-3, 3), '#b39a68', .07, .5, 12); g.word(m.name, '#ffe2a8', { x: m.x, z: m.z, size: 1.1 }); g.ui.say(m.does, 2); if (this.n.men >= this.men.length) this.finish('men', m.x + 1.6, m.z + 1.2); } } else m.k = 0;
+        const q = Math.hypot(m.x - p.x, m.z - p.z); if (!m.guards) { if (q < 19 && !g.duel) m.guards = GUARDS[Math.min(GUARDS.length - 1, this.n.men)].map((q, i, L) => { const k = this.Q.crew[q], w = m.f + (i - (L.length - 1) / 2) * 1.25, e = g.spawn(k, m.x + Math.sin(w) * 2.5, m.z + Math.cos(w) * 2.5, L.length > 4 && this.n.men > 1 && !i); if (e) { e.post0 = m; e.f = w; } return e; }).filter(Boolean); continue; }
+        if (m.guards.some(e => !e.dead && e.hp > 0)) continue; m.open = 1; if (q < 1.9 && !g.duel) { m.k = (m.k || 0) + dt / .55; if (m.k >= 1) { m.state = 'freed'; m.t = 0; this.did.free++; this.n.men++; this.beat = .8; sfx('rope'); for (let i = 0; i < 10; i++) g.fx.puff(m.x, 1.1, m.z, rnd(-3, 3), rnd(1, 4), rnd(-3, 3), '#b39a68', .07, .5, 12); g.word(m.name, '#ffe2a8', { x: m.x, z: m.z, size: 1.1 }); g.ui.say(`${m.name} ${m.does}`, 2); if (this.n.men >= this.men.length) this.finish('men', m.x + 1.6, m.z + 1.2); } } else m.k = 0;
       } else if (m.state === 'freed') { m.t += dt; m.f += turn(m.f, Math.atan2(p.x - m.x, p.z - m.z)) * Math.min(1, dt * 4); if (m.t > 1.9) { m.state = 'free'; m.e = { k: 'clan', ph: Math.random() * 9, ph0: Math.random() * 9, size: 1.08, born: 9, fl: 0, stun: 0, tell: 0, step1: 0, pace: 0, y: 0, lunge: 0 }; m.cd = .5; this.mates.push(m); } }
     }
   }
@@ -117,11 +118,11 @@ export class Quests {
   /* ---------- the duel ---------- */
   duelStep(dt) {
     const g = this.g, p = g.p, P = this.place; if (!P || P.state === 'over') return; const q = Math.hypot(P.x - p.x, P.z - p.z);
-    if (P.state === '' && g.time > GOALS.duel.from && !g.ring) { P.state = 'wait'; P.t = 0; P.f = Math.atan2(p.x - P.x, p.z - P.z); g.ui.say('The Red Mask calls you out', 1); sfx('gong'); this.beat = 1.6; }
+    if (P.state === '' && g.time > GOALS.duel.from && !g.ring) { P.state = 'wait'; P.t = 0; P.f = Math.atan2(p.x - P.x, p.z - P.z); g.ui.say(`${this.Q.duel} calls you out`, 1); sfx('gong'); this.beat = 1.6; }
     if (P.state === 'wait') { P.t += dt; P.f += turn(P.f, Math.atan2(p.x - P.x, p.z - P.z)) * Math.min(1, dt * 2); if (q < 4.7 && !g.aiming && g.time < D.RUN_SECONDS - 6) this.challenge(); }
   }
   challenge() {
-    const g = this.g, p = g.p, P = this.place, e = g.spawn('rival', P.x, P.z); if (!e) return; P.state = 'fight'; e.hp = e.max *= 1.55 / g.df.hp ** .35; if (p.hp < p.max * .55) g.heal(p.max * .55 - p.hp); Object.assign(e, { f: P.f, born: 9, greet: 1.75, d: { name: 'The Red Mask' }, rest: 0, dashT: 4, cd: .4 }); this.rival = g.duel = e; g.ring = { x: P.x, z: P.z, R: P.R };
+    const g = this.g, p = g.p, P = this.place, e = g.spawn('rival', P.x, P.z); if (!e) return; P.state = 'fight'; e.hp = e.max *= 1.55 / g.df.hp ** .35; if (p.hp < p.max * .55) g.heal(p.max * .55 - p.hp); Object.assign(e, { f: P.f, born: 9, greet: 1.75, d: { name: this.Q.duel }, rest: 0, dashT: 4, cd: .4 }); this.rival = g.duel = e; g.ring = { x: P.x, z: P.z, R: P.R };
     for (const z of g.zones) z.off = 1; g.sp.clear(); for (const o of g.foes) if (o !== e) { o.tell = 0; o.leap = null; o.y = 0; o.blow = 0; o.aim = undefined; } setMusic('boss'); sfx('gong'); g.ui.duel?.(e.d.name, 'A duel, one against one'); p.inv = Math.max(p.inv, 1.6);
   }
   // the others step back and look on from outside the ring
@@ -166,10 +167,10 @@ export class Quests {
     if (main && d > 7) g.ink(c, `${Math.round(d)} m`, 0, r + 12, 12, '#f6eedd', 'Zen, sans-serif', 700); c.restore();
   }
   // the line under the clock: [what to do, how far you are, how many there are]
-  get line() { const k = this.goal; return k ? [k === 'men' && this.man ? `Free ${this.man.name}` : GOALS[k].name, this.n[k], GOALS[k].of] : null; }
+  get line() { const k = this.goal; return k ? [k === 'men' && this.man ? `Free ${this.man.name}` : this.text[k][0], this.n[k], GOALS[k].of] : null; }
   tip(touch, knows) {
     const g = this.g, p = g.p, D0 = this.did, L = (a, b) => (knows[a] || 0) + D0[a] < b; if (g.boss) return ''; if (g.duel) return g.duel.greet > 0 ? '' : g.duel.iai ? 'Dodge off the red line' : L('duel', 2) && g.duel.rest > 0 ? ['Out of breath. Strike now', 'slash'] : '';
-    const f = this.spotOf('fires'); if (f && L('light', 2) && Math.hypot(f.x - p.x, f.z - p.z) < 5) return 'Stay beside the bowl to light it'; const m = this.spotOf('men'); if (m && L('free', 1) && Math.hypot(m.x - p.x, m.z - p.z) < 9) return m.open ? 'Go close to untie your friend' : 'Cut down the guards to free your friend';
+    const f = this.spotOf('fires'); if (f && L('light', 2) && Math.hypot(f.x - p.x, f.z - p.z) < 5) return 'Stay beside it until it burns'; const m = this.spotOf('men'); if (m && L('free', 1) && Math.hypot(m.x - p.x, m.z - p.z) < 9) return m.open ? 'Go close to untie your friend' : 'Cut down the guards to free your friend';
     if (L('spill', 1) && g.foes.length > 5 && this.bowls.some(b => b.f && !(b.out > 0) && Math.hypot(b.x - p.x, b.z - p.z) < 3.2)) return 'Strike a fire bowl to throw its fire at them'; return '';
   }
 }

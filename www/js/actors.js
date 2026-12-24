@@ -142,15 +142,19 @@ const patch = (m, skin, fx, depth, tex) => {
     if (!depth && !tex) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;');
     if (tex && !depth) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef LEAFY\nnormal = normalize(vNormal);\n#endif').replace('#include <map_fragment>', TONE);
     if (!depth) s.fragmentShader = s.fragmentShader
-      .replace('#include <emissivemap_fragment>', `${tex ? 'totalEmissiveRadiance += glowOf;' : 'totalEmissiveRadiance += diffuseColor.rgb*vSurf.z;'} if (dis < .09 && vFx.w > 0.) totalEmissiveRadiance += vec3(3.,.55,.12);
+      .replace('#include <emissivemap_fragment>', `if (uPop <= 0.) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11))), diffuseColor.rgb, uWear);\n${tex ? 'totalEmissiveRadiance += glowOf;' : 'totalEmissiveRadiance += diffuseColor.rgb*vSurf.z;'} if (uShine < 1. && uPop <= 0.) { float eg = dot(totalEmissiveRadiance, vec3(.3,.59,.11)); totalEmissiveRadiance = mix(vec3(eg), totalEmissiveRadiance, .4+.6*uShine)*uShine; } if (dis < .09 && vFx.w > 0.) totalEmissiveRadiance += vec3(3.,.55,.12);
         totalEmissiveRadiance += lip*uLip; totalEmissiveRadiance += vFx.y >= 0. ? vec3(1.,.42,.28)*vFx.y*.9 : vec3(.12,.4,.7)*-vFx.y;`)
       .replace('#include <opaque_fragment>', `float rim = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 3.), softRim = 1., leafRim = 1.;\n#ifdef LEAFY\nleafRim = .12;\n#endif\n#ifdef KEEP\nsoftRim = mix(.3, 1., smoothstep(0., .1, dot(diffuseColor.rgb, vec3(.33))));\n#endif\noutgoingLight += rim*uRim*(.35+.65*saturate(normal.y*.6+.5))${tex ? '*(gl_FrontFacing ? .55 : 0.)*softRim*leafRim' : ''}; outgoingLight += max(vFx.y,0.)*rim*vec3(1.4,.5,.3); if (uPop > 0.) { float pr = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 2.4)${tex ? '*(gl_FrontFacing ? 1. : .2)' : ''}; vec3 pc = max(vec3(0.), mix(vec3(dot(diffuseColor.rgb, vec3(.33))), diffuseColor.rgb, 1.5)); float pk = 1.-smoothstep(.05, .34, max(pc.r, max(pc.g, pc.b))); outgoingLight += uPop*(pc*1.35*pk + pr*(pc*3.*pk + vec3(.12,.085,.055)*(.3+pk))); }\n#include <opaque_fragment>`)
-      .replace('void main() {', 'uniform vec3 uRim; uniform vec4 uGlow; uniform vec4 uTone; uniform vec3 uDye[3]; uniform float uLit; uniform vec3 uEdge; uniform float uPop; uniform vec3 uLip;\nvoid main() {'); s.uniforms.uRim = uRim; s.uniforms.uLip = uLip;
+      .replace('void main() {', 'uniform vec3 uRim; uniform vec4 uGlow; uniform vec4 uTone; uniform vec3 uDye[3]; uniform float uLit; uniform vec3 uEdge; uniform float uPop; uniform vec3 uLip; uniform float uShine, uWear;\nvoid main() {'); s.uniforms.uRim = uRim; s.uniforms.uLip = uLip; s.uniforms.uShine = uShine; s.uniforms.uWear = uWear;
   };
-  m.customProgramCacheKey = () => 'ink19' + !!skin + !!depth + !!tex + !!m.alphaTest; return m;
+  m.customProgramCacheKey = () => 'ink21' + !!skin + !!depth + !!tex + !!m.alphaTest; return m;
 };
 export const uRim = { value: new T.Color('#6a7890') };
 // the edge of something that was cut in two
+// how strongly things shine by themselves: quiet on maps that look like film. The samurai keeps the light of the blade
+export const uShine = { value: 1 };
+// how colourful everything but the samurai is
+export const uWear = { value: 1 };
 export const uLip = { value: new T.Vector3(5, .7, .2) };
 export const solid = (skin, fx) => patch(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, shadowSide: T.DoubleSide }), skin, fx);
 export const shadowMat = (skin, tex, u) => { const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); if (u?.leafy) { m.map = u.leafy; m.alphaTest = .42; } if (u) { m.userData.limb = u.limb; m.userData.gait = u.gait; } return patch(m, skin, null, true, tex); };

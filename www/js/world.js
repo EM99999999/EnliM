@@ -1,6 +1,6 @@
 // Builds a map from its plan: ground, plants, scenery, flames, sky and weather. Only what the camera can reach is drawn.
 import * as T from 'three';
-import { Crowd, uRim, uLip, withDetail, PAINT, G } from './actors.js';
+import { Crowd, uRim, uLip, uShine, uWear, withDetail, PAINT, G } from './actors.js';
 import { EXTRA } from './creatures.js';
 import { YARD, CAMP } from './yard.js';
 import { ARENA } from './data.js';
@@ -67,7 +67,7 @@ const FAR = { temple: ['temple', { tone: [0, 1, .85, 1] }], castle: ['castle', {
 export class World {
   constructor(S, st, r, gt) {
     const L = st.look, w = this; Object.assign(this, { S, id: st.id, L, crowds: [], sway: 0, gt, uni: { uT: { value: 0 }, uO: { value: new T.Vector3() }, uP: { value: new T.Vector3(0, 0, 0) }, uG: { value: new T.Vector4(0, 0, 34, 40) }, uB: { value: new T.Vector4(0, 0, 15, 0) }, uBc: { value: new T.Color(L.fire?.[0] || L.crack).multiplyScalar(L.pools ?? 1) } }, bits: [] });
-    S.background = new T.Color(L.fog); S.fog = new T.FogExp2(L.fog, L.thick); uRim.value.set(L.rim); uLip.value.set(...(L.lip || [5, .7, .2]));
+    S.background = new T.Color(L.fog); S.fog = new T.FogExp2(L.fog, L.thick); uRim.value.set(L.rim); uShine.value = L.shine ?? 1; uWear.value = L.wear ?? 1; uLip.value.set(...(L.lip || [5, .7, .2]));
     // what metal and lacquer reflect
     { const e = new T.Scene(); e.background = new T.Color(L.amb); const add = (g, c, k, p) => { const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(...p); e.add(m); }; add(new T.SphereGeometry(3), L.light, 9, [-7, 7, 5]); add(new T.BoxGeometry(12, .5, 5), L.sky, 2.6, [2, 9, -4]); add(new T.BoxGeometry(24, 1, 24), L.g1, .5, [0, -5, 0]); add(new T.BoxGeometry(1, 4, 10), L.rim, 2.5, [10, 3, 0]); const P = new T.PMREMGenerator(r); w.env = P.fromScene(e, .04); P.dispose(); S.environment = w.env.texture; S.environmentIntensity = L.env ?? .7; e.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); }
     // the plan, the picture made from it and the ground that reads it

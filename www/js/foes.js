@@ -42,9 +42,18 @@ export const LOOKS = {
 // people of your own clan: white robes and red hats, with a sword and while their hands are tied
 const clan = armed => [{ name: 'suit', map: PICS['suit2-c'], orm: PICS['suit2-m'], keep: true, tone: [0, .1, 4.4, 1], tint: '#f4eadd' }, { name: 'robe', tone: [0, .08, 7.6, 1], tint: '#f6eee2', cut: true }, { name: 'head' }, { name: 'kasa', tone: [0, .92, .95, 1], tint: '#e2301f' }, ...(armed ? [{ name: 'blades', geo: bladeOf(2), tone: [0, 1, 1.1, 1], edge: '#e9eef2', lit: 0 }] : [])];
 // the one who waits in the stone ring: black clothes, a red mask, and a white mane that falls down his back
-const mane = () => { const L = [], lock = (w, out, low, r, lift, col) => { const s = Math.sin(w), c = -Math.cos(w), p = (d, y) => [s * d, y, c * d * 1.05 - .005], j = Math.random() * .03; L.push([loft([[p(.03, 1.875 + lift * .5), r * .5, r * .5, 'head'], [p(.075, 1.9 + lift), r, r, 'head'], [p(out * .8 + j, 1.815 + lift * .6), r * 1.15, r, 'head'], [p(out + j, 1.68), r * 1.1, r * .8, 'head'], [p(out * 1.06 + j, 1.54), r, r * .7, 'head', 'chest', .45], [p(out + .02, (1.54 + low) / 2), r * .8, r * .6, 'head', 'chest', .8], [p(out + .035 + j, low), r * .12, r * .1, 'chest']], { seg: 6 }), col, [.5, 0, 0], 'head']); };
-  for (let i = 0; i < 17; i++) { const w = (i / 16 - .5) * 3.9, b = Math.cos(w * .62); lock(w, .155, 1.44 - .36 * b + Math.random() * .1, .034, .0, i % 3 ? '#efe9de' : '#d4cabb'); } for (let i = 0; i < 11; i++) { const w = (i / 10 - .5) * 3.3; lock(w, .19, 1.52 - .26 * Math.cos(w * .6) + Math.random() * .12, .028, .035, i % 2 ? '#fbf7ee' : '#e4dccf'); } return L; };
+const mane = (cols = ['#efe9de', '#d4cabb', '#fbf7ee', '#e4dccf']) => { const L = [], lock = (w, out, low, r, lift, col) => { const s = Math.sin(w), c = -Math.cos(w), p = (d, y) => [s * d, y, c * d * 1.05 - .005], j = Math.random() * .03; L.push([loft([[p(.03, 1.875 + lift * .5), r * .5, r * .5, 'head'], [p(.075, 1.9 + lift), r, r, 'head'], [p(out * .8 + j, 1.815 + lift * .6), r * 1.15, r, 'head'], [p(out + j, 1.68), r * 1.1, r * .8, 'head'], [p(out * 1.06 + j, 1.54), r, r * .7, 'head', 'chest', .45], [p(out + .02, (1.54 + low) / 2), r * .8, r * .6, 'head', 'chest', .8], [p(out + .035 + j, low), r * .12, r * .1, 'chest']], { seg: 6 }), col, [.5, 0, 0], 'head']); };
+  for (let i = 0; i < 17; i++) { const w = (i / 16 - .5) * 3.9, b = Math.cos(w * .62); lock(w, .155, 1.44 - .36 * b + Math.random() * .1, .034, .0, cols[i % 3 ? 0 : 1]); } for (let i = 0; i < 11; i++) { const w = (i / 10 - .5) * 3.3; lock(w, .19, 1.52 - .26 * Math.cos(w * .6) + Math.random() * .12, .028, .035, cols[i % 2 ? 2 : 3]); } return L; };
 Object.assign(LOOKS, { clan: { m: [{ cast: () => clan(true) }], duel: 1, move: 'duel', max: 4 }, tied: { m: [{ cast: () => clan(false) }], move: 'duel', max: 4 }, rival: { m: [{ cast: () => ronin([0, .5, 1.25, 1], '#b4a6ac', { tone: [0, .9, .8, 1], tint: '#ff2a1a' }, null, bladeOf(5, { size: 1.32 }), '#ffd08a'), hold: mane }], duel: 1, move: 'duel', max: 2 } });
+// the one who waits in the ring of every other map: cloth, mask, hair and blade of his own
+const master = (tone, tint, face, mask, hair, n, edge, hat) => ({ m: [{ cast: () => { const L = ronin(tone, tint, mask, hat || null, bladeOf(n, { size: 1.32 }), edge); if (face === 'oni') L.find(o => o.name === 'foxmask').name = 'onimask'; return L; }, ...(hair && { hold: () => mane(hair) }) }], duel: 1, move: 'duel', max: 2 });
+const WHITE = undefined, BLACK = ['#1c1a1e', '#121014', '#2a272c', '#18161a'], GREY = ['#8a8680', '#6c6862', '#a29d96', '#7a756e'];
+const RIVALS = {
+  temple: master([0, .08, 6.4, 1], '#e8e2d6', 'fox', { tone: [0, .1, 1.1, 1], tint: '#f2ece0' }, BLACK, 5, '#d8d4e6'), snow: master([0, .15, 5.4, 1], '#b9cfe4', 'oni', { tone: [3.5, .5, 1.5, 1], tint: '#dcecfa' }, WHITE, 7, '#cfe8ff'),
+  castle: master([0, .4, .9, 1], '#a07a68', 'oni', { tone: [0, .9, .7, 1], tint: '#ff5a3a' }, BLACK, 8, '#ffb27a'), sakura: master([0, .5, 3.4, 1], '#8f7fb8', 'fox', { tone: [0, .3, .9, 1], tint: '#c9b4ee' }, WHITE, 9, '#e6d4ff'),
+  marsh: master([0, .5, 3, 1], '#8c9a5c', 'fox', { tone: [0, .3, .8, 1], tint: '#cfc48c' }, null, 6, '#e4ecb0', { tone: [0, .6, .6, 1] }), peak: master([0, .3, 1.6, 1], '#7a8aa4', 'oni', { tone: [0, .1, .8, 1], tint: '#aab4c4' }, GREY, 7, '#cfe0ff'),
+  other: master([0, .1, 2.2, 1], '#a49c94', 'oni', { tone: [.52, .8, 1.3, 1], tint: '#ffc860' }, GREY, 4, '#ffc48a'),
+};
 /* ---------- spiders ---------- */
 const legs = (x, k = 9) => ({ gait: [x, 0, k, 2] }), HOT = '#ff2a14', EYE = [.4, 0, 5], BONE = [.42, 0, .06];
 // the queen's head: a dark horned mask with burning eyes, and the orb she carries
@@ -178,7 +187,7 @@ const layer = (S, d, max) => {
   if (Array.isArray(d)) return new Crowd(S, null, max, { body: { name: d[0], ...d[1] } }); if (d.tails) { tails(); return new Crowd(S, null, max * d.tails, { body: d.o }); } if (d.parts) return new Crowd(S, d.parts(), max, { shadow: d.shadow !== false }); if (d.cast) return new Cast(S, d.hold?.() || null, max, typeof d.cast === 'function' ? d.cast() : d.cast); return null;
 };
 export class Kind {
-  constructor(S, k) { const L = this.L = LOOKS[k]; this.max = L.max || 170; this.c = withDetail(.5, () => L.m.map(d => layer(S, d, this.max))); this.human = L.m.some(d => d.cast && !d.mask); }
+  constructor(S, k, id) { const L = this.L = k === 'rival' && RIVALS[id] || LOOKS[k]; this.max = L.max || 170; this.c = withDetail(.5, () => L.m.map(d => layer(S, d, this.max))); this.human = L.m.some(d => d.cast && !d.mask); }
   begin() { for (const c of this.c) c?.begin(); } end() { for (const c of this.c) c?.end(); } dispose() { for (const c of this.c) c?.dispose(); }
   put(g, x, y, z, ry, s, ph, fl, cut, gone, rx = 0, rz = 0, a, b, up, low, sy = 1, tl) {
     this.L.m.forEach((d, i) => { const c = this.c[i];

@@ -29,12 +29,12 @@ export const OPTS = {
   cam: [
     { k: 'view', name: 'View', of: [['high', 'High'], ['close', 'Close'], ['top', 'From the top']], text: v => ({ high: 'You see everything around you', close: 'Low, right behind your samurai', top: 'Straight down, like a map' })[v] },
     { k: 'far', name: 'Distance', from: .75, to: 1.3, by: .05, say: pc },
-    { k: 'close', name: 'Move in close for bosses and duels', of: yes, text: () => 'In the Fox Garden for now, the other maps follow' },
+    { k: 'close', name: 'Move in close for bosses and duels', of: yes },
     { k: 'shake', name: 'Shaking', of: [[0, 'Off'], [.5, 'Soft'], [1, 'Full']] },
     { k: 'slow', name: 'Slow motion', of: yes },
   ],
   ctl: [
-    { k: 'strike', name: 'Strikes', of: [['me', 'I strike'], ['auto', 'By itself']], text: v => (v === 'me' ? 'Tap to strike. Every tap in time adds to your combo' : 'Your samurai strikes alone, with a little less force') + '. In the Fox Garden for now, the other maps follow' },
+    { k: 'strike', name: 'Strikes', of: [['me', 'I strike'], ['auto', 'By itself']], text: v => (v === 'me' ? 'Tap to strike. Every tap in time adds to your combo' : 'Your samurai strikes alone, with a little less force') },
     { k: 'hand', name: 'Buttons', of: [['right', 'On the right'], ['left', 'On the left']] },
     { k: 'size', name: 'Button size', from: .8, to: 1.3, by: .05, say: pc },
     { k: 'stick', name: 'Move stick', of: [['free', 'Under your thumb'], ['fixed', 'Fixed place']] },
@@ -44,7 +44,7 @@ export const OPTS = {
   hud: [
     { k: 'nums', name: 'Damage numbers', of: [[0, 'Off'], [1, 'Big hits'], [2, 'All']] },
     { k: 'arrows', name: 'Arrows to what is off screen', of: yes },
-    { k: 'goals', name: 'Goals and the way to them', of: yes, text: () => 'In the Fox Garden for now, the other maps follow' },
+    { k: 'goals', name: 'Goals and the way to them', of: yes },
     { k: 'tips', name: 'Tips', of: yes },
     { k: 'cards', name: 'New powers at level up', of: [['me', 'I choose'], ['auto', 'Choose for me']] },
   ],
