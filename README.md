@@ -6,7 +6,9 @@ New players start with a lesson: it teaches one thing at a time, asks how they w
 
 Play locally: `npm start`, then open http://localhost:8080. There is no build step.
 
-Android app: with Node 24, Java 21 and the Android SDK installed, `npm install`, then `npm run android`. The test app lands in `android/app/build/outputs/apk/debug/`. It shows Google's practice ads; `www/js/shell.js` says what to change for real ones. Payments are not connected yet: a test app only pretends to sell, a store app refuses.
+Android app: with Node 24, Java 21 and the Android SDK installed, `npm install`, then `npm run android`. The test app lands in `android/app/build/outputs/apk/debug/`. It shows Google's practice ads and only pretends to sell.
+
+For Google Play, in `android/`: `./gradlew bundleRelease -PuploadKey=/path/upload.properties -Pbuild=N`, with a higher N every time. Add `-PliveAds` for real ads, only in the version for everybody, never in one for testers. The key is not in this repository. Prices are products in the Play Console, one for each price: `price_0099` is $0.99.
 
 | File | What it holds |
 |---|---|
@@ -41,6 +43,8 @@ Android app: with Node 24, Java 21 and the Android SDK installed, `npm install`,
 | `www/js/ui.js` | Menus, input, saved progress |
 | `www/js/store.js` | Ads and payments, in test mode |
 | `www/js/shell.js` | The phone app's side: real ads, Europe's privacy question, the back button |
+| `www/js/privacy.js` | The privacy policy, shown in the settings. `node tools/store.mjs` makes the public page from it |
+| `store/` | Texts and pictures for the Google Play page |
 | `android/` | The Android app around the game, made with Capacitor |
 | `www/js/audio.js` | Sound and music, made in code |
 
