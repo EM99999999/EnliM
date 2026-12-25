@@ -174,7 +174,7 @@ function draft() {
 let page = 'pic'; // which page of the settings is open
 // what the picture is made of right now, so that every slider starts from what is on the screen
 const shown = () => { const { res, aa, sun, grass, glow } = G.pic; return { res, aa, sun, grass, glow, fps: S.set.fps }; };
-const settings = keys => { const at = { ...S.set, ...shown() }; return `<div class="aisles pages"><div class="top"><h2>Settings</h2>${keys}</div><div class="seg" role="group" aria-label="Settings">${Object.entries(TABS).map(([k, [i, n]]) => `<button data-page="${k}" aria-pressed="${page === k}">${icon(i)}${n}</button>`).join('')}</div></div>${OPTS[page].filter(o => !o.touch || phone).map(o => row(o, at[o.k])).join('')}${page === 'snd' ? `<button class="row" data-go="sound"><span><b>All sound</b></span>${S.sound ? 'On' : 'Off'}</button>` : ''}<button class="row slim" data-go="reset"><span>Put this page back to how it was</span></button>`; };
+const settings = keys => { const at = { ...S.set, ...shown() }; return `<div class="aisles pages"><div class="top"><h2>Settings</h2>${keys}</div><div class="seg" role="group" aria-label="Settings">${Object.entries(TABS).map(([k, [i, n]]) => `<button data-page="${k}" aria-pressed="${page === k}">${icon(i)}${n}</button>`).join('')}</div></div>${OPTS[page].filter(o => !o.touch || phone).map(o => row(o, at[o.k])).join('')}${page === 'snd' ? `<button class="row" data-go="sound"><span><b>All sound</b></span>${S.sound ? 'On' : 'Off'}</button>` : ''}${window.RoninsGateStore?.privacy?.() ? '<button class="row slim" data-go="privacy"><span>Privacy choices for ads</span></button>' : ''}<button class="row slim" data-go="reset"><span>Put this page back to how it was</span></button>`; };
 // a level of your own: what it pays changes while you slide
 const mixer = () => `<div class="pays"><span>Rewards</span><b id="pays">x${level(D.OWN).coins}</b><small>Harder pays more, easier pays less. You get all of it when you win</small></div>
   <div class="opt wide"><b>Start from</b><div class="seg">${D.LEVELS.filter(i => i !== D.OWN).map(i => `<button data-like="${i}">${DIFFS[i].name}</button>`).join('')}</div></div>${Object.entries(D.MIX).map(([k, o]) => row({ ...o, k: 'mine.' + k, say: v => Math.round(v * 100) + '%' }, S.mine[k])).join('')}`;
@@ -202,7 +202,8 @@ function layout() { const a = $('acts'), o = S.set; a.className = (o.hand === 'l
 /* ---------- unlocking: coins, real money or ads ---------- */
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 const nextDay = () => { const d = new Date(), m = Math.ceil((new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d) / 6e4); return m > 59 ? `${m / 60 | 0} h ${m % 60} min` : `${m} min`; };
-async function watch(place) { sleep(); const ok = await store.ad(place); wake(); return ok; }
+async function sale(...a) { const ok = await store.buy(...a); if (!ok && store.why) toast(store.why); return ok; }
+async function watch(place) { sleep(); const ok = await store.ad(place); wake(); if (!ok && store.why) toast(store.why); return ok; }
 function unlock(kind, it) {
   const c = it.cost, n = adsOf(it.id); return `<div class="unlock"><div class="pick"><b>Unlock ${it.name}</b><span>${n} of ${c.ads} ads watched</span></div><span class="bar"><u style="width:${n / c.ads * 100}%"></u></span>
     <div class="ways3"><button data-pay="${kind}:${it.id}:coins">${coin(c.coins)}</button><button class="yes" data-pay="${kind}:${it.id}:usd">${store.usd(c.usd)}</button><button class="adb" data-pay="${kind}:${it.id}:ad">${icon('ad')}Watch ad</button></div></div>`;
@@ -221,7 +222,7 @@ function see(kind, id) { // look at something before buying it
   if (kind === 'map') { const i = STAGES.findIndex(q => q.id === id); if (i !== S.stage) { S.stage = i; visit(i); } }
 }
 async function boost(id, way) {
-  const b = BOOSTS[id], n = way === 'usd' ? D.PACK : 1; if (way === 'coins' && !pay(b.cost.coins)) return; if (way === 'usd' && !await store.buy('boost.' + id, `${n} x ${b.name}`, b.cost.usd)) return; if (way === 'ad' && !await watch('boost.' + id)) return;
+  const b = BOOSTS[id], n = way === 'usd' ? D.PACK : 1; if (way === 'coins' && !pay(b.cost.coins)) return; if (way === 'usd' && !await sale('boost.' + id, `${n} x ${b.name}`, b.cost.usd)) return; if (way === 'ad' && !await watch('boost.' + id)) return;
   S.boosts[id] = (S.boosts[id] || 0) + n; use.add(id); save(); if (way !== 'coins') sfx('buy'); toast(`${b.name}: you have ${S.boosts[id]}`); render();
 }
 /* ---------- the shop: samurai, katanas, power-ups, maps and chests in one place ---------- */
@@ -256,7 +257,7 @@ const chests = daily => CHESTS.map(c => { const free = c.daily && daily, n = ads
 async function payFor(kind, id, way) {
   if (kind === 'boost') return boost(id, way); if (kind === 'up') { forge(id); save(); return render(); }
   const it = GOODS[kind][0](id), key = adKey(kind, id); if (!it?.cost?.[way === 'ad' ? 'ads' : way] || (it.week && weekly().item !== it) || GOODS[kind][1]().includes(id) || (kind === 'item' && hasItem(id))) return; see(kind, id); render();
-  if (way === 'coins' && !pay(it.cost.coins)) return; if (way === 'usd' && !await store.buy(`${kind}.${id}`, it.name, it.cost.usd)) return;
+  if (way === 'coins' && !pay(it.cost.coins)) return; if (way === 'usd' && !await sale(`${kind}.${id}`, it.name, it.cost.usd)) return;
   if (way === 'ad') { if (!await watch(`${kind}.${id}`)) return; S.seen[key] = adsOf(key) + 1; if (S.seen[key] < it.cost.ads) { save(); toast(`${it.cost.ads - S.seen[key]} more for ${it.name}`); return render(); } }
   gain(kind, it); render();
 }
@@ -277,7 +278,7 @@ function rollBox(c) { // decides what is inside and gives it to the player
 }
 async function openBox(id, way) { // way 'gift': it was given to you
   const c = CHESTS.find(q => q.id === id);
-  if (way === 'free') { if (S.daily === today()) return; S.daily = today(); } if (way === 'coins' && !pay(c.cost.coins)) return; if (way === 'usd' && !await store.buy('chest.' + id, c.name, c.cost.usd)) return;
+  if (way === 'free') { if (S.daily === today()) return; S.daily = today(); } if (way === 'coins' && !pay(c.cost.coins)) return; if (way === 'usd' && !await sale('chest.' + id, c.name, c.cost.usd)) return;
   if (way === 'ad') { if (!await watch('chest.' + id)) return; S.seen[id] = adsOf(id) + 1; if (S.seen[id] < c.cost.ads) { save(); return render(); } S.seen[id] = 0; }
   const { gold, out } = rollBox(c); sfx('draw'); open(`<div class="unbox" style="--c:${c.col}"><i></i><img src="models/box-${c.id}.webp" alt="${c.name}"></div>`);
   setTimeout(() => { sfx('evolve'); const t0 = performance.now(); open(`<h2>${c.name}</h2><p class="big">${coin(gold)}</p><div class="cards loot n${out.length}">${out.map((p, i) => `<div class="card" style="--i:${i * 2};--c:${p.c}"><span class="ic">${p.sword ? blade(p.sword, p.lv || 1) : p.face ? `<img src="models/face-${p.face.id}.webp" alt="">` : icon(p.k)}</span><em>${p.tag}</em><b>${p.name}</b><span>${p.text}</span></div>`).join('')}</div><button class="go box" id="ok">Take it</button>`); $('modal').onclick = e => { if (e.target.id === 'ok' && performance.now() - t0 > 300) { sfx('buy'); shut(); render(); } }; }, 1150);
@@ -298,7 +299,7 @@ $('panel').onclick = e => {
     case 'prev': case 'next': S.stage += d.go === 'next' ? 1 : -1; visit(S.stage); break;
     case 'carry': S.sword = sel; break; case 'up': forge(sel); break;
     case 'melt': S.coins += Math.round(spent(upOf(sel), sword(sel)) * .8); S.up[sel] = 1; sfx('buy'); break;
-    case 'learn': return learn(); case 'tale': return tale(D.PROLOGUE, () => {}); case 'pick': view = 'pick'; $('panel').scrollTop = 0; break; case 'fight': if (!has(who())) return; save(); return begin();
+    case 'privacy': return window.RoninsGateStore?.privacy?.()?.(); case 'learn': return learn(); case 'tale': return tale(D.PROLOGUE, () => {}); case 'pick': view = 'pick'; $('panel').scrollTop = 0; break; case 'fight': if (!has(who())) return; save(); return begin();
   } save(); render();
 };
 $('panel').addEventListener('toggle', e => { if (e.target.dataset?.odds) odds = e.target.open ? e.target.dataset.odds : odds === e.target.dataset.odds ? '' : odds; }, true);
@@ -388,6 +389,10 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = 0; if (!stick) readKeys(); if (e.code === 'Space' && spaceAim) letGo(); if (e.code === 'KeyF') G.fight?.guard(false); });
 addEventListener('blur', () => { keys = {}; flick = null; G.fight?.release(); G.fight?.guard(false); endStick(); });
 addEventListener('pointerdown', wake, true); addEventListener('pointerup', wake, true); addEventListener('contextmenu', e => e.preventDefault());
+// the back button of an Android phone. If nobody takes it, the app closes
+addEventListener('back', e => {
+  if (modal) { e.preventDefault(); $('modal').querySelector('#back,#res')?.click(); } else if (G.mode === 'run') { e.preventDefault(); pause(); } else if (view !== 'main') { e.preventDefault(); sfx('ui'); view = view === 'shop' ? from : 'main'; eye = S.hero; sel = S.sword; $('panel').scrollTop = 0; render(); }
+});
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleep(); pause(); } else wake(); }); addEventListener('resize', () => turned(true));
 
 /* ---------- go ---------- */

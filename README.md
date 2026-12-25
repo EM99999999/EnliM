@@ -6,6 +6,8 @@ New players start with a lesson: it teaches one thing at a time, asks how they w
 
 Play locally: `npm start`, then open http://localhost:8080. There is no build step.
 
+Android app: with Node 24, Java 21 and the Android SDK installed, `npm install`, then `npm run android`. The test app lands in `android/app/build/outputs/apk/debug/`. It shows Google's practice ads; `www/js/shell.js` says what to change for real ones. Payments are not connected yet: a test app only pretends to sell, a store app refuses.
+
 | File | What it holds |
 |---|---|
 | `www/js/data.js` | All content and balance: samurai, stages, difficulties, swords, items, powers, bosses. Start here to tune the game |
@@ -38,6 +40,8 @@ Play locally: `npm start`, then open http://localhost:8080. There is no build st
 | `www/js/fx.js` | Sword light, sparks, weather, ground, grass and sky |
 | `www/js/ui.js` | Menus, input, saved progress |
 | `www/js/store.js` | Ads and payments, in test mode |
+| `www/js/shell.js` | The phone app's side: real ads, Europe's privacy question, the back button |
+| `android/` | The Android app around the game, made with Capacitor |
 | `www/js/audio.js` | Sound and music, made in code |
 
 | Samurai | Role | Passive | Skill | Ultimate |

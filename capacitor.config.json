@@ -1,0 +1,7 @@
+{
+  "appId": "com.roninsgate.game",
+  "appName": "Ronin's Gate",
+  "webDir": "www",
+  "backgroundColor": "#0b090d",
+  "android": { "adjustMarginsForEdgeToEdge": "disable" }
+}
