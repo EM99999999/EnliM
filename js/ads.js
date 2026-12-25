@@ -3,6 +3,7 @@
 (function (root) {
   // Real ads: once the game has its own website and Google has approved it for H5 Games Ads,
   // put the AdSense publisher id here ('ca-pub-…'). While it is empty the sample ad below plays.
+  // The phone app brings its own: Google AdMob, see app/native.js.
   const CLIENT = '';
   const SECONDS = 5;
 
@@ -32,7 +33,7 @@
   }
 
   const Ads = {
-    busy: false, google, play: CLIENT ? google(CLIENT) : sample,
+    busy: false, google, play: root.Native ? ask => Native.watch(ask) : CLIENT ? google(CLIENT) : sample,
     // The game stops and the music pauses for as long as this is running.
     async watch(ask) { if (this.busy) return 'none'; this.busy = true; Sound.hush(true); try { return await this.play(ask); } catch { return 'none'; } finally { this.busy = false; Sound.hush(false); } },
   };

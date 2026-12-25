@@ -1,7 +1,7 @@
 // The city around the club: five cities, each with its own buildings, landmark, street life, sky and weather.
 (function (root) {
   const T = THREE, { DOOR_X } = D, { Builder, person, pose } = Models, { lin, canvas, radial, NOISE } = Surfaces, { LAMPS } = Cars, { ROAD, WALK } = Street;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, R = i => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
+  let still = Settings.still; Settings.watch(() => { still = Settings.still; }); const R = i => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
   const add = o => new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, ...o });
   // Shop names, drawn as neon
   const SIGNS = {
@@ -169,7 +169,7 @@
       if (name === 'New York') for (const [x, z] of [[X + 3.6, n * .35], [-5, Z + 2.6], [X + 2.6, -8]]) { const m = shared(this.steamGeo, this.steam); m.position.set(x, -.6 + H(x, z), z); m.renderOrder = 4; m.frustumCulled = false; out.add(m); }
     }
     move(t) {
-      const n = this.n, H = this.hill; if (still) t = 20; this.wall.uniforms.t.value = this.steam.uniforms.t.value = t; this.airMat.uniforms.t.value = t; this.airMat.uniforms.px.value = this.v.H / 760 * this.v.r.getPixelRatio(); this.sky.material.uniforms.t.value = t; this.sky.position.copy(this.v.cam.position);
+      const n = this.n, H = this.hill; if (still) t = 20; this.wall.uniforms.t.value = this.steam.uniforms.t.value = t; this.airMat.uniforms.t.value = t; this.airMat.uniforms.px.value = this.v.H / 760 * this.v.r.getPixelRatio(); this.sky.material.uniforms.t.value = t; this.sky.position.copy(this.v.cam.position); if (!this.v.life) return;
       this.ground.own.uTm.value = this.leafy.own.uTm.value = t; this.traffic.move(t); const dt = this.traffic.dt, L2 = this.traffic.light; this.signal.show(L2);
       for (const w of this.walkers) { const c = w.userData.way, k = c.side ? this.Z : this.X, at = d => c.dir > 0 ? d - 11 : n + 11 - d; let d = c.p, q = at(d); // wait at the kerb while cars have green
         const next = q + c.dir * .5, on = v => v > k && v < k + ROAD, wait = !on(q) && on(next) && !this.traffic.cross[c.side]; if (!c.set) { c.set = 1; if (on(q)) { c.p = (c.p + ROAD + .6) % (n + 22); q = at(c.p); d = c.p; } } c.go = (c.go || 0) + ((wait ? 0 : 1) - (c.go || 0)) * Math.min(1, dt * 6); if (still) c.go = 1; const v = c.v * (on(q) ? 1.5 : 1) * c.go; c.p = (d + v * dt) % (n + 22); c.step += v * dt * 9; q = at(c.p);

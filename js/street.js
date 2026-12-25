@@ -2,7 +2,7 @@
 // Measures: the club's pavement ends at X (right) and Z (front). Each road is 5.2 wide. Beyond it lies a pavement of 3.8, then water, sand or a park.
 (function (root) {
   const T = THREE, { Builder, material, pose } = Models, { lin, canvas, mirror } = Surfaces, { LAMPS, LIT, useLamps } = Cars, PI = Math.PI, ROAD = 5.2, WALK = 3.8;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, R = i => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
+  let still = Settings.still; Settings.watch(() => { still = Settings.still; }); const R = i => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
 
   // ---------- the ground ----------
   // CITY: 0 Lisbon, 1 Berlin, 2 Miami, 3 Tokyo, 4 New York. E = edges of the club's pavement, tm = time, hand = 1 where people drive on the right

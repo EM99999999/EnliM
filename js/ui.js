@@ -2,7 +2,7 @@
 {
   const { ITEMS, SIZES, TINTS, LIGHTS, STYLE, AIR, LOOKS, CLOTHS, METALS, JOBS, PEOPLE, TOP, ROLES, GENRES, TRACKS, STARS, CITIES, SKINS, HAIRS, HAIRC, FITS, ACCS, COLORS, HYPE, GOALS, RANKS } = D, { TASKS, FEATS, GIFTS, WEEK, SHELF, STEPS, STEPPAY } = Daily;
   // The saves keep the name the game had at first, so nobody loses a club.
-  const $ = id => document.getElementById(id), KEY = 'velvet-rope.save.v1', VISITS = 'velvet-rope.visits.v1', QUAL = 'velvet-rope.graphics', SEEN = 'velvet-rope.seen', TOUR = 'velvet-rope.tour';
+  const $ = id => document.getElementById(id), KEY = 'velvet-rope.save.v1', VISITS = 'velvet-rope.visits.v1', SEEN = 'velvet-rope.seen', TOUR = 'velvet-rope.tour';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const num = n => Math.floor(n).toLocaleString('en-US'), money = n => '$' + num(n), low = () => Frame.w >= 620 && Frame.h < 500, wideScreen = () => Frame.w >= 900 || low();
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
@@ -26,6 +26,15 @@
 
   let home, visit = null, view, menu = '', cat = 'Bars', only = 'all', ghost = null, sel = 0, target = 0, bodyNow = '', codeShown = '', saveOk = true, thumbs = {}, lastT = 0, uiT = 0, saveT = 0, started = 0, shownCash = 0, alarm = { k: '', n: 0 }, sure = 0, gift = 0, done = [], tab = 'c', lamp = 'a', dyed = 'c', teamTab = 'boss', job = 'bar', mixing = null, mixT = 0, behind = null, owed = 0, wall = 0, visitAt = 0, book = 'today', swapping = false, asked = 0, wins = [], where = 'cities', tourDue = false;
   const cur = () => visit ? visit.sim : home;
+  let setTab = 'picture', backupCode = '', spare = null, lock = null; const canBuzz = !!window.Native || matchMedia('(pointer:coarse)').matches && !!navigator.vibrate;
+  const copyText = (t, yes, no) => { const p = navigator.clipboard && navigator.clipboard.writeText(t); p ? p.then(() => toast(yes), () => toast(no)) : toast(no); };
+  const buzz = ms => { if (!Settings.buzz) return; if (window.Native) Native.buzz(ms); else if (canBuzz) navigator.vibrate(ms); };
+  // Keep the screen on. The browser lets go of it whenever the page is hidden, so it is asked for again.
+  const awake = () => { if (lock) { lock.release().catch(() => {}); lock = null; } if (Settings.awake && navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(l => { lock = l; }, () => {}); };
+  // A backup is the whole save game as text. NCD1 marks it, the number at the end finds a code that was cut off.
+  const sum = t => { let h = 7; for (let i = 0; i < t.length; i++) h = h * 31 + t.charCodeAt(i) >>> 0; return h.toString(36); };
+  const pack = () => { const b = new TextEncoder().encode(JSON.stringify(home.toJSON())); let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); t = btoa(t); return `NCD1.${t}.${sum(t)}`; };
+  const unpack = c => { const [k, t, n] = c.replace(/\s/g, '').split('.'); if (k !== 'NCD1' || !t || sum(t) !== n || t.length > 4e6) throw 0; const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t), x => x.charCodeAt(0)))); if (!o || typeof o !== 'object' || !Array.isArray(o.items)) throw 0; return o; };
 
   const PHOTO = ['lisbon', 'berlin', 'miami', 'tokyo', 'newyork'], clampRoom = r => Math.max(0, Math.min(SIZES.length - 1, r | 0));
 
@@ -51,7 +60,7 @@
   function float(text, x, y) { if ($('float').children.length > 10) return; const [px, py] = view.project(x, y, 1.6), s = document.createElement('span'); s.textContent = text; s.style.left = px + 'px'; s.style.top = py + 'px'; $('float').append(s); setTimeout(() => s.remove(), 1100); }
   // Bank notes fly from where they lay to the cash counter.
   function fly(points) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; const to = Frame.rect($('cash'));
+    if (Settings.still) return; const to = Frame.rect($('cash'));
     points.slice(0, 8).forEach(([x, y], i) => { const m = new Image(); m.src = thumbs.cash; $('float').append(m); const a = `translate(${x - 22}px,${y - 22}px)`, b = `translate(${to.left}px,${to.top}px) scale(.6)`; m.animate([{ transform: a, opacity: 1 }, { transform: b, opacity: .9 }], { duration: 480 + i * 60, delay: i * 40, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'both' }).finished.then(() => m.remove(), () => m.remove()); });
   }
   function dialog(html) { const d = $('dlg'); d.innerHTML = html; arts(d); if (!d.open) d.showModal(); d.scrollTop = 0; d.focus({ preventScroll: true }); }
@@ -80,7 +89,7 @@
       if (visit) continue;
       if (e.type === 'cash') { float('+' + money(e.n), e.x, e.y); Sound.fx('cash'); }
       else if (e.type === 'toast') toast(e.text);
-      else if (e.type === 'level') { Sound.fx('win'); const n = Object.values(ITEMS).filter(i => i.lvl === e.level).length, st = STARS.filter(s => s.lvl === e.level).map(s => s.name); toast(`Level ${e.level}${n || st.length ? '. New: ' + [n && `${n} pieces in the shop`, ...st].filter(Boolean).join(', ') : ''}`); }
+      else if (e.type === 'level') { Sound.fx('win'); buzz(40); const n = Object.values(ITEMS).filter(i => i.lvl === e.level).length, st = STARS.filter(s => s.lvl === e.level).map(s => s.name); toast(`Level ${e.level}${n || st.length ? '. New: ' + [n && `${n} pieces in the shop`, ...st].filter(Boolean).join(', ') : ''}`); }
       else if (e.type === 'upstart') { Sound.fx('cash'); toast(`Builders are on it. Level ${home.lvOf(e.id) + 1} in ${span(home.upTime(e.id))}`); }
       else if (e.type === 'assign') { Sound.fx('win'); toast(`${D.person(e.id).name} is your ${JOBS[e.job].title.toLowerCase()} now`, 'b_' + e.id); }
       else if (e.type === 'course') { Sound.fx('cash'); toast(`${D.person(e.id).name} is on a course. Level ${home.bossOf(e.id).lv + 1} in ${span(D.bossTime(home.bossOf(e.id).lv))}`, 'b_' + e.id); }
@@ -92,7 +101,7 @@
       else if (e.type === 'promo') { Sound.fx('win'); toast('Word is out. A crowd is on its way'); }
       else if (e.type === 'asked') { Sound.fx(e.fresh ? 'win' : 'cash'); toast(e.fresh ? `${GENRES[e.genre]} it is. The crowd loves it` : `Now playing ${GENRES[e.genre]}`, 'vinyl'); }
       else if (e.type === 'rise') { Sound.rise(2); if (Frame.w < 620) menu = ''; }
-      else if (e.type === 'drop') { Sound.boom(); fly(Array.from({ length: 7 }, (_, i) => [Frame.w / 2 + (i - 3) * 26, Frame.h * .5 + (i % 3) * 16])); toast(`The whole club is jumping: +${money(e.n)}, +${e.fame} popularity`, 'bass'); }
+      else if (e.type === 'drop') { Sound.boom(); buzz(90); fly(Array.from({ length: 7 }, (_, i) => [Frame.w / 2 + (i - 3) * 26, Frame.h * .5 + (i % 3) * 16])); toast(`The whole club is jumping: +${money(e.n)}, +${e.fame} popularity`, 'bass'); }
       else if (e.type === 'goal') { Sound.fx('win'); toast(`Done! You earned ${money(e.n)}`); }
       else if (e.type === 'target') { Sound.fx('win'); toast(`Target done: ${TASKS[e.k].t(e.n)}`, 'today'); }
       else if (e.type === 'medal') { Sound.fx('win'); toast(`${STEPS[e.step - 1]} medal: ${FEATS.find(f => f.id === e.id).name}`, 'medal'); }
@@ -107,7 +116,7 @@
   const PARTS = Object.fromEntries(Object.entries(STYLE).map(([k, v]) => [v.name, k]));
   const CATS = { build: ['New', 'Prizes', 'Bars', 'DJ booths', 'Dance floors', 'VIP lounges', 'Sofas', 'Tables', 'Plants', 'Games', 'Decor', 'Wall decor', 'Ceiling', 'Rugs', 'Restrooms'], style: ['Looks', ...Object.keys(PARTS)], dress: [] }, SHORT = { 'DJ booths': 'DJ', 'Dance floors': 'Dance', 'VIP lounges': 'VIP', 'Wall decor': 'Walls' }, SETS = ['bar', 'dj', 'dance', 'vip'], SWAPS = [...SETS, 'sofa', 'table', 'plant', 'speaker'], strip = () => menu in CATS;
   const DOCK = [['build', 'Shop', 'sofaIcon'], ['style', 'Style', 'style'], ['up', 'Upgrade', 'up'], ['staff', 'Team', 'staffIcon'], ['stars', 'Stars', 'star'], ['world', 'World', 'world']];
-  const TITLES = { up: 'Upgrades', rating: 'What guests think', staff: 'Your team', stars: 'Book a look-alike', world: 'Your world', music: 'The DJ', rewards: 'Goals and rewards', me: 'You and your club' };
+  const TITLES = { up: 'Upgrades', rating: 'What guests think', staff: 'Your team', stars: 'Book a look-alike', world: 'Your world', music: 'The DJ', rewards: 'Goals and rewards', me: 'You and your club', settings: 'Settings' };
   const buy = (act, v, cost, label) => `<button data-act="${act}" data-v="${v}" data-cost="${cost}">${label ? label + ' ' : ''}${money(cost)}</button>`;
   const pips = l => `<div class="pips" role="img" aria-label="Level ${l} of 5">${[1, 2, 3, 4, 5].map(i => `<u class="${i <= l ? 'f' : ''}"></u>`).join('')}</div>`;
   // ---------- upgrade levels ----------
@@ -184,14 +193,30 @@
       const s = home, d = s.daily, tabs = `<div class="seg wide tall">${[['today', 'Today', `${d.tasks.filter(t => t.v >= t.n).length} of 3 done`, waits()], ['medals', 'Medals', `${s.medals} of ${FEATS.length * 4}`, s.ready], ['goals', 'Goals', `${Math.min(s.goal, GOALS.length)} of ${GOALS.length}`, s.goalDone ? 1 : 0]].map(([k, t, n, u]) => `<button data-act="book" data-v="${k}" aria-pressed="${book === k}">${t}<small>${n}</small>${u ? `<u class="dot"><span class="sr">Something to collect</span></u>` : ''}</button>`).join('')}</div>`;
       return tabs + books[book]();
     },
+    // ---- settings: every choice works at once, so the club behind the panel shows what it does ----
+    settings() {
+      const S = Settings, tabs = `<div class="seg wide sets">${[['picture', 'Picture'], ['sound', 'Sound'], ['comfort', 'Comfort'], ['game', 'Game']].map(([k, t]) => `<button data-act="setab" data-v="${k}" aria-pressed="${setTab === k}">${t}</button>`).join('')}</div>`;
+      const row = (t, text, end) => `<div class="row"><div><h3>${t}</h3><small>${text}</small></div>${end}</div>`, tog = (t, text, on, act, v = '') => row(t, text, `<button class="tog" role="switch" aria-checked="${!!on}" aria-label="${t}" data-act="${act}" data-v="${v}"><u></u></button>`);
+      const pick = (t, text, act, list, now) => `<div class="row pick"><div><h3>${t}</h3><small>${text}</small></div><div class="seg wide">${list.map(([v, n]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${now === v}">${n}</button>`).join('')}</div></div>`;
+      const slide = (k, t, text) => `<div class="row pick"><label for="v_${k}">${t}</label><strong id="n_${k}">${S[k]}%</strong><input type="range" id="v_${k}" data-set="${k}" min="0" max="100" step="5" value="${S[k]}" style="--v:${S[k]}%"><small>${text}</small></div>`;
+      if (setTab === 'sound') return `${tabs}${tog('Sound', Sound.on ? 'Music and effects are on' : 'The club is silent', Sound.on, 'sound')}${slide('music', 'Music', 'What the DJ plays, and the bass drop')}${slide('effects', 'Effects', 'Cash, new levels and prizes')}${canBuzz ? tog('Vibration', 'A short buzz on a bass drop and when you win something', S.buzz, 'setog', 'buzz') : ''}`;
+      if (setTab === 'comfort') return `${tabs}${pick('Screen', 'Hold your phone any way you like', 'screen', [['auto', 'Automatic'], ['tall', 'Upright'], ['wide', 'Sideways']], Frame.mode)}${tog('Bigger text', 'Larger words in all menus', S.big, 'setog', 'big')}${tog('Flashing lights', 'Off: the lights stay steady, also on a drop', S.flash, 'setog', 'flash')}${tog('Calm picture', 'Dancing, lights and traffic stand still', S.calm, 'setog', 'calm')}${'wakeLock' in navigator ? tog('Keep the screen on', 'The screen does not go dark while the club is open', S.awake, 'setog', 'awake') : ''}`;
+      if (setTab === 'game') return `${tabs}${row('How to play', 'Bar, tips, music, bass drops and more, in a minute', '<button data-act="tour">Show me</button>')}
+        <h3>Backup</h3><p class="dim">Your club is saved on this device. With a backup code you can take it to another phone, or from the browser into the app.</p>${row('Save a backup', 'Copies the code. Keep it in a note or a message to yourself', '<button data-act="backup">Copy</button>')}${backupCode ? `<label for="bcode">Your backup code</label><textarea id="bcode" rows="3" readonly>${backupCode}</textarea>` : ''}
+        <div class="row pick"><label for="back">Load a backup</label><textarea id="back" rows="2" autocomplete="off" placeholder="Paste the code here"></textarea><button data-act="askback">Load</button></div>
+        ${window.Native && (Native.privacy || Native.policy) ? `<h3>Privacy</h3>${Native.privacy ? row('Ad choices', 'Change what you allowed the ads to use', '<button class="alt" data-act="adchoice">Change</button>') : ''}${Native.policy ? row('Privacy policy', 'What this game keeps and what it does not', `<a href="${esc(Native.policy)}" target="_blank" rel="noopener">Read</a>`) : ''}` : ''}
+        <h3>Start again</h3>${row('Reset the settings', 'Your club stays as it is', '<button class="alt" data-act="setreset">Reset</button>')}${row('Start over', 'Erases your cash and all your clubs', '<button class="alt" data-act="askreset">Erase</button>')}`;
+      const L = S.LEVELS, auto = S.level === 'auto', own = S.level === 'own', o = S.picture(view.q), fps = Math.min(S.fps, Math.round(1 / view.pace)), good = fps >= S.fps * .85 ? 'Runs smoothly' : fps >= 22 ? 'Runs well enough' : o.sharp || o.glow ? 'Heavy for this device. Try a lower level' : 'Heavy for this device. Save battery makes it even';
+      return `${tabs}<div class="levels">${[['auto', 'Automatic'], ...L.map((l, i) => [i, l.name])].map(([v, n]) => `<button data-act="gfx" data-v="${v}" aria-pressed="${S.level === v}">${n}</button>`).join('')}</div><p class="dim">${own ? 'Your own mix.' : auto ? `The game picks what your device can handle. Right now: ${L[view.q].name}.` : L[S.level].text}</p>
+        <div class="meter ${fps < 22 ? 'slow' : ''}"><strong>${Math.round(fps / 5) * 5}</strong><div><h3>${good}</h3><small>pictures a second</small></div></div>${pick('Movement', 'Save battery draws fewer pictures', 'fps', [[30, 'Save battery'], [60, 'Smooth'], [120, 'Fastest']], S.fps)}
+        <h3>Fine tuning</h3>${pick('Sharpness', 'Finer edges cost the most power', 'fine', [['sharp0', 'Soft'], ['sharp1', 'Normal'], ['sharp2', 'Sharp'], ['sharp3', 'Ultra']], 'sharp' + o.sharp)}${view.post ? tog('Neon glow', 'Light that spills around signs and lamps', o.glow, 'fine', 'glow' + (o.glow ? 0 : 1)) + pick('Mirror floor', 'The dance floor reflects the club', 'fine', [['mirror0', 'Off'], ['mirror1', 'Soft'], ['mirror2', 'Clear']], 'mirror' + o.mirror) : ''}${pick('Shadows', 'Under people and furniture', 'fine', [['shadow0', 'Off'], ['shadow1', 'Soft'], ['shadow2', 'Fine']], 'shadow' + o.shadow)}${tog('City life', 'Cars and people on the streets', o.life, 'fine', 'life' + (o.life ? 0 : 1))}`;
+    },
     me() {
       const s = home, a = s.avatar, sw = (list, f, k) => `<div class="sw">${list.map((v, i) => f(v, i)).join('')}${k ? mix(list.includes(a[k]) ? '' : a[k], k) : ''}</div>`, dot = (k, v, c, n) => `<button class="c ${a[k] === v ? 'on' : ''}" style="background:${c}" data-act="look" data-k="${k}" data-v="${v}" aria-label="${n}"></button>`, word = (k, v) => `<button class="${a[k] === v ? 'on' : ''}" data-act="look" data-k="${k}" data-v="${v}">${{ '': 'None', phones: 'Headphones', stache: 'Moustache', crop: 'Crop top', pony: 'Ponytail', leather: 'Leather jacket', vest: 'Waistcoat' }[v] || v[0].toUpperCase() + v.slice(1)}</button>`;
       return `<div class="me"><img src="${thumbs.me}" alt="Your avatar"><div><label for="cname">Club name</label><input id="cname" maxlength="24" value="${esc(s.name)}" autocomplete="off"></div></div>
       <label>Skin</label>${sw(SKINS, (c, i) => dot('skin', i, c, 'Skin ' + (i + 1)))}<label>Hair</label>${sw(HAIRS, v => word('hs', v))}${sw(HAIRC, (c, i) => dot('hair', c, c, 'Hair colour ' + (i + 1)), 'hair')}<label>Outfit</label>${sw(FITS, v => word('fit', v))}${sw(COLORS, (c, i) => dot('top', c, c, 'Outfit colour ' + (i + 1)), 'top')}<label>Trousers</label>${sw(COLORS, (c, i) => dot('bot', c, c, 'Trouser colour ' + (i + 1)), 'bot')}<label>Accessory</label>${sw(ACCS, v => word('acc', v))}
       <h3>World tour</h3><div class="row pic">${pic('goal')}<div><h3>${s.cityInfo.name}</h3><small>${s.viral ? 'You went viral here' : `Go viral with a mega club and ${num(s.cityInfo.goal)} popularity`}</small><i><b style="width:${Math.min(100, s.fame / s.cityInfo.goal * 100)}%"></b></i></div><button data-act="open" data-v="world">Map</button></div>
-      <h3>How to play</h3><div class="row pic">${pic('friends')}<div><h3>Take the tour</h3><small>Bar, tips, music, bass drops and more, in a minute</small></div><button data-act="tour">Show me</button></div>
-      <h3>Screen</h3><div class="sw">${[['auto', 'Automatic'], ['tall', 'Upright'], ['wide', 'Sideways']].map(([k, n]) => `<button data-act="screen" data-v="${k}" class="${Frame.mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <h3>Graphics</h3><div class="sw">${['Low', 'Medium', 'High'].map((n, i) => `<button data-act="gfx" data-v="${i}" class="${view.q === i ? 'on' : ''}">${n}</button>`).join('')}</div><div class="btns"><button class="alt" data-act="askreset">Start over</button></div>`;
+      <h3>Settings</h3><div class="row"><div><h3>Picture, sound and more</h3><small>Also the tour and a backup of your club</small></div><button data-act="open" data-v="settings">Open</button></div>`;
     },
   };
   // ---------- goals and rewards ----------
@@ -371,7 +396,7 @@
       const t = tones(), sc = $('tones').querySelector('.scroll'), y = sc ? sc.scrollLeft : 0; $('tones').hidden = !t; if (fill($('tones'), t)) { const e = $('tones').querySelector('.scroll'); if (e) e.scrollLeft = $('tones').at === at ? y : 0; $('tones').at = at; }
     }
     const shut = $('sheet').hidden; $('sheet').hidden = !menu || menu === 'piece' || strip() || !!visit; if (!$('sheet').hidden) { if (shut) $('body').scrollTop = 0;
-      set('sheett', menu === 'who' ? `Choose your ${JOBS[job].title.toLowerCase()}` : TITLES[menu]); const html = pane[menu](), act = document.activeElement, typing = act && $('body').contains(act) && /INPUT|TEXTAREA/.test(act.tagName), held = !force && (typing || menu === 'world' && $('code') && $('code').value);
+      set('sheett', menu === 'who' ? `Choose your ${JOBS[job].title.toLowerCase()}` : TITLES[menu]); const html = pane[menu](), act = document.activeElement, typing = act && $('body').contains(act) && /INPUT|TEXTAREA/.test(act.tagName) && act.type !== 'range', held = !force && (typing || menu === 'world' && $('code') && $('code').value);
       if (html !== bodyNow && !held) { const y = $('body').scrollTop, code = $('code') && $('code').value; fill($('body'), bodyNow = html); $('body').scrollTop = y; if (code && $('code')) $('code').value = code; }
     } else bodyNow = $('body').now = '';
     $('piece').hidden = !one; if (one) fill($('piece'), panel()); else $('piece').now = ''; view.setPick(one ? home.byUid(sel) : null);
@@ -381,7 +406,7 @@
   }
   // Keep the club inside the free part of the screen, whatever is open.
   function layout() {
-    const big = wideScreen(), top = $('top').offsetHeight - 14, side = !$('sheet').hidden ? 'sheet' : low() && !$('piece').hidden ? 'piece' : low() && !$('strip').hidden ? 'strip' : '', sheet = side === 'sheet', panel = side ? '' : ['strip', 'piece'].find(k => !$(k).hidden), base = panel ? $(panel).offsetHeight + (big ? 14 : 0) : visit ? $('visitbar').offsetHeight + 14 : sheet && !big ? $('sheet').offsetHeight : $('dock').offsetHeight + (big ? 14 : 0);
+    const big = wideScreen(), top = $('top').offsetHeight - 14, side = !$('sheet').hidden ? 'sheet' : low() && !$('piece').hidden ? 'piece' : low() && !$('strip').hidden ? 'strip' : '', sheet = side === 'sheet', panel = side ? '' : ['strip', 'piece'].find(k => !$(k).hidden), base = panel ? $(panel).offsetHeight + (big ? 14 + Frame.safe.b : 0) : visit ? $('visitbar').offsetHeight + 14 + Frame.safe.b : sheet && !big ? $('sheet').offsetHeight : $('dock').offsetHeight + (big ? 14 + Frame.safe.b : 0);
     const cards = big ? $('cards').offsetHeight : $('todo').offsetHeight, ui = $('ui').style; ui.setProperty('--top', top + 'px'); ui.setProperty('--base', base + 'px'); ui.setProperty('--cards', (cards ? cards + 16 : 10) + 'px');
     Object.assign(view.want, { top: top + (cards && !big ? cards + 4 : 0), bottom: base + (big ? 6 : !menu && !visit ? Math.min(110, Math.max(14, Frame.h - base - top - cards - 270)) : 14), right: side && big ? $(side).offsetWidth : 0 });
   }
@@ -494,22 +519,27 @@
     bass() { if (home.drop()) { cancel(); if (!wideScreen()) menu = ''; } }, playasked() { home.playAsked(); if (!wideScreen()) menu = ''; save(); }, takes() { home.takes = !home.takes; toast(home.takes ? 'Your DJ now plays requests' : 'You pick the music again', 'vinyl'); save(); },
     track(v) { if (home.ask >= 0 && TRACKS[v].genre === GENRES[home.ask]) return acts.playasked(); home.play(+v); if (!wideScreen()) menu = ''; }, star(v) { if (!home.has('dance')) return toast('They want a dance floor first'); if (home.hireStar(v)) menu = ''; },
     look(v, k) { home.avatar = cleanLook({ ...home.avatar, [k]: v }); home.player.look = home.avatar; look(); },
-    mycode() { codeShown = encode(home); const done = navigator.clipboard && navigator.clipboard.writeText(codeShown); done ? done.then(() => toast('Club code copied. Send it to a friend'), () => toast('Select the code below and copy it')) : toast('Select the code below and copy it'); },
+    mycode() { codeShown = encode(home); copyText(codeShown, 'Club code copied. Send it to a friend', 'Select the code below and copy it'); },
     visitcode() { const t = $('code').value; try { const o = decode(t); if (t.replace(/\s/g, '') === encode(home)) return toast('That is your own club'); go(o, String(o.name || 'Club').slice(0, 24)); } catch { toast('That code does not work. Ask your friend to copy it again'); } },
     sample(v) { go(SAMPLES[v], SAMPLES[v].name); }, home() { visit = null; owed += Date.now() - visitAt; view.zoom = 1; view.pan = [0, 0]; },
     cheer() { const h = store.get(VISITS) || {}, d = today(); if (h[visit.key] === d) return; for (const k in h) if (h[k] !== d) delete h[k]; h[visit.key] = d; store.set(VISITS, h); home.cash += 100; Sound.fx('win'); toast('They felt the love. You earned $100'); save(); },
     map() { $('dlg').close(); cancel(); menu = 'world'; where = 'cities'; }, where(v) { where = v; $('body').scrollTop = 0; },
-    card(v) { const e = $('town' + v), b = $('body'); b.scrollTo({ top: e.offsetTop - b.offsetTop - 8, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); },
+    card(v) { const e = $('town' + v), b = $('body'); b.scrollTo({ top: e.offsetTop - b.offsetTop - 8, behavior: Settings.still ? 'auto' : 'smooth' }); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); },
     askcity(v) { const c = CITIES[v % CITIES.length], more = home.crew < 5; dialog(`<div class="photo" style="background-image:url(img/${PHOTO[v % CITIES.length]}.jpg)"></div><h2>${c.name}</h2><p>${c.look}. You start with an empty room and $500.</p><ul class="keep"><li>${esc(home.name)} stays yours and keeps earning</li><li>Your managers, upgrades and designs come along</li><li>You earn 10% more on every sale, in all your clubs</li>${more ? '<li>You get one more builder</li>' : ''}</ul><div class="btns"><button data-act="nextcity" data-v="${v}">Open the club</button><button class="alt" data-act="close">Not yet</button></div>`); },
     nextcity(v) { $('dlg').close(); trip(v % CITIES.length, () => { if (home.nextCity(+v)) toast(`Welcome to ${home.cityInfo.name}`); }); },
     travel(v) { const c = home.archive[v]; if (c) trip((c.city | 0) % CITIES.length, () => { const R = home.travel(+v); if (R) toast(R.cash ? `${home.name} earned ${money(R.cash)} while you were away` : `Welcome back to ${home.cityInfo.name}`, R.cash ? 'cash' : undefined); }); }, close() { $('dlg').close(); },
     askreset() { dialog(`<h2>Start over?</h2><p>This erases ${esc(home.name)}, your cash, your medals, your prizes and all your clubs. It cannot be undone.</p><div class="btns"><button class="alt" data-act="reset">Erase everything</button><button data-act="close">Keep my club</button></div>`); },
     reset() { $('dlg').close(); home.load({}); cancel(); look(); codeShown = ''; menu = ''; save(); },
-    gfx(v) { view.auto = false; view.setQuality(+v); store.set(QUAL, +v); }, turn() { const wide = Frame.turn(); toast(Frame.mode === 'auto' ? 'The screen follows your device' : wide ? 'Sideways view' : 'Upright view'); }, screen(v) { Frame.set(v); }, sound() { $('snd').setAttribute('aria-pressed', Sound.toggle()); }, zoom(v) { view.zoomBy(+v); },
+    setab(v) { setTab = v; backupCode = ''; $('body').scrollTop = 0; }, gfx(v) { Settings.set('level', v === 'auto' ? v : +v); }, fine(v) { Settings.tune(v.slice(0, -1), +v.slice(-1), view.q); }, fps(v) { Settings.set('fps', +v); },
+    setog(k) { Settings.set(k, !Settings[k]); if (k === 'buzz') buzz(40); if (k === 'awake') awake(); }, setreset() { Settings.reset(); Frame.set('auto'); if (Sound.on) acts.sound(); awake(); toast('The settings are as they were at the start'); },
+    backup() { backupCode = pack(); copyText(backupCode, 'The backup code is copied', 'Copy the code by hand from the box'); }, askback() { let d; try { d = unpack($('back').value); } catch { return toast('That is not a backup code. Copy all of it and try again'); } spare = d; dialog(`<h2>Load this backup?</h2><p>${esc(d.name || 'A club')} with ${money(d.cash || 0)} takes the place of ${esc(home.name)} and everything in it.</p><div class="btns"><button data-act="loadback">Load it</button><button class="alt" data-act="close">Keep my club</button></div>`); },
+    loadback() { $('dlg').close(); cancel(); home.load(spare); home.goal || store.set(TOUR, 1); spare = null; codeShown = backupCode = ''; $('back') && ($('back').value = ''); owed = 0; shownCash = home.cash; menu = ''; look(); save(true); toast(`Welcome back to ${home.name}`); },
+    turn() { const wide = Frame.turn(); toast(Frame.mode === 'auto' ? 'The screen follows your device' : wide ? 'Sideways view' : 'Upright view'); }, screen(v) { Frame.set(v); }, adchoice() { Native.choices(); }, sound() { const on = Sound.toggle(); $('snd').setAttribute('aria-pressed', on); Settings.set('sound', on); }, zoom(v) { view.zoomBy(+v); },
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; acts[b.dataset.act](b.dataset.v, b.dataset.k); drain(home); render(true); });
   document.addEventListener('input', e => { const t = e.target; if (t.type === 'color') mixing = { v: t.value, k: t.dataset.k }; else if (t.id === 'says') mixing = { v: t.value, k: 'says' }; else if (t.id === 'cname') { home.name = t.value.trim() || 'My club'; set('name', home.name); } });
-  document.addEventListener('change', e => { if (e.target.type === 'color' || e.target.id === 'says') { blend(); save(); render(true); } });
+  document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.set; if (!k) return; Settings.set(k, +e.target.value); e.target.style.setProperty('--v', e.target.value + '%'); $('n_' + k).textContent = e.target.value + '%'; });
+  document.addEventListener('change', e => { if (e.target.dataset.set === 'effects') Sound.fx('cash'); if (e.target.type === 'color' || e.target.id === 'says') { blend(); save(); render(true); } });
   // Colours being mixed and words being typed are shown a few times a second.
   function blend() { if (!mixing) return; const { v, k } = mixing; mixing = null; if (k === 'says') home.restyle(sel, { t: v }); else if (k) acts.look(v, k); else if (menu === 'dress' || menu === 'style') acts.tone(v); }
   document.addEventListener('keydown', e => {
@@ -551,7 +581,7 @@
 
   // ---------- loop ----------
   function loop(now) {
-    requestAnimationFrame(loop); const dt = Math.min(.1, (now - lastT) / 1000 || 0); lastT = now;
+    requestAnimationFrame(loop); if (Settings.fps < 120 && now - lastT < 1000 / Settings.fps - 6 && now > lastT) return; const dt = Math.min(.1, (now - lastT) / 1000 || 0); lastT = now;
     const clock = Date.now(), gap = wall ? clock - wall : 0; wall = clock; if (gap > 3000 && !visit && !behind && $('trip').hidden) owed += gap; // the page was asleep
     if (Ads.busy) return; // everything stands still during an ad
     if (owed > 2000 && !behind && !visit && !$('dlg').open && $('trip').hidden) { const ms = owed; owed = 0; catchUp(ms); } if (behind) { catching(); if (behind) { view.draw(home, 0); return; } }
@@ -564,7 +594,6 @@
   function start(d) {
     if (started++) return; const saved = store.get(KEY); home = new Sim((d && d.home) || saved || {}); shownCash = home.cash;
     try { view = new View($('view')); } catch (e) { $('stage').innerHTML = '<p style="padding:24px">This game needs 3D graphics (WebGL), which this browser has turned off.</p>'; return; }
-    const gq = store.get(QUAL); if (gq !== null) { view.auto = false; view.setQuality(gq); }
     // Pictures of furniture, people and icons are drawn the first time they are shown.
     const make = {}, extra = []; thumbs = new Proxy(have, { get: (o, k) => {
       if (o[k] || typeof k !== 'string') return o[k]; if (make[k]) return o[k] = make[k](); const i = k.indexOf('~'); if (i < 0 || k.startsWith('data:')) return undefined; extra.push(k); if (extra.length > 180) for (const old of extra.splice(0, 60)) delete o[old];
@@ -582,6 +611,8 @@
     if (!(d && d.home) && !home.goal && !store.get(TOUR)) tourDue = true;
     if (saved && !(d && d.home) && store.get(SEEN)) owed = Math.max(0, Math.min(30 * 864e5, Date.now() - store.get(SEEN)));
   }
-  Frame.onchange = () => { if (home && view) { view.resize(); render(true); } }; addEventListener('resize', () => home && view && render()); addEventListener('pagehide', () => home && view && save()); document.addEventListener('visibilitychange', () => { if (home && view && document.hidden) save(); });
-  const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ home: home.toJSON() })); hot && hot.ready ? hot.ready(start) : start(hot && hot.data);
+  Frame.onchange = () => { if (home && view) { view.resize(); render(true); } }; addEventListener('resize', () => home && view && render()); addEventListener('pagehide', () => home && view && save()); document.addEventListener('visibilitychange', () => { if (home && view && document.hidden) save(); awake(); });
+  // Whoever had the sound on hears it again after the first tap. In the app it is on from the start.
+  addEventListener('pointerup', () => setTimeout(() => { if (view && !Sound.on && (Settings.sound ?? !!window.Native)) { acts.sound(); render(true); } }, 250), { once: true }); awake();
+  const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ home: home.toJSON() })); window.Native ? Native.ready(start) : hot && hot.ready ? hot.ready(start) : start(hot && hot.data);
 }

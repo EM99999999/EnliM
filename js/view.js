@@ -1,7 +1,7 @@
 // Draws a Sim with three.js. Reads simulation state, never changes it.
 (function (root) {
   const T = THREE, { ITEMS, SIZES, DOOR_X } = D, { Builder, person, pose, animate, TOOLS, furniture, dressed, material, environment, iconModel, RIM, HAMMER, FR } = Models;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let still = Settings.still; Settings.watch(() => { still = Settings.still; });
   const { lin, canvas, radial, mirror } = Surfaces, mixc = (a, b, t) => '#' + new T.Color(a).lerp(new T.Color(b), t).getHexString();
   const free = o => { o.parent && o.parent.remove(o); o.traverse(m => { if (m.geometry && !m.userData.shared) m.geometry.dispose(); if (m.skeleton) m.skeleton.dispose(); if (m.userData.own) { if (!m.userData.keep) for (const k of ['map', 'bumpMap']) m.material[k] && m.material[k].dispose(); m.material.dispose(); } }); };
   const dots = canvas(512, 512, x => { x.fillStyle = '#000'; x.fillRect(0, 0, 512, 512); for (let r = 1; r < 9; r++) for (let i = 0; i < r * 8; i++) { const a = i / (r * 8) * 6.283 + r * .2; x.fillStyle = `rgba(255,255,255,${1 - r / 9.5})`; x.beginPath(); x.ellipse(256 + Math.cos(a) * r * 28, 256 + Math.sin(a) * r * 28, 4 + r * .5, 3, a, 0, 7); x.fill(); } });
@@ -44,7 +44,7 @@
       this.scene.add(this.hemi = new T.HemisphereLight('#9fb0e0', '#1a1014', .2)); this.sun = new T.DirectionalLight('#c3cdf5', .42); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -.0012; this.sun.shadow.normalBias = .02; this.sun.shadow.radius = 4; this.scene.add(this.sun, this.sun.target);
       this.lamps = Array.from({ length: 6 }, () => { const l = new T.PointLight('#fff', 0, 7, 1.6); this.scene.add(l); return l; });
       for (const k of ['outside', 'traffic', 'world', 'things', 'folk', 'bits', 'fx']) this.scene.add(this[k] = new T.Group());
-      this.people = new Map(); this.props = new Map(); this.zoom = 1; this.pan = [0, 0]; this.inset = { top: 0, bottom: 0, right: 0 }; this.want = { top: 0, bottom: 0, right: 0 }; this.t = 0; this.ray = new T.Raycaster(); this.key = this.ikey = ''; this.slow = 0; this.frames = 0; this.auto = true;
+      this.people = new Map(); this.props = new Map(); this.zoom = 1; this.pan = [0, 0]; this.inset = { top: 0, bottom: 0, right: 0 }; this.want = { top: 0, bottom: 0, right: 0 }; this.t = 0; this.ray = new T.Raycaster(); this.key = this.ikey = ''; this.slow = 0; this.frames = 0; this.auto = true; this.pace = 1 / 60;
       this.cash = new Builder().box(.27, .035, .13, 0, 0, 0, '#5f7d5a', 'matte', { ry: .2 }).box(.27, .035, .13, .01, .035, .01, '#7c9a72', 'matte', { ry: -.15 }).box(.06, .078, .14, 0, 0, 0, '#c0924a', 'brass').geometry();
       this.halo = new T.MeshBasicMaterial({ map: radial, color: lin('#ffb84a', .32), transparent: true, blending: T.AdditiveBlending, depthWrite: false }); this.haloGeo = new T.PlaneGeometry(.9, .9).rotateX(-Math.PI / 2);
       const strip = new T.PlaneGeometry(2, 1, 1, 8).translate(0, .5, 0), pool = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), add = o => new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, ...o });
@@ -61,14 +61,19 @@
       this.feet = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false }), 110); this.feet.frustumCulled = false; this.feet.renderOrder = 1; this.scene.add(this.feet); this.uAO = { value: null }; this.uT = { value: 3 }; this.parts = {}; this.fonts = 0; this.moves = []; this.waves = []; this.gap = 0; Decor.onfont = () => { this.fonts++; }; this.bursts = []; this.confetti = []; this.puffs = [];
       this.uRef = { tRef: { value: null }, uTex: { value: new T.Matrix4() }, uRef: { value: 0 } }; this.city = new City(this);
       this.post = r.capabilities.isWebGL2 && T.WebGLMultisampleRenderTarget ? new Post(r) : null;
-      this.setQuality(this.post ? 2 : 0); new ResizeObserver(() => this.resize()).observe(cv.parentElement);
+      this.setQuality(2); this.auto = Settings.level === 'auto'; const pic = () => JSON.stringify([Settings.level, Settings.fine]); let was = pic();
+      Settings.watch(() => { const now = pic(); if (now === was) return; was = now; const a = Settings.level === 'auto'; if (a && !this.auto) this.q = 2; this.auto = a; this.setQuality(this.q); }); new ResizeObserver(() => this.resize()).observe(cv.parentElement);
     }
-    // 2 = reflections and glow, 1 = glow only, 0 = plain
-    setQuality(q) { this.q = this.post ? q : 0; this.frames = this.slow = 0; const d = devicePixelRatio || 1; this.r.setPixelRatio(Math.min(d, [1.25, 1.5, 2][this.q])); this.r.toneMapping = this.q ? T.NoToneMapping : T.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.15; this.resize(); }
+    // q is a level of Settings.LEVELS. The player can also mix a picture of their own. auto = step down when the device cannot keep up
+    setQuality(q) {
+      if (Settings.level !== 'auto' && Settings.level !== 'own') q = Settings.level; this.q = Math.max(0, Math.min(3, q)); this.frames = this.slow = 0; const o = Settings.picture(this.q), d = devicePixelRatio || 1; if (!this.post) o.glow = 0; this.glow = !!o.glow; this.mirrors = this.glow ? o.mirror : 0;
+      this.r.setPixelRatio([Math.min(d, 1.25), Math.min(d, 1.5), Math.min(d, 2), Math.min(3, Math.max(d, 1.5))][o.sharp]); const px = [0, 2048, 4096][o.shadow], L = this.sun; if (L.castShadow !== !!px) { L.castShadow = !!px; } if (px && L.shadow.mapSize.x !== px) { L.shadow.mapSize.set(px, px); if (L.shadow.map) { L.shadow.map.dispose(); L.shadow.map = null; } }
+      this.life = !!o.life; this.traffic.visible = this.life; this.r.toneMapping = this.glow ? T.NoToneMapping : T.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.15; this.resize();
+    }
     resize() {
       const p = this.canvas.parentElement, r = this.r; this.W = p.clientWidth || 1; this.H = p.clientHeight || 1; r.setSize(this.W, this.H, false); const k = r.getPixelRatio(), w = Math.max(2, this.W * k | 0), h = Math.max(2, this.H * k | 0);
-      if (this.q && !this.post.size(w, h)) { this.post = null; this.q = 0; r.toneMapping = T.ACESFilmicToneMapping; }
-      if (this.rt) { this.rt.dispose(); this.rt2.dispose(); this.rt = null; } if (this.q === 2) { const o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }; this.rt = new T.WebGLRenderTarget(w / 3 | 0, h / 3 | 0, o); this.rt2 = new T.WebGLRenderTarget(w / 3 | 0, h / 3 | 0, { ...o, depthBuffer: false }); }
+      if (this.glow && !this.post.size(w, h)) { this.post = null; this.glow = false; this.mirrors = 0; r.toneMapping = T.ACESFilmicToneMapping; }
+      if (this.rt) { this.rt.dispose(); this.rt2.dispose(); this.rt = null; } if (this.mirrors) { const m = this.mirrors > 1 ? 2 : 3, o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }; this.rt = new T.WebGLRenderTarget(w / m | 0, h / m | 0, o); this.rt2 = new T.WebGLRenderTarget(w / m | 0, h / m | 0, { ...o, depthBuffer: false }); }
       this.uRef.tRef.value = this.rt && this.rt.texture; this.uRef.uRef.value = this.rt ? 1 : 0; if (this.n) this.frame();
     }
     // Where the camera stands for a zoom: close up it comes nearer and lower, so the people stand tall.
@@ -151,7 +156,7 @@
     }
 
     lights(sim, t, bpm, music) {
-      const n = this.n, ph = this.beat || 0, hot = sim.hot || this.bass, B0 = this.build || 0, pulse = music && !still ? .82 + .18 * Math.cos(ph * Math.PI * 2) : .9, [A, B] = this.light, up = new T.Vector3(0, 1, 0), v = new T.Vector3(), heads = this.heads(n), star = sim.guests.find(g => g.star), k = (music ? 1 : .3) * (hot ? 1.4 : 1) * (1 - .7 * B0) * (1 + (still ? 0 : 1.1 * (this.flash || 0)) + (this.bass ? .3 : 0)), tt = still ? 3 : t, show = sim.design('show').id, haze = [0, .45, 1, 1.7][sim.air.haze], F = this.focus, C = Math.max(.8, Math.min(n - .6, 99)), keep = q => Math.max(.8, Math.min(C, q)), near = 1 - .5 * Math.max(0, Math.min(1, (this.zoom - 1) / 2)); this.uT.value = still ? 3 : t;
+      const n = this.n, ph = this.beat || 0, hot = sim.hot || this.bass, B0 = this.build || 0, pulse = music && Settings.flashing ? .82 + .18 * Math.cos(ph * Math.PI * 2) : .9, [A, B] = this.light, up = new T.Vector3(0, 1, 0), v = new T.Vector3(), heads = this.heads(n), star = sim.guests.find(g => g.star), k = (music ? 1 : .3) * (hot ? 1.4 : 1) * (1 - .7 * B0) * (1 + (still ? 0 : 1.1 * (this.flash || 0)) + (this.bass ? .3 : 0)), tt = still ? 3 : t, show = sim.design('show').id, haze = [0, .45, 1, 1.7][sim.air.haze], F = this.focus, C = Math.max(.8, Math.min(n - .6, 99)), keep = q => Math.max(.8, Math.min(C, q)), near = 1 - .5 * Math.max(0, Math.min(1, (this.zoom - 1) / 2)); this.uT.value = still ? 3 : t;
       const mood = sim.air.mood; this.bright = [.78, 1, 1.2][mood]; this.hemi.intensity = [.1, .2, .55][mood]; this.sun.intensity = [.28, .42, .8][mood]; if (!this.q) this.r.toneMappingExposure = 1.15 * this.bright;
       this.beams.forEach((o, i) => {
         this.shine[i].k = 0;         const h = heads[i], on = h || star; o.b.visible = !!on && (haze > 0 || !h); o.p.visible = !!on; if (!on) return; let x, z, e = 1, c;
@@ -166,7 +171,7 @@
       const dj = this.djs[0]; this.laser.visible = !!dj && music && sim.air.laser > 0 && (sim.air.laser > 1 || dj.tier > 3 || dj.tier > 1 && hot || this.bass); if (this.laser.visible) { const { p0, p1 } = this.laser.geometry.attributes, r = dj.g.rotation.y, f = still ? 0 : Math.sin(t * .5) * .5, G = dj.g.position; for (let i = 0; i < this.lasers; i++) { // each ray stops at the edge of the room
           const a = r + f + (i - (this.lasers - 1) / 2) * .12, dx = Math.sin(a), dz = Math.cos(a), x0 = G.x + Math.sin(r) * .7, z0 = G.z + Math.cos(r) * .7, L = Math.max(0, Math.min(dx > .01 ? (n - x0) / dx : dx < -.01 ? -x0 / dx : 99, dz > .01 ? (n - z0) / dz : dz < -.01 ? -z0 / dz : 99)), y1 = .55 + (still ? 0 : Math.sin(t * .8 + i * .3) * .5);
           for (let q = 0; q < 4; q++) { p0.setXYZ(i * 4 + q, x0, 2.2, z0); p1.setXYZ(i * 4 + q, x0 + dx * L, y1, z0 + dz * L); } } p0.needsUpdate = p1.needsUpdate = true; this.laser.material.uniforms.c.value.copy(lin(this.light[Math.floor(tt / 8) % 2], 2.2)); }
-      const beat = still ? 2.3 : ph, set = (m, on) => { if (m) { m.material.uniforms.t.value = beat; m.material.uniforms.on.value = on; } };
+      const beat = still ? 2.3 : Settings.flashing ? ph : ph * .25, set = (m, on) => { if (m) { m.material.uniforms.t.value = beat; m.material.uniforms.on.value = on; } };
       for (const f of this.floors) set(f.m, music ? (hot ? 1.5 : 1) * pulse * (1 - .6 * B0) * (1 + (still ? 0 : .8 * (this.flash || 0))) : 0); for (const d of this.djs) set(d.screen, music ? (hot ? 1.4 : .9) : .05); if (!still) { const on = music ? (hot ? 1.4 : 1) * pulse : .35; for (const f of this.moves) f(t, ph, on); for (const f of this.parts.door.out.move) f(t, ph, on); for (const f of this.flames) f.scale.set(1 + Math.sin(t * 9) * .015, 1 + Math.sin(t * 7.3) * .02, 1); }
     }
     // Hands the moving heads to the materials, seen from the camera that is about to draw
@@ -208,10 +213,10 @@
       for (const [id, m] of this.props) if (!live.has(id)) { free(m); this.props.delete(id); }
 
       r.shadowMap.needsUpdate = true;
-      if (this.q === 2) { const hide = [this.floorMesh, this.city.floor, this.city.sky, ...(this.city.air ? [this.city.air] : []), this.feet, this.fx, ...this.floors.map(f => f.g).filter(g => g.visible)]; hide.forEach(o => { o.visible = false; }); const bg = this.scene.background; this.scene.background = null; r.setClearColor(0, 1); this.lit(this.rcam); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.rcam); this.post.soften(this.rt, this.rt2); this.scene.background = bg; hide.forEach(o => { o.visible = true; }); }
-      this.lit(this.cam); if (this.q) { r.setRenderTarget(this.post.main); r.clear(); r.render(this.scene, this.cam); this.calls = r.info.render.calls; this.post.render(t, this.bright, this.blurs()); } else { r.setRenderTarget(null); r.render(this.scene, this.cam); }
+      if (this.mirrors) { const hide = [this.floorMesh, this.city.floor, this.city.sky, ...(this.city.air ? [this.city.air] : []), this.feet, this.fx, ...this.floors.map(f => f.g).filter(g => g.visible)]; hide.forEach(o => { o.visible = false; }); const bg = this.scene.background; this.scene.background = null; r.setClearColor(0, 1); this.lit(this.rcam); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.rcam); this.post.soften(this.rt, this.rt2); this.scene.background = bg; hide.forEach(o => { o.visible = true; }); }
+      this.lit(this.cam); if (this.glow) { r.setRenderTarget(this.post.main); r.clear(); r.render(this.scene, this.cam); this.calls = r.info.render.calls; this.post.render(t, this.bright, this.blurs()); } else { r.setRenderTarget(null); r.render(this.scene, this.cam); }
       // Step the effects down if this device cannot keep up.
-      if (this.auto && this.q && ++this.frames > 40) { this.slow += dt > .045 ? 1 : -.6; this.slow = Math.max(0, this.slow); if (this.slow > 45) this.setQuality(this.q - 1); }
+      this.pace += (dt - this.pace) * .05; if (this.auto && this.q && ++this.frames > 40) { this.slow += dt > .045 ? 1 : -.6; this.slow = Math.max(0, this.slow); if (this.slow > 45) this.setQuality(this.q - 1); }
     }
 
     // Soft focus: everything well behind and in front of the club loses its edge, more so close up
@@ -245,7 +250,7 @@
     }
     // The bass drops: the bar starts over, confetti, smoke, and a ring of light that runs over the floor
     hit() {
-      this.beat = Math.ceil((this.beat || 0) / 32) * 32; if (still) return; this.flash = 1; this.jetAt = -1; this.party(); for (const [i, c] of this.light.entries()) { const geo = new T.RingGeometry(.7, 1, 72, 4).rotateX(-Math.PI / 2), P = geo.attributes.position, C = []; for (let q = 0; q < P.count; q++) { const e = Math.max(0, Math.sin((Math.hypot(P.getX(q), P.getZ(q)) - .7) / .3 * Math.PI)); C.push(e, e, e); } geo.setAttribute('color', new T.Float32BufferAttribute(C, 3)); const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: lin(c, .9), vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.userData.own = true; m.position.set(this.focus[0], .2, this.focus[1]); m.scale.setScalar(.01); this.fx.add(m); this.waves.push({ m, t: -i * .22 }); }
+      this.beat = Math.ceil((this.beat || 0) / 32) * 32; if (still) return; this.flash = Settings.flashing ? 1 : 0; this.jetAt = -1; this.party(); for (const [i, c] of this.light.entries()) { const geo = new T.RingGeometry(.7, 1, 72, 4).rotateX(-Math.PI / 2), P = geo.attributes.position, C = []; for (let q = 0; q < P.count; q++) { const e = Math.max(0, Math.sin((Math.hypot(P.getX(q), P.getZ(q)) - .7) / .3 * Math.PI)); C.push(e, e, e); } geo.setAttribute('color', new T.Float32BufferAttribute(C, 3)); const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: lin(c, .9), vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.userData.own = true; m.position.set(this.focus[0], .2, this.focus[1]); m.scale.setScalar(.01); this.fx.add(m); this.waves.push({ m, t: -i * .22 }); }
     }
     // Cold smoke shoots up at the corners of the dance floor
     jets() {

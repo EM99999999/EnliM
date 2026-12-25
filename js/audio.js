@@ -10,23 +10,25 @@
     on: false, step: 0,
     toggle() {
       if (!this.ctx) {
-        const C = window.AudioContext || window.webkitAudioContext; if (!C) return false; const x = this.ctx = new C(); this.out = x.createGain(); this.out.gain.value = .32; const c = x.createDynamicsCompressor(); this.out.connect(c); c.connect(x.destination);
+        const C = window.AudioContext || window.webkitAudioContext; if (!C) return false; const x = this.ctx = new C(); this.out = x.createGain(); this.out.gain.value = .32; const c = x.createDynamicsCompressor(); this.out.connect(c); c.connect(x.destination); this.music = x.createGain(); this.effects = x.createGain(); this.music.connect(this.out); this.effects.connect(this.out); this.bus = this.music; this.level(); Settings.watch(() => this.level());
         const n = this.noise = x.createBuffer(1, x.sampleRate * .3, x.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
       this.on = !this.on; this.on ? this.ctx.resume() : this.ctx.suspend(); this.next = this.ctx.currentTime + .05; return this.on;
     },
+    // The two volume sliders. The ear hears a square as a straight line
+    level() { for (const k of ['music', 'effects']) this[k].gain.setTargetAtTime((Settings[k] / 100) ** 2, this.ctx.currentTime, .03); },
     // Quiet while an ad plays
     hush(q) { if (this.ctx && this.on) q ? this.ctx.suspend() : this.ctx.resume(); },
-    tone(f, t, len, vol, type, to, swell) { const x = this.ctx, o = x.createOscillator(), g = x.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(swell || .001, t + len); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + len); },
-    hit(t, len, vol, freq) { const x = this.ctx, s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(); s.buffer = this.noise; f.type = 'highpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(f); f.connect(g); g.connect(this.out); s.start(t); s.stop(t + len); },
+    tone(f, t, len, vol, type, to, swell) { const x = this.ctx, o = x.createOscillator(), g = x.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(swell || .001, t + len); o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + len); },
+    hit(t, len, vol, freq) { const x = this.ctx, s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(); s.buffer = this.noise; f.type = 'highpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(f); f.connect(g); g.connect(this.bus); s.start(t); s.stop(t + len); },
     // The build-up: noise and a tone that climb for some seconds, and a roll that gets faster
     rise(len) {
-      if (!this.on) return; const x = this.ctx, t = x.currentTime, s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(7000, t + len); g.gain.setValueAtTime(.02, t); g.gain.exponentialRampToValueAtTime(.5, t + len); s.connect(f); f.connect(g); g.connect(this.out); s.start(t); s.stop(t + len);
+      if (!this.on) return; const x = this.ctx, t = x.currentTime, s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(7000, t + len); g.gain.setValueAtTime(.02, t); g.gain.exponentialRampToValueAtTime(.5, t + len); s.connect(f); f.connect(g); g.connect(this.bus); s.start(t); s.stop(t + len);
       this.tone(110, t, len, .001, 'sawtooth', 880, .12); for (let a = 0, d = .25; a < len - .12; a += d, d = Math.max(.06, d * .87)) this.hit(t + a, .09, .14 + .2 * a / len, 1400);
     },
     boom() { if (!this.on) return; const t = this.ctx.currentTime; this.tone(95, t, 1.4, 1.05, 'sine', 27); this.tone(190, t, .3, .5, 'triangle', 40); this.hit(t, .29, .5, 3000); this.hit(t + .02, .29, .35, 6500); this.next = t + .02; this.step = 0; },
     // A growling bass note: a filter that opens and closes n times
-    wub(f, t, len, vol, n) { const x = this.ctx, g = x.createGain(), q = x.createBiquadFilter(); q.type = 'lowpass'; q.Q.value = 9; for (let i = 0; i < n; i++) { const a = t + len * i / n; q.frequency.setValueAtTime(140, a); q.frequency.linearRampToValueAtTime(1500, a + len / n * .4); q.frequency.linearRampToValueAtTime(140, a + len / n * .98); } g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + len * .85); g.gain.linearRampToValueAtTime(.001, t + len); for (const [k, y] of [[1, 'sawtooth'], [1.008, 'square'], [.5, 'sine']]) { const o = x.createOscillator(); o.type = y; o.frequency.value = f * k; o.connect(q); o.start(t); o.stop(t + len); } q.connect(g); g.connect(this.out); },
+    wub(f, t, len, vol, n) { const x = this.ctx, g = x.createGain(), q = x.createBiquadFilter(); q.type = 'lowpass'; q.Q.value = 9; for (let i = 0; i < n; i++) { const a = t + len * i / n; q.frequency.setValueAtTime(140, a); q.frequency.linearRampToValueAtTime(1500, a + len / n * .4); q.frequency.linearRampToValueAtTime(140, a + len / n * .98); } g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + len * .85); g.gain.linearRampToValueAtTime(.001, t + len); for (const [k, y] of [[1, 'sawtooth'], [1.008, 'square'], [.5, 'sine']]) { const o = x.createOscillator(); o.type = y; o.frequency.value = f * k; o.connect(q); o.start(t); o.stop(t + len); } q.connect(g); g.connect(this.bus); },
     // mode: '' as usual, 'rise' while a drop builds up, 'bass' while it hits
     pump(track, playing, mode) {
       if (!this.on || !playing) { if (this.ctx) this.next = this.ctx.currentTime + .05; return; }
@@ -40,7 +42,7 @@
         this.next += len; this.step++;
       }
     },
-    fx(kind) { if (!this.on) return; const t = this.ctx.currentTime; if (kind === 'cash') { this.tone(1200, t, .08, .12, 'triangle'); this.tone(1800, t + .06, .12, .12, 'triangle'); } else [523, 659, 784, 1046].forEach((f, i) => this.tone(f, t + i * .08, .25, .14, 'triangle')); },
+    fx(kind) { if (!this.on) return; const t = this.ctx.currentTime; this.bus = this.effects; if (kind === 'cash') { this.tone(1200, t, .08, .12, 'triangle'); this.tone(1800, t + .06, .12, .12, 'triangle'); } else [523, 659, 784, 1046].forEach((f, i) => this.tone(f, t + i * .08, .25, .14, 'triangle')); this.bus = this.music; },
   };
   root.Sound = A;
 })(this);

@@ -24,6 +24,7 @@ A 3D nightclub management game for the browser. Open `index.html` to play; there
 | `js/surfaces.js` | Animated dance floors and LED walls (shaders) |
 | `js/post.js` | Glow, tone curve and vignette; graphics quality steps down by itself on slow devices |
 | `js/audio.js` | Generated music loops, one per genre, and the build-up and bass of a drop |
+| `js/settings.js` | What the player likes: picture levels and fine tuning, volumes, comfort. Kept on the device |
 | `js/frame.js` | The screen: upright, sideways or as the device is held |
 | `js/tutorial.js` | The tour that shows a new player how the game works |
 | `js/ads.js` | Ads the player chooses to watch for a reward |
@@ -64,6 +65,15 @@ A club that went viral opens the door to one more city, and the player picks whi
 
 `Facade.LOOK` lists the kinds of fronts and the wall colours of each city. `Facade.style` fills in one house: kind, colour, whole floors, light on the front. The shader and `Roofs.front` use the same numbers, so sills and balconies sit exactly at the windows.
 `Roofs.cover` decides what is on a roof (gravel, sheets, bar, garden, pool) and `Roofs.roof` builds it. The skyline far down the hill is made of the same houses with smaller windows and more haze; Lisbon has rows of houses that climb the hills.
+
+## Settings
+
+The button with the sliders opens them. Every choice works at once, with the club visible behind the panel.
+
+- **Picture**: Automatic (steps down when the device cannot keep up), Low, Medium, High, Ultra, a meter with the real number of pictures a second, a limit of 30, 60 or 120, and fine tuning for sharpness, glow, mirror floor, shadows and city life. The levels are the list `LEVELS` in `js/settings.js`; `View.setQuality` draws them.
+- **Sound**: on or off, music and effects each with their own volume, vibration on phones.
+- **Comfort**: screen direction, bigger text, no flashing lights, a calm picture, keeping the screen on.
+- **Game**: the tour, a backup code of the whole save (`NCD1.…`, with a checksum), privacy choices in the app, reset and start over.
 
 ## Upright or sideways
 
