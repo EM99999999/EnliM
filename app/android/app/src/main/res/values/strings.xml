@@ -4,5 +4,5 @@
     <string name="title_activity_main">Nightclub District</string>
     <string name="package_name">com.nightclubdistrict.game</string>
     <string name="custom_url_scheme">com.nightclubdistrict.game</string>
-    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_app_id">ca-app-pub-8379361809065419~8236722120</string>
 </resources>

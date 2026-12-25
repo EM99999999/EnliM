@@ -6,7 +6,7 @@ The same game as in the browser, wrapped with [Capacitor](https://capacitorjs.co
 | --- | --- |
 | `build.mjs` | Copies the game into `www/`, puts in fonts and the app's own part, writes the AdMob ids into both projects |
 | `native.js` | Only in the app: AdMob, consent, saving in the phone's own storage, back button, turning, vibration |
-| `ads.json` | The AdMob ids and the address of the privacy policy. Now: Google's public test ids |
+| `ads.json` | The AdMob ids and the address of the privacy policy. Android: the game's own ids. iPhone: Google's public test ids for now |
 | `android/`, `ios/` | The two projects for Android Studio and Xcode |
 | `test/phone.cjs` | Plays the app on a pretend phone with a pretend AdMob |
 | `store/` | Guide for AdMob and the stores, texts for the store page, privacy policy, app-ads.txt |
