@@ -50,7 +50,7 @@ The website is in the repository `EM99999999/em99999999.github.io`; GitHub shows
    ```
 4. In `ads.json`: your own ids, `"testing": false`, the privacy address. Then `npm run play`. It stops with a message if something is missing.
 5. Upload `android/app/build/outputs/bundle/release/app-release.aab`. For each later version raise `versionCode` in `android/app/build.gradle`.
-6. Texts and pictures are in `store-page.md` and `../art/`.
+6. Texts are in `store-page.md`. Pictures: icon `../art/play-icon-512.png`, banner (feature graphic) `../art/store/banner-1024x500.jpg`, eight phone screenshots `../art/store/phone-1` to `phone-8`.
 7. Answer the forms honestly:
    - **Ads:** yes.
    - **Data safety:** the ads collect the advertising id, the IP address (rough location), taps on ads and technical reports. The game itself collects nothing. Google [lists what its ads software collects](https://developers.google.com/admob/android/privacy/play-data-disclosure).
