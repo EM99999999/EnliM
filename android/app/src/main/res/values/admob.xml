@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The game's own AdMob App ID for Android. Which ads are shown, practice or real, is decided in www/js/shell.js -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-8379361809065419~1522819168</string>
+    <string name="admob_app_id" translatable="false">ca-app-pub-8379361809065419~8236722120</string>
 </resources>
