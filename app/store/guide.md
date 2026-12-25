@@ -11,7 +11,7 @@ Start with Android: it is cheaper, and the app already builds. Things marked **y
 
 | What | Why |
 | --- | --- |
-| The app's id, now `com.nightclubdistrict.game` | It can never be changed once the app is in a store |
+| The app's id: `com.nightclubdistrict.game` | It can never be changed once the app is in a store |
 | The developer name people see: **Nightclub District** | It stands under the game's name in the store |
 | A small website | It holds the privacy policy and `app-ads.txt`. Both stores and AdMob ask for it |
 
@@ -24,14 +24,14 @@ Also search both stores and a trademark register for the name "Nightclub Distric
 3. In the app: Ad units > Add > **Rewarded**. Reward: 1, item: "reward". The game itself decides what the player gets.
 4. You now have two ids. The app id has a `~` in it, the ad unit id has a `/`. They belong in `app/ads.json` and are not secret. **Android: done.** For iPhone, make a second app and a second ad unit in AdMob; until then Google's test ids stand there.
 5. Privacy & messaging: make the message for European rules, and the one for US states. Without it, no consent form can appear and European players may see no ads.
-6. Put `app-ads.txt` on your website, right at the top (`https://your-site/app-ads.txt`), (your number is already in it). Enter the same website as developer website in the store. AdMob [compares the two](https://support.google.com/admob/answer/9363762).
+6. `app-ads.txt` is at `https://em99999999.github.io/app-ads.txt`. Enter `https://em99999999.github.io` as developer website in the store. AdMob [compares the two](https://support.google.com/admob/answer/9363762).
 7. AdMob [reviews each app](https://support.google.com/admob/answer/10564477) once it is in a store and linked. Until then only few or no ads are shown.
 
 **Never tap your own real ads**, and do not ask friends to. That gets accounts closed. While testing, leave `"testing": true` in `ads.json`.
 
 ## 4. Privacy policy
 
-The folder `site/` is a small ready website: a page for the game, the privacy policy and `app-ads.txt`. Put a contact address in `site/privacy.html` (it says `[email address]`), upload the folder to the top of your own web address, and write the address of `privacy.html` in `ads.json` under `privacy`. The policy is a draft, not legal advice. `privacy-policy.md` is the same text; change both together.
+The website is in the repository `EM99999999/em99999999.github.io`; GitHub shows it at `https://em99999999.github.io`. `site/` here is a copy: change both together, and `privacy-policy.md`, which is the same text. The address is already in `ads.json`. The contact is that repository's public issues page for now; a contact email made for the game is better. The policy is a draft, not legal advice.
 
 ## 5. Google Play (**you**, US$25 once)
 

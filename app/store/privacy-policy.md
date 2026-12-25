@@ -4,7 +4,7 @@
 
 Last change: 25 December 2026
 
-This policy is for the game Nightclub District, made by a developer of the same name ("we"). Contact: [email address].
+This policy is for the game Nightclub District, made by a developer of the same name ("we"). Contact: https://github.com/EM99999999/em99999999.github.io/issues
 
 **What we keep.** We do not ask for an account and we have no server of our own. Your club, your avatar and your settings are saved only on your device. If your phone makes backups with Google or Apple, the save can be part of that backup.
 
