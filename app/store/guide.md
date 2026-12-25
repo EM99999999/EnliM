@@ -12,7 +12,7 @@ Start with Android: it is cheaper, and the app already builds. Things marked **y
 | What | Why |
 | --- | --- |
 | The app's id, now `com.nightclubdistrict.game` | It can never be changed once the app is in a store |
-| The developer name people see | It stands under the game's name in the store |
+| The developer name people see: **Nightclub District** | It stands under the game's name in the store |
 | A small website | It holds the privacy policy and `app-ads.txt`. Both stores and AdMob ask for it |
 
 Also search both stores and a trademark register for the name "Nightclub District". That has not been checked.
@@ -31,7 +31,7 @@ Also search both stores and a trademark register for the name "Nightclub Distric
 
 ## 4. Privacy policy
 
-Fill in the empty places in `privacy-policy.md`, put it on your website, and write its address in `ads.json` under `privacy`. It is a draft, not legal advice.
+The folder `site/` is a small ready website: a page for the game, the privacy policy and `app-ads.txt`. Put a contact address in `site/privacy.html` (it says `[email address]`), upload the folder to the top of your own web address, and write the address of `privacy.html` in `ads.json` under `privacy`. The policy is a draft, not legal advice. `privacy-policy.md` is the same text; change both together.
 
 ## 5. Google Play (**you**, US$25 once)
 
