@@ -9,6 +9,7 @@ The same game as in the browser, wrapped with [Capacitor](https://capacitorjs.co
 | `ads.json` | The AdMob ids and the address of the privacy policy. Android: the game's own ids. iPhone: Google's public test ids for now |
 | `android/`, `ios/` | The two projects for Android Studio and Xcode |
 | `test/phone.cjs` | Plays the app on a pretend phone with a pretend AdMob |
+| `art/` | `icon.png` is the picture of the game; `python3 art/icons.py` makes all icons and start pictures from it |
 | `store/` | Guide for AdMob and the stores, texts for the store page, privacy policy, app-ads.txt |
 
 Change the game in the main folder, never in `www/`.

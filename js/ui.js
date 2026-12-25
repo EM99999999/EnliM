@@ -82,7 +82,7 @@
   const STAGE = [['dj_halo', 'Be the show.'], ['bar_ice', 'Served well below zero.'], ['dance_gold', 'Every step shines.'], ['vip_royal', 'For guests who never queue.'], ['sofa_shell', 'Sit like you own the place.'], ['plant_blossom', 'It never stops flowering.']];
   function scene() { const [id, line] = STAGE[Math.floor(Math.random() * STAGE.length)]; return { img: view.itemThumb(id, null, 640), title: ITEMS[id].name, line }; }
   async function watch(name, reward, give) {
-    const r = await Ads.watch({ name, reward, scene }); if (r === 'viewed') give(); else toast(r === 'dismissed' ? 'You closed the ad early, so there is no reward' : 'There is no ad right now. Try again in a few minutes'); drain(home); save(); render(true);
+    const r = await Ads.watch({ name, reward, scene }); if (r === 'viewed') give(); else if (r === 'none' && window.Native && Native.why) dialog(`<h2>No ad came</h2><p>Only this test app shows the reason:</p><p>${esc(Native.why)}</p><div class="btns"><button data-act="close">OK</button></div>`); else toast(r === 'dismissed' ? 'You closed the ad early, so there is no reward' : 'There is no ad right now. Try again in a few minutes'); drain(home); save(); render(true);
   }
   function drain(sim) {
     for (const e of sim.events.splice(0)) {

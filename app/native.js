@@ -18,32 +18,33 @@
   }
 
   // ---------- ads: one rewarded ad is loaded ahead, so that it starts at once ----------
-  let on = false, ready = '', loading = null, fails = 0, later = 0, options = false;
+  let on = false, ready = '', loading = null, fails = 0, later = 0, options = false, why = ''; const test = !!IDS.testing, said = (what, e) => { why = `${what}: ${e && (e.message || e.code) || e || 'no answer'}`; };
   function load() {
     if (!on || ready) return Promise.resolve(!!ready); if (loading) return loading; clearTimeout(later);
-    loading = Ad.prepareRewardVideoAd({ adId: unit, isTesting: !!IDS.testing }).then(r => { ready = r && r.adUnitId || unit; fails = 0; return true; }, () => { later = setTimeout(load, Math.min(300, 15 * 2 ** fails++) * 1000); return false; }).finally(() => { loading = null; }); return loading;
+    loading = Ad.prepareRewardVideoAd({ adId: unit, isTesting: test }).then(r => { ready = r && r.adUnitId || unit; fails = 0; why = ''; return true; }, e => { said('Loading the ad', e); later = setTimeout(load, Math.min(300, 15 * 2 ** fails++) * 1000); return false; }).finally(() => { loading = null; }); return loading;
   }
-  const events = {}, hear = name => Ad.addListener(name, () => events[name] && events[name]());
+  const events = {}, hear = name => Ad.addListener(name, e => events[name] && events[name](e));
   // Privacy first: Google's own consent form where the law asks for it, then Apple's tracking question, and only then ads
+  // While AdMob has no privacy message for this app, Google answers with an error. Real ads then stay off; Google's test ads may still be shown
   async function consent(ask) {
-    let i = await Ad.requestConsentInfo({ tagForUnderAgeOfConsent: false }); if (ask && i.status === 'REQUIRED' && i.isConsentFormAvailable) i = await Ad.showConsentForm();
-    options = i.privacyOptionsRequirementStatus === 'REQUIRED'; if (!i.canRequestAds) return false;
+    let i; try { i = await Ad.requestConsentInfo({ tagForUnderAgeOfConsent: false }); if (ask && i.status === 'REQUIRED' && i.isConsentFormAvailable) i = await Ad.showConsentForm(); } catch (e) { said('Privacy message', e); return test; }
+    options = i.privacyOptionsRequirementStatus === 'REQUIRED'; if (!i.canRequestAds) { said('Privacy message', i.status); return test; }
     if (ios) { const t = await quiet(Ad.trackingAuthorizationStatus()); if (t && t.status === 'notDetermined') await quiet(Ad.requestTrackingAuthorization()); } return true;
   }
   let starting = null;
   const begin = () => starting = starting || (async () => {
     if (on || !unit) return; if (!await consent(true)) return;
-    await Ad.initialize({ initializeForTesting: !!IDS.testing, maxAdContentRating: 'Teen' }); for (const e of ['onRewardedVideoAdReward', 'onRewardedVideoAdDismissed', 'onRewardedVideoAdFailedToShow']) await hear(e);
+    await Ad.initialize({ initializeForTesting: test, maxAdContentRating: 'Teen' }); for (const e of ['onRewardedVideoAdReward', 'onRewardedVideoAdDismissed', 'onRewardedVideoAdFailedToShow']) await hear(e);
     on = true; load();
-  })().catch(() => { }).finally(() => { starting = null; });
+  })().catch(e => said('Starting AdMob', e)).finally(() => { starting = null; });
   // A small note while an ad is on its way
   function note(show) { let e = $('adwait'); if (!e) { e = document.createElement('div'); e.id = 'adwait'; e.setAttribute('role', 'status'); e.textContent = 'Loading the ad'; $('frame').append(e); } e.hidden = !show; }
   async function watch() {
-    if (!ready) { note(true); try { await Promise.race([(async () => { if (!on) await begin(); await load(); })(), wait(9000)]); } finally { note(false); } } if (!ready) return 'none';
+    if (!ready) { note(true); try { await Promise.race([(async () => { if (!on) await begin(); await load(); })(), wait(test ? 20000 : 9000)]); } finally { note(false); } } if (!ready) { if (!why) said('Loading the ad', 'took too long'); return 'none'; }
     return new Promise(done => {
       let won = false, open = true; const end = r => { if (!open) return; open = false; ready = ''; events.onRewardedVideoAdReward = events.onRewardedVideoAdDismissed = events.onRewardedVideoAdFailedToShow = null; load(); done(r); };
-      events.onRewardedVideoAdReward = () => { won = true; }; events.onRewardedVideoAdFailedToShow = () => end('none'); events.onRewardedVideoAdDismissed = () => setTimeout(() => end(won ? 'viewed' : 'dismissed'), 150); // the reward may arrive a moment after the ad has closed
-      Ad.showRewardVideoAd({ adId: ready }).then(() => { won = true; }, () => { if (!won) setTimeout(() => end('none'), 400); });
+      events.onRewardedVideoAdReward = () => { won = true; }; events.onRewardedVideoAdFailedToShow = e => { said('Showing the ad', e); end('none'); }; events.onRewardedVideoAdDismissed = () => setTimeout(() => end(won ? 'viewed' : 'dismissed'), 150); // the reward may arrive a moment after the ad has closed
+      Ad.showRewardVideoAd({ adId: ready }).then(() => { won = true; }, e => { if (!won) setTimeout(() => { if (open) said('Showing the ad', e); end('none'); }, 400); });
     });
   }
 
@@ -55,7 +56,7 @@
   }
 
   root.Native = {
-    watch, get privacy() { return options; }, policy: IDS.privacy || '',
+    watch, get why() { return test ? why : ''; }, get privacy() { return options; }, policy: IDS.privacy || '',
     async choices() { await quiet(Ad.showPrivacyOptionsForm()); if (!on) begin(); },
     buzz(ms) { quiet(Feel.impact({ style: ms > 60 ? 'HEAVY' : 'LIGHT' })); },
     turn(mode) { quiet(mode === 'auto' ? Turn.unlock() : Turn.lock({ orientation: mode === 'tall' ? 'portrait' : 'landscape' })); },

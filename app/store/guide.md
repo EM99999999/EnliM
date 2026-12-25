@@ -23,7 +23,7 @@ Also search both stores and a trademark register for the name "Nightclub Distric
 2. Apps > Add app > Android > "No" to the question whether it is in a store yet. Name: Nightclub District. Do the same for iOS later.
 3. In the app: Ad units > Add > **Rewarded**. Reward: 1, item: "reward". The game itself decides what the player gets.
 4. You now have two ids. The app id has a `~` in it, the ad unit id has a `/`. They belong in `app/ads.json` and are not secret. **Android: done.** For iPhone, make a second app and a second ad unit in AdMob; until then Google's test ids stand there.
-5. Privacy & messaging: make the message for European rules, and the one for US states. Without it, no consent form can appear and European players may see no ads.
+5. **Before real ads can work:** Privacy & messaging > European regulations > Create message, choose the app, publish. Do the same for US states. Without a message Google answers the app with an error, and the game then shows no real ads at all, to anyone. The test app shows Google's test ads anyway, and tells the reason when an ad does not come.
 6. `app-ads.txt` is at `https://em99999999.github.io/app-ads.txt`. Enter `https://em99999999.github.io` as developer website in the store. AdMob [compares the two](https://support.google.com/admob/answer/9363762).
 7. AdMob [reviews each app](https://support.google.com/admob/answer/10564477) once it is in a store and linked. Until then only few or no ads are shown.
 
