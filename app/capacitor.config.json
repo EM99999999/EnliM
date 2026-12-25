@@ -1,0 +1,12 @@
+{
+  "appId": "com.nightclubdistrict.game",
+  "appName": "Nightclub District",
+  "webDir": "www",
+  "backgroundColor": "#0a090d",
+  "android": { "webContentsDebuggingEnabled": false },
+  "ios": { "contentInset": "never", "scrollEnabled": false },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": true, "launchShowDuration": 12000, "launchFadeOutDuration": 300, "backgroundColor": "#0a090d", "showSpinner": false },
+    "SystemBars": { "hidden": true, "style": "DARK", "insetsHandling": "css", "initialViewportFitValueHint": "cover" }
+  }
+}

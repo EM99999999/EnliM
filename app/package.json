@@ -1,0 +1,29 @@
+{
+  "name": "nightclub-district-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nightclub District as an app for Android and iPhone",
+  "scripts": {
+    "game": "node build.mjs",
+    "sync": "node build.mjs && cap sync",
+    "test": "node build.mjs && node test/phone.cjs",
+    "apk": "npm run sync && cd android && ./gradlew assembleDebug",
+    "play": "node build.mjs --store --android && cap sync android && cd android && ./gradlew bundleRelease",
+    "iphone": "npm run sync && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "9.1.2",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/cli": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/preferences": "9.0.3",
+    "@capacitor/screen-orientation": "9.0.3",
+    "@capacitor/splash-screen": "9.0.3"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
