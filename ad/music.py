@@ -188,9 +188,21 @@ dry.add(5, crowd(.93, 3), .12); r = riser(2 * BEAT, 1); dry.add(5, r, .22)
 dry.add(7, boom(.3, 44), .34); hall.add(7, clap(), .25); dry.add(107 / 14, snap(), .8, .1); hall.add(107 / 14, snap(), .35); w = whoosh(.16, 900, 11000); dry.add(8 - .16 / BEAT, w, .3)
 
 # --- 8 to 16: night one hundred
-beat_bar(8, 16, tune()); dry.add(8, boom(1.0), .40); c = crash(1.5); dry.add(8, c, .22); hall.add(8, c, .07); dry.add(8, crowd(3.4, 11), .25); hall.add(8, crowd(3.4, 12), .08); dry.add(12, crash(.8), .14); dry.add(12, crowd(2.2, 13), .13)
+beat_bar(8, 12, tune()); dry.add(8, boom(1.0), .40); c = crash(1.5); dry.add(8, c, .22); hall.add(8, c, .07); dry.add(8, crowd(3.4, 11), .25); hall.add(8, crowd(3.4, 12), .08); dry.add(12, crash(1.2), .17); hall.add(12, crash(1.2), .05); dry.add(12, crowd(2.6, 13, 1.3), .24)
 for b, k in ((8, 1), (10, .7), (15, 1)): y = whoosh(.9, 1200, 9000, False); dry.add(b, y, .13 * k)           # smoke jets
 for i in range(8): dry.add(15 + i * .125, snare(1 + i * .04), .10 + .03 * i)
+# "Drop the bass": half a beat of near silence, then a deep dive and a growl that opens and closes 2, 3, 4 and 6 times a beat
+dry.add(11, riser(.5 * BEAT), .26); dry.add(11.5, snap(), .5, -.1); hall.add(11.5, snap(), .3)
+def dive(dur=1.5):
+    n = sec(dur); t = T(n); y = np.sin(2 * np.pi * np.cumsum(34 + 74 * np.exp(-t / .34)) / SR) * np.minimum(1, t / .004) * np.exp(-t / .85); y[-sec(.05):] *= np.linspace(1, 0, sec(.05)); return np.tanh(y * 2.4)
+def growl(m, rates, g=1.0):
+    """One bass note a beat; rates = how often its filter opens in each beat"""
+    n = sec(len(rates) * BEAT); t = T(n) / BEAT; f = np.zeros(n); lfo = np.zeros(n)
+    for i, r in enumerate(rates): k = (t >= i) & (t < i + 1); f[k] = hz(m[i]); lfo[k] = .5 - .5 * np.cos(2 * np.pi * r * (t[k] - i))
+    body = np.stack([saw(f * (1 + d), n, abs(d) * 40) * .6 + pulse(f * (1 - d), n, .35) * .5 + saw(f * 2 * (1 + d * .7), n, .2) * .35 for d in (-.004, .004)]); y = np.tanh(sweep(body, 130, 4200, lfo, 2, 16) * 2.2) * (.35 + .65 * lfo)
+    y = filt(y, 90, 'high') + np.sin(2 * np.pi * np.cumsum(f) / SR) * .6; k = sec(.012); y[:, :k] *= np.linspace(0, 1, k); y[:, -k:] *= np.linspace(1, 0, k); return y * g
+dry.add(12, dive(), .62); dry.add(12, boom(1.0, 44), .36); beat_bar(12, 16, tune(.55), .30, .8, 1.0, 1.0, 0)
+y = growl((29, 29, 32, 31), (2, 3, 4, 6)); duck.add(12, y, .50); room.add(12, y, .05)
 
 # --- 16 to 24: the club is built, every piece lands with a thump
 LAND, HEAVY = [42, 14, 17, 21, 24, 28, 35, 35, 84, 87, 91, 70, 77, 80, 94, 96, 98, 49, 52, 55, 73, 63, 66, 60], {0: 1, 5: 1, 11: 1, 8: .9, 1: .7, 4: .7}
@@ -285,7 +297,7 @@ for b, k in kicks:
 def space(x, rt, lo, hi, pre):
     n = sec(rt * 1.3); t = T(n); ir = np.stack([noise(n), noise(n)]) * np.exp(-6.9 * t / rt); ir = filt(filt(ir, hi), lo, 'high'); ir /= np.sqrt((ir ** 2).sum(axis=1, keepdims=True)); y = np.stack([fftconvolve(x[c], ir[c])[:N] for c in (0, 1)]); return np.concatenate([np.zeros((2, pre)), y[:, :-pre]], axis=1)
 mix = dry.b + duck.b * g + space(room.b, .55, 250, 6500, sec(.008)) * 1.0 + space(hall.b, 2.3, 300, 7500, sec(.022)) * 1.15 * (.45 + .55 * g)
-gap = np.ones(N); gap[at(7.02):at(7.55)] = .5; gap[at(8) - sec(.012):at(8)] = 0; mix *= uniform_filter1d(gap, sec(.004)) # nearly silent before the drop
+gap = np.ones(N); gap[at(7.02):at(7.55)] = .5; gap[at(8) - sec(.012):at(8)] = 0; gap[at(11.5):at(12)] = .16; gap[at(12) - sec(.012):at(12)] = 0; mix *= uniform_filter1d(gap, sec(.004)) # nearly silent before the drop
 mix = filt(mix, 30, 'high'); mix = mix - .30 * filt(mix, 70, 'low', 1) + .14 * filt(mix, [700, 3400], 'band', 1) - .22 * filt(mix, 7500, 'high', 1); lowmono = filt(mix, 130).mean(axis=0); mix = mix - filt(mix, 130) + lowmono # the lowest notes sit in the middle
 mix = mix[:, :LEN]; end = np.ones(LEN); k = sec(.75); end[-k:] = np.cos(np.linspace(0, np.pi / 2, k)) ** 1.5; mix *= end
 

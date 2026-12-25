@@ -8,13 +8,13 @@
   const CLUBS = {
     // ---------- night one: what every player starts with ----------
     first: {
-      name: 'Velvet Rope', city: 4, room: 0, seed: 11, avatar: owner, staff: [{ role: 'bartender', skillLevel: 1 }],
+      name: 'Nightclub District', city: 4, room: 0, seed: 11, avatar: owner, staff: [{ role: 'bartender', skillLevel: 1 }],
       style: { wall: ['concrete'], panel: ['none'], line: ['none'], floor: ['concrete'], light: ['own', '#8fa3c8', '#5a6a90'], show: ['drift'], sign: ['neon'], door: ['steel'], path: ['plain'], team: ['house'], haze: 1, mood: 0, laser: 0 },
       items: [['bar', 0, 2, 3], ['table_barrel', 4, 3], ['sofa_pallet', 5, 0], ['plant_fern', 0, 0], ['w_poster', 2, 0]],
     },
     // ---------- a week later ----------
     week: {
-      name: 'Velvet Rope', city: 4, room: 1, seed: 12, avatar: owner, staff: pour, fame: 200,
+      name: 'Nightclub District', city: 4, room: 1, seed: 12, avatar: owner, staff: pour, fame: 200,
       style: { wall: ['brick'], panel: ['oak'], line: ['bulbs'], floor: ['oak'], light: ['own', '#ff9a3a', '#ff4a6a'], show: ['drift'], sign: ['neon'], door: ['marquee'], path: ['plain'], team: ['black'], haze: 2, mood: 1, laser: 0 },
       items: [
         ['bar_cocktail', 0, 3, 3], ['dj_vinyl', 5, 0], ['dance_wood', 4, 4], ['w_neon', 2, 0, 0, { v: 1 }], ['w_records', 9, 0], ['sofa', 9, 0], ['table', 9, 3], ['plant', 0, 0], ['plant', 12, 0], ['speaker', 4, 0], ['speaker', 8, 0], ['c_lantern', 3, 3], ['c_lantern', 7, 5], ['sofa', 0, 8, 3], ['plant_snake', 0, 10], ['table', 2, 9], ['w_art', 0, 7, 3, { v: 0 }],
@@ -22,7 +22,7 @@
     },
     // ---------- a month later ----------
     month: {
-      name: 'Velvet Rope', city: 4, room: 2, seed: 13, avatar: owner, staff: busy, fame: 900,
+      name: 'Nightclub District', city: 4, room: 2, seed: 13, avatar: owner, staff: busy, fame: 900,
       style: { wall: ['velvet', '#8c1230'], panel: ['books'], line: ['tubes'], floor: ['resin'], light: ['own', '#ff2f5a', '#7a3dff'], show: ['sweep'], sign: ['neon'], door: ['marquee'], path: ['lit'], team: ['waist'], haze: 2, mood: 1, laser: 1 },
       items: [
         ['bar_champagne', 0, 3, 3], ['dj_arch', 6, 0], ['speaker_line', 5, 0], ['speaker_line', 9, 0], ['dance_led', 5, 4], ['dance_led', 8, 4], ['dance_led', 5, 7], ['dance_led', 8, 7], ['c_balls', 7, 5], ['vip_rope', 12, 0], ['neon', 2, 0], ['plant_monstera', 0, 0], ['sofa_low', 0, 8, 3], ['table_led', 3, 9], ['table_led', 12, 6], ['w_wings', 0, 8, 3],
@@ -31,7 +31,7 @@
     },
     // ---------- night one hundred: the mega club ----------
     hero: {
-      name: 'Velvet Rope', city: 4, room: 3, seed: 7, avatar: owner, staff: busy, fame: 3000,
+      name: 'Nightclub District', city: 4, room: 3, seed: 7, avatar: owner, staff: busy, fame: 3000,
       style: { wall: ['velvet', '#5a0f3c'], panel: ['brass'], line: ['crown'], floor: ['marble'], light: ['own', '#ff1f6a', '#6a2dff'], show: ['sweep'], sign: ['neon'], door: ['palace'], path: ['stars'], team: ['suits', '#121116'], haze: 2, mood: 1, laser: 2 },
       items: [
         ['dj_phoenix', 7, 0], ['speaker_wall', 4, 0], ['speaker_wall', 12, 0], ['dance_galaxy', 5, 4], ['dance_galaxy', 10, 4],
@@ -92,7 +92,7 @@
   // ---------- built piece by piece on the beat ----------
   Object.assign(CLUBS, {
     made: {
-      name: 'Velvet Rope', city: 4, room: 2, seed: 91, avatar: owner, staff: busy, fame: 2000,
+      name: 'Nightclub District', city: 4, room: 2, seed: 91, avatar: owner, staff: busy, fame: 2000,
       style: { wall: ['quilt', '#0b5f63'], panel: ['brass'], line: ['arches'], floor: ['marble'], light: ['own', '#19e6c8', '#ffab4a'], show: ['burst'], sign: ['neon'], door: ['palace'], path: ['stars'], team: ['suits', '#121116'], haze: 2, mood: 1, laser: 2 },
       items: [
         ['bar_jade', 0, 2, 3], ['dance_mirror', 5, 4], ['dance_mirror', 8, 4], ['dance_mirror', 5, 7], ['dance_mirror', 8, 7], ['dj_halo', 6, 0], ['speaker_line', 5, 0], ['speaker_line', 10, 0], ['c_crystal', 7, 5], ['c_crystal', 2, 9], ['c_crystal', 11, 2],
@@ -116,7 +116,7 @@
       items: [['bar_diner', 0, 3, 3], ['dj_boom', 6, 0], ['dance_disco', 5, 4], ['dance_disco', 8, 4], ['dance_disco', 5, 7], ['dance_disco', 8, 7], ['d_palm', 4, 0], ['d_palm', 10, 0], ['d_palm', 14, 9], ['d_palm', 4, 11], ['d_palm', 0, 13], ['d_car', 10, 11], ['sofa_lips', 0, 8, 3], ['w_neon', 12, 0, 0, { v: 3 }], ['w_neon', 0, 8, 3, { v: 2 }], ['sofa_low', 12, 0], ['plant', 15, 5], ['c_balls', 7, 6], ['neon', 14, 3, 1]],
     },
     // An empty yard for the last picture
-    end: { name: 'Velvet Rope', city: 4, room: 2, seed: 104, avatar: owner, staff: [], style: { wall: ['brick', '#3a1420'], panel: ['none'], line: ['none'], floor: ['resin'], light: ['own', '#ff2f5a', '#7a3dff'], show: ['drift'], sign: ['neon'], door: ['steel'], path: ['plain'], haze: 1, mood: 0, laser: 0 }, items: [] },
+    end: { name: 'Nightclub District', city: 4, room: 2, seed: 104, avatar: owner, staff: [], style: { wall: ['brick', '#3a1420'], panel: ['none'], line: ['none'], floor: ['resin'], light: ['own', '#ff2f5a', '#7a3dff'], show: ['drift'], sign: ['neon'], door: ['steel'], path: ['plain'], haze: 1, mood: 0, laser: 0 }, items: [] },
   });
   CLUBS.tokyo = { ...CLUBS.neon, seed: 105 }; CLUBS.york = { ...CLUBS.hero, seed: 106 };
   // Prizes stand in a club because its owner won them

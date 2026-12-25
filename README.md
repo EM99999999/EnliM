@@ -77,7 +77,7 @@ The button with the sliders opens them. Every choice works at once, with the clu
 
 ## Upright or sideways
 
-`js/frame.js` holds the size of the game's screen. The turn button (or You and your club > Screen) chooses `auto`, `tall` or `wide`, saved under `velvet-rope.screen`. On a phone the whole frame turns by 90 degrees, so it also works when the phone's own rotation is locked. On a computer the game becomes a tall or wide window.
+`js/frame.js` holds the size of the game's screen. The turn button (or Settings > Comfort) chooses `auto`, `tall` or `wide`, saved under `velvet-rope.screen`. On a phone the whole frame turns by 90 degrees, so it also works when the phone's own rotation is locked. On a computer the game becomes a tall or wide window.
 Everything inside must use `Frame.w`, `Frame.h`, `Frame.pt(event)` and `Frame.rect(element)` in place of the window's size and `getBoundingClientRect`, and CSS uses `@container`, `cqw` and `cqh` in place of `@media`, `vw` and `vh`.
 
 ## People
@@ -154,9 +154,9 @@ Cash rewards are set in minutes of play (`worth` in `js/sim.js`), so they stay u
 | `ad/music.py` | The track and all the sounds, made from scratch |
 | `ad/titles.js`, `ad/finish.py` | Draw the words, then put pictures, words and sound together |
 
-The film was made with the game as it was in commit `cb1ab9e`. The game was called Velvet Rope then, and the signs in the film still say so. The camera and the cities have changed since, so check that commit out before rendering it again.
+The film uses today's scripts, so a change to the game can change the film. The first version, made with the old name and the old cities, belongs to commit `cb1ab9e`.
 
-Only in the film: the film's own landmarks, the jumping crowd, the confetti, sparks and falling cash, the carpet over the street and the brick wall at the end.
+Only in the film: larger landmarks, a second row of houses across the road (the game never looks that way), no floor mist, extra confetti, sparks and falling cash, the carpet over the street and the brick wall at the end.
 
 It needs Playwright for Node, ffmpeg, and numpy, scipy and opencv for Python. For the wide version:
 

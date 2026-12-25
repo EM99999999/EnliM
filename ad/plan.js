@@ -19,6 +19,7 @@
   PLAN.WORDS = [
     w('night1', 'night1', 'Night 1', { small: 'Club worth $1,240', col: 'ice' }), w('night7', 'night7', 'Night 7', { small: 'Club worth $8,425', col: 'amber' }), w('night30', 'night30', 'Night 30', { small: 'Club worth $51,240', col: 'pink' }),
     w('drop', 'drop', 'Night 100', { small: 'Club worth $315,005', col: 'amber', from: 51240, to: 315005, late: 4 }),
+    w('crowd', 'decks', 'Drop the bass.', { cut: 'Drop|the bass.', col: 'pink' }),
     w('build', 280, 'Build it.', { col: 'amber', late: 4 }), w('build', 322, 'Piece by piece.', { col: 'amber', late: 56 }),
     w('neon', 'disco', 'Make it yours.', { small: 'Over 160 pieces to choose from', col: 'amber' }), w('jungle', 'space', 'Visit your friends.', { cut: 'Visit|your friends.', col: 'pink' }),
     w('boss', 'boss', 'Be the boss.', { col: 'amber', hi: .175 }), w('pour', 'pour', 'Pour.', { col: 'pink', hi: .19 }), w('play', 'play', 'Play.', { col: 'ice', hi: .37 }), w('paid', 'paid', 'Get paid.', { col: 'green' }),

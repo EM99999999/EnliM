@@ -2,7 +2,7 @@
 (function () {
   const T = THREE, { ITEMS, STYLE } = D, FILM = window.FILM = { fps: 30, clubs: {}, shots: {}, sims: {} };
   const V = FILM.view = new View(document.getElementById('v')); V.auto = false;
-  const lens = new T.PerspectiveCamera(35, 1, .06, 170), under = new T.PerspectiveCamera(35, 1, .06, 170); V.cam = lens; V.rcam = under;
+  const lens = new T.PerspectiveCamera(35, 1, .06, 900), under = new T.PerspectiveCamera(35, 1, .06, 900); V.cam = lens; V.rcam = under;
   FILM.cam = { p: [20, 12, 20], t: [6, 1, 6], fov: 35, roll: 0 };
   // Aim the camera, and the mirrored one under the floor that makes the reflections. dx, dy = shift inside one pixel, ax, ay = shift on the lens
   const aim = FILM.aim = (dx = 0, dy = 0, ax = 0, ay = 0) => {
