@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Google's practice app. For the store, put the game's own AdMob App ID for Android here (the number with a ~) -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <!-- The game's own AdMob App ID for Android. Which ads are shown, practice or real, is decided in www/js/shell.js -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-8379361809065419~1522819168</string>
 </resources>

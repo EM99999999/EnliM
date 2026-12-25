@@ -4,7 +4,7 @@ const C = window.Capacitor, native = C?.isNativePlatform?.(), Ads = C?.Plugins?.
 
 /* ---------- ads ----------
    LIVE stays false until the app is in the store: then these are Google's own practice ads, which are safe to watch and tap. Watching your own real ads can close the AdMob account.
-   To go live: put the "Rewarded" ad unit of each system in UNIT (the number with a /), the app number (with a ~) in android/app/src/main/res/values/admob.xml, and set LIVE to true. */
+   To go live: put the "Rewarded" ad unit of each system in UNIT (the number with a /), and set LIVE to true. The app number (with a ~) for Android is already in android/app/src/main/res/values/admob.xml. */
 const LIVE = false, UNIT = { android: '', ios: '' };
 const PRACTICE = { android: 'ca-app-pub-3940256099942544/5224354917', ios: 'ca-app-pub-3940256099942544/1712485313' };
 const E = n => 'onRewardedVideoAd' + n, limit = (p, s) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Error('too slow')), s * 1000); })]).finally(() => clearTimeout(t)); };
